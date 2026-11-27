@@ -1,0 +1,63 @@
+# Architecture
+
+## Overview
+
+```
+Flutter app  ──HTTPS, Bearer member token──▶  PHP API (/v1)  ──PDO──▶  MySQL/MariaDB (SQLite in dev)
+   │ generated Dart client                       │ responses validated against
+   └──────────── contract/openapi.yaml ◀─────────┘ the contract in tests
+```
+
+## Contract first
+
+`contract/openapi.yaml` (OpenAPI 3.1) defines every endpoint and schema. The Dart client (`app/lib/core/api/generated`) is generated from it with `swagger_parser` (retrofit + freezed), and the API tests validate responses against it. CI lints the contract with Spectral and fails if the generated client is stale.
+
+Cross-cutting rules (all in the contract's description):
+
+- **Auth:** no accounts. Creating or joining a flat returns a random 256-bit member token. The server stores only its SHA-256 hash; the device keeps it in secure storage.
+- **Versioning:** everything is under `/v1`. Breaking changes go to `/v2`. The app sends `X-Flatzhare-App-Version`; below the server's minimum it gets `426 app_update_required`.
+- **Concurrency:** mutable rows have a `version`. Updates send `If-Match`; a stale version returns `409`, and the app refreshes.
+- **Errors:** `{ "error": { "code", "message", "field"? } }`.
+
+## Flat codes
+
+Four words from the EFF short word list (1,295 words after dropping `yo-yo`, about 41 bits), e.g. `tulip-otter-maple-crane`. Input is case-insensitive and tolerant of spaces, dashes and other separators. The code alone is enough to join; joining is rate-limited per IP and per flat. Any member can rotate the code (old links stop working, members stay) and remove members (their token is revoked). **The word list is frozen once launched.**
+
+## API (`api/`)
+
+A single `index.php`, see [ADR 0001](adr/0001-single-file-php-api.md). Config comes from `config.php` or `FLATZHARE_<KEY>` environment variables. Migrations run once each, automatically on the first request or via `php index.php migrate`.
+
+## App (`app/`)
+
+Follows Flutter's app architecture guide, with feature-first folders:
+
+```
+lib/
+  core/        api client + errors, router, theme, shared widgets, config (flavor)
+  features/
+    flat/        data (repository) · application (SessionController) · domain · presentation
+    onboarding/  splash, welcome, create, join
+    shell/       bottom navigation with the four tabs
+  l10n/        ARB files (en, de) + generated localizations
+```
+
+- **State:** Riverpod. `SessionController` (`AsyncNotifier<FlatState?>`) is the source of truth for "which flat am I in". It starts from the cached state, so the app opens offline, and drops the session on `401` (this member was removed).
+- **Routing:** go_router. A pure, unit-tested `redirectFor()` sends users to onboarding or the tabs and keeps deep links such as `/join/<code>` through the splash screen.
+- **Sync (v1):** online-first. The app refreshes on open, on resume, on pull-to-refresh and every 30 s in the foreground. A `GET /v1/flat/changes?since=` endpoint and a Drift cache arrive with the first feature tabs (Phase 2). Push notifications are out of scope but not blocked.
+- **Flavors:** `config/dev.json` / `prod.json` via `--dart-define-from-file`, plus Android product flavors `dev` (`de.ueen.flatzhare.dev`) and `prod`. iOS flavor schemes are still to do.
+- **Languages:** English and German (gen-l10n).
+
+## Security notes
+
+- Member tokens live in `flutter_secure_storage`. **On web** that storage is browser storage with weaker protection than the iOS Keychain or Android Keystore; the vault UI will say so.
+- The vault (Phase 5) never stores readable contents on the server. The protocol is specified in `PROTOCOL-vault.md` (to be written and approved before Phase 5).
+
+## CI
+
+| Workflow | Checks |
+|---|---|
+| API | composer validate, PHPStan, PHP-CS-Fixer, PHPUnit on PHP 8.3/8.4 × SQLite/MariaDB |
+| App | generated code up to date, format, analyze, tests, then web + Android (prod) builds |
+| Contract | Spectral lint |
+
+Dependabot updates Composer, pub and GitHub Actions weekly.

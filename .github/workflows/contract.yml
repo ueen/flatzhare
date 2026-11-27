@@ -1,0 +1,23 @@
+name: Contract
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - contract/**
+      - .github/workflows/contract.yml
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint OpenAPI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: npx --yes @stoplight/spectral-cli@6.15.0 lint contract/openapi.yaml --ruleset contract/.spectral.yaml --fail-severity=error
