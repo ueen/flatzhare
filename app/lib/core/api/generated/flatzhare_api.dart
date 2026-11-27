@@ -12,7 +12,7 @@ import 'clients/todos_client.dart';
 
 /// Flatzhare API `v1.0.0`.
 ///
-/// To-dos, cleaning plan, money and a shared vault for a flat share.
+/// To-dos, cleaning plan, money and shared flat info for a flat share.
 ///
 /// Single source of truth for the Flatzhare API. The Dart client in `app/lib/core/api/generated`.
 /// is generated from this file (`swagger_parser`), never edited by hand.
