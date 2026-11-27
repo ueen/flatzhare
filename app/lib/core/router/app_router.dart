@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/cleaning/presentation/cleaning_screen.dart';
 import '../../features/flat/application/session_controller.dart';
 import '../../features/flat/presentation/invite_screen.dart';
 import '../../features/flat/presentation/settings_screen.dart';
@@ -123,9 +124,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               routes: [
                 GoRoute(
                   path: path,
-                  builder: (_, _) => tab == HomeTab.todos
-                      ? const TodosScreen()
-                      : PlaceholderTab(tab: tab),
+                  builder: (_, _) => switch (tab) {
+                    HomeTab.todos => const TodosScreen(),
+                    HomeTab.cleaning => const CleaningScreen(),
+                    _ => PlaceholderTab(tab: tab),
+                  },
                 ),
               ],
             ),

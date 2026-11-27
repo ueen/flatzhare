@@ -36,18 +36,10 @@ class TodoRepository {
     });
   }
 
-  Future<Todo> add({
-    required String text,
-    bool priority = false,
-    String? assigneeId,
-  }) async {
+  Future<Todo> add({required String text, bool priority = false}) async {
     final todo = await guardApi(
       () => _api.todos.createTodo(
-        body: CreateTodoRequest(
-          text: text,
-          priority: priority,
-          assigneeId: assigneeId,
-        ),
+        body: CreateTodoRequest(text: text, priority: priority),
       ),
     );
     await _upsert(todo);
@@ -66,7 +58,6 @@ class TodoRepository {
           body: UpdateTodoRequest(
             text: after.text,
             priority: after.priority,
-            assigneeId: after.assigneeId,
             done: after.doneAt != null,
           ),
         ),
@@ -97,11 +88,7 @@ class TodoRepository {
 
   /// Undo for [delete]: adds the to-do again (with a new id), ticked off if it was.
   Future<void> restore(Todo todo) async {
-    final again = await add(
-      text: todo.text,
-      priority: todo.priority,
-      assigneeId: todo.assigneeId,
-    );
+    final again = await add(text: todo.text, priority: todo.priority);
     if (todo.doneAt != null) {
       await update(again, again.copyWith(doneAt: DateTime.now().toUtc()));
     }
@@ -137,7 +124,6 @@ class TodoRepository {
     id: t.id,
     body: t.text,
     priority: t.priority,
-    assigneeId: Value(t.assigneeId),
     createdBy: Value(t.createdBy),
     createdAt: t.createdAt,
     updatedAt: t.updatedAt,
@@ -150,7 +136,6 @@ class TodoRepository {
     id: r.id,
     text: r.body,
     priority: r.priority,
-    assigneeId: r.assigneeId,
     createdBy: r.createdBy,
     createdAt: r.createdAt.toUtc(),
     updatedAt: r.updatedAt.toUtc(),

@@ -1,18 +1,15 @@
 {
   "@@locale": "de",
   "appTitle": "Flatzhare",
-
   "tabTodos": "To-dos",
   "tabCleaning": "Putzplan",
   "tabMoney": "Geld",
   "tabInfo": "WG-Infos",
   "tabComingSoon": "Kommt bald",
   "tabComingSoonBody": "Dieser Tab kommt in einer späteren Version. Zum Aktualisieren nach unten ziehen.",
-
   "welcomeTagline": "To-dos, Putzplan, Geld und WG-Infos (WLAN, Codes, Kontakte) für eure WG. Ohne Konto, ohne Aufwand.",
   "welcomeCreate": "WG erstellen",
   "welcomeJoin": "Mit WG-Code beitreten",
-
   "createTitle": "WG erstellen",
   "createBody": "Flatzhare wählt einen Code aus 4 Wörtern für eure WG. Er ist ihr Name, und damit treten deine Mitbewohner bei.",
   "yourNameLabel": "Dein Name",
@@ -21,16 +18,13 @@
   "createCodeLabel": "Euer WG-Code",
   "createCodeNew": "Andere Wörter",
   "createCodeExpired": "Der Code ist abgelaufen. Hier ist ein neuer, tippe nochmal auf «WG erstellen».",
-
   "joinTitle": "WG beitreten",
   "joinBody": "Frag eine Mitbewohnerin nach dem WG-Code: vier Wörter, z. B. tulip-otter-maple-crane.",
   "flatCodeLabel": "WG-Code",
   "flatCodeHint": "tulip-otter-maple-crane",
   "flatCodeInvalid": "Ein WG-Code besteht aus vier Wörtern.",
   "joinAction": "Beitreten",
-
   "fieldRequired": "Bitte ausfüllen.",
-
   "inviteTitle": "Mitbewohner einladen",
   "inviteWelcome": "Eure WG ist bereit",
   "inviteBody": "Mit diesem Code kann jede Person der WG beitreten. Teile ihn nur mit deinen Mitbewohnern.",
@@ -40,7 +34,6 @@
   "inviteShareText": "Tritt unserer WG auf Flatzhare bei, mit dem Code {code}: {link}",
   "inviteShareTextNoLink": "Tritt unserer WG auf Flatzhare bei, mit dem Code {code}",
   "done": "Fertig",
-
   "settingsTitle": "WG-Einstellungen",
   "settingsFlat": "WG",
   "settingsMe": "Du",
@@ -55,7 +48,6 @@
   "rotateConfirmBody": "Der aktuelle Code und alle Einladungslinks funktionieren sofort nicht mehr. Niemand wird aus der WG entfernt.",
   "rotateConfirm": "Neuer Code",
   "rotated": "Neuer WG-Code ist aktiv",
-
   "memberYou": "du",
   "memberAway": "Abwesend",
   "memberAwayUntil": "Abwesend bis {date}",
@@ -65,42 +57,28 @@
   "removeConfirmTitle": "{name} entfernen?",
   "removeConfirmBody": "Das Gerät verliert den Zugang zur WG. Mit dem WG-Code ist ein erneuter Beitritt möglich, erstelle also bei Bedarf einen neuen Code.",
   "removeConfirm": "Entfernen",
-
-  "awayTitle": "Ich bin nicht in der WG",
-  "awaySubtitle": "Solange du weg bist, bekommst du keine Putzaufgaben.",
   "awayPickDates": "Daten wählen",
   "awayNoDates": "Bis ich zurück bin",
   "awayDialogTitle": "Wie lange bist du weg?",
   "awayDialogBody": "Mit einem Enddatum bist du an diesem Tag automatisch wieder da.",
-
   "leaveAction": "WG verlassen",
   "leaveConfirmTitle": "Diese WG verlassen?",
   "leaveConfirmBody": "Dieses Gerät verliert den Zugang. Mit dem WG-Code kannst du wieder beitreten.",
   "leaveConfirm": "Verlassen",
-
   "todosEmptyTitle": "Nichts zu tun",
   "todosEmptyBody": "Tippe auf +, um das erste To-do für die WG anzulegen.",
   "todoNew": "Neues To-do",
-  "todoEdit": "To-do bearbeiten",
   "todoTextLabel": "Was ist zu tun?",
   "todoPriority": "Wichtig",
   "todoMarkPriority": "Als wichtig markieren",
   "todoUnmarkPriority": "Nicht mehr wichtig",
-  "todoFor": "Für",
-  "todoForAnyone": "Alle",
-  "todoAdd": "Hinzufügen",
-  "todoDelete": "Löschen",
   "todoDeleted": "To-do gelöscht",
   "undo": "Rückgängig",
-  "todoMetaFor": "Für {name}",
-  "todoMetaForMe": "Für dich",
-  "todoMetaAddedBy": "von {name}",
-  "todoMetaAddedByMe": "von dir",
+  "todoMetaAddedBy": "Von {name}",
+  "todoMetaAddedByMe": "Von dir",
   "todoMetaDoneBy": "Erledigt von {name}",
   "todoMetaDoneByMe": "Von dir erledigt",
-  "todosDone": "Erledigt ({count})",
-  "todosDoneHint": "{days, plural, =1{Erledigte To-dos werden nach 1 Tag entfernt.} other{Erledigte To-dos werden nach {days} Tagen entfernt.}}",
-
+  "todosDoneHint": "{days, plural, =1{Erledigt · weg nach 1 Tag} other{Erledigt · weg nach {days} Tagen}}",
   "retry": "Nochmal versuchen",
   "errorNetwork": "Server nicht erreichbar. Prüfe deine Verbindung.",
   "errorUnauthorized": "Dieses Gerät ist kein Mitglied der WG mehr.",
@@ -111,5 +89,12 @@
   "errorRateLimited": "Zu viele Versuche. Warte eine Minute und versuch es nochmal.",
   "errorUpdateRequired": "Bitte aktualisiere Flatzhare, um es weiter zu nutzen.",
   "errorServer": "Auf dem Server ist etwas schiefgelaufen.",
-  "offlineBanner": "Offline: zeigt den zuletzt gespeicherten Stand."
+  "offlineBanner": "Offline: zeigt den zuletzt gespeicherten Stand.",
+  "awayDialogTitleOther": "Wie lange ist {name} weg?",
+  "awayDialogBodyOther": "Mit einem Enddatum ist {name} an diesem Tag automatisch wieder da.",
+  "cleaningWhoIsHome": "Wer ist da",
+  "cleaningWhoIsHomeHint": "Wer weg ist, bekommt keine Putzaufgaben. Alle können das für alle setzen, z. B. wenn jemand es vergessen hat.",
+  "cleaningPresent": "In der WG",
+  "cleaningAwayToggle": "Weg",
+  "cleaningPlanSoon": "Der Putzplan selbst kommt in einer späteren Version."
 }

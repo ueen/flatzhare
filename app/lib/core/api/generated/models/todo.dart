@@ -16,9 +16,6 @@ abstract class Todo with _$Todo {
     /// Priority to-dos are listed first.
     required bool priority,
 
-    /// The member it's for, if any.
-    @JsonKey(name: 'assignee_id') required String? assigneeId,
-
     /// The member who added it (null once that member left the flat).
     @JsonKey(name: 'created_by') required String? createdBy,
     @JsonKey(name: 'created_at') required DateTime createdAt,

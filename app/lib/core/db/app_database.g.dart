@@ -41,17 +41,6 @@ class $CachedTodosTable extends CachedTodos
       'CHECK ("priority" IN (0, 1))',
     ),
   );
-  static const VerificationMeta _assigneeIdMeta = const VerificationMeta(
-    'assigneeId',
-  );
-  @override
-  late final GeneratedColumn<String> assigneeId = GeneratedColumn<String>(
-    'assignee_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
   static const VerificationMeta _createdByMeta = const VerificationMeta(
     'createdBy',
   );
@@ -119,7 +108,6 @@ class $CachedTodosTable extends CachedTodos
     id,
     body,
     priority,
-    assigneeId,
     createdBy,
     createdAt,
     updatedAt,
@@ -159,12 +147,6 @@ class $CachedTodosTable extends CachedTodos
       );
     } else if (isInserting) {
       context.missing(_priorityMeta);
-    }
-    if (data.containsKey('assignee_id')) {
-      context.handle(
-        _assigneeIdMeta,
-        assigneeId.isAcceptableOrUnknown(data['assignee_id']!, _assigneeIdMeta),
-      );
     }
     if (data.containsKey('created_by')) {
       context.handle(
@@ -229,10 +211,6 @@ class $CachedTodosTable extends CachedTodos
         DriftSqlType.bool,
         data['${effectivePrefix}priority'],
       )!,
-      assigneeId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}assignee_id'],
-      ),
       createdBy: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}created_by'],
@@ -270,7 +248,6 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
   final String id;
   final String body;
   final bool priority;
-  final String? assigneeId;
   final String? createdBy;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -281,7 +258,6 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
     required this.id,
     required this.body,
     required this.priority,
-    this.assigneeId,
     this.createdBy,
     required this.createdAt,
     required this.updatedAt,
@@ -295,9 +271,6 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
     map['id'] = Variable<String>(id);
     map['text'] = Variable<String>(body);
     map['priority'] = Variable<bool>(priority);
-    if (!nullToAbsent || assigneeId != null) {
-      map['assignee_id'] = Variable<String>(assigneeId);
-    }
     if (!nullToAbsent || createdBy != null) {
       map['created_by'] = Variable<String>(createdBy);
     }
@@ -318,9 +291,6 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
       id: Value(id),
       body: Value(body),
       priority: Value(priority),
-      assigneeId: assigneeId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(assigneeId),
       createdBy: createdBy == null && nullToAbsent
           ? const Value.absent()
           : Value(createdBy),
@@ -345,7 +315,6 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
       id: serializer.fromJson<String>(json['id']),
       body: serializer.fromJson<String>(json['body']),
       priority: serializer.fromJson<bool>(json['priority']),
-      assigneeId: serializer.fromJson<String?>(json['assigneeId']),
       createdBy: serializer.fromJson<String?>(json['createdBy']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -361,7 +330,6 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
       'id': serializer.toJson<String>(id),
       'body': serializer.toJson<String>(body),
       'priority': serializer.toJson<bool>(priority),
-      'assigneeId': serializer.toJson<String?>(assigneeId),
       'createdBy': serializer.toJson<String?>(createdBy),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -375,7 +343,6 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
     String? id,
     String? body,
     bool? priority,
-    Value<String?> assigneeId = const Value.absent(),
     Value<String?> createdBy = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -386,7 +353,6 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
     id: id ?? this.id,
     body: body ?? this.body,
     priority: priority ?? this.priority,
-    assigneeId: assigneeId.present ? assigneeId.value : this.assigneeId,
     createdBy: createdBy.present ? createdBy.value : this.createdBy,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -399,9 +365,6 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
       id: data.id.present ? data.id.value : this.id,
       body: data.body.present ? data.body.value : this.body,
       priority: data.priority.present ? data.priority.value : this.priority,
-      assigneeId: data.assigneeId.present
-          ? data.assigneeId.value
-          : this.assigneeId,
       createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -417,7 +380,6 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
           ..write('id: $id, ')
           ..write('body: $body, ')
           ..write('priority: $priority, ')
-          ..write('assigneeId: $assigneeId, ')
           ..write('createdBy: $createdBy, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -433,7 +395,6 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
     id,
     body,
     priority,
-    assigneeId,
     createdBy,
     createdAt,
     updatedAt,
@@ -448,7 +409,6 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
           other.id == this.id &&
           other.body == this.body &&
           other.priority == this.priority &&
-          other.assigneeId == this.assigneeId &&
           other.createdBy == this.createdBy &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -461,7 +421,6 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
   final Value<String> id;
   final Value<String> body;
   final Value<bool> priority;
-  final Value<String?> assigneeId;
   final Value<String?> createdBy;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -473,7 +432,6 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
     this.id = const Value.absent(),
     this.body = const Value.absent(),
     this.priority = const Value.absent(),
-    this.assigneeId = const Value.absent(),
     this.createdBy = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -486,7 +444,6 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
     required String id,
     required String body,
     required bool priority,
-    this.assigneeId = const Value.absent(),
     this.createdBy = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
@@ -504,7 +461,6 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
     Expression<String>? id,
     Expression<String>? body,
     Expression<bool>? priority,
-    Expression<String>? assigneeId,
     Expression<String>? createdBy,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -517,7 +473,6 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
       if (id != null) 'id': id,
       if (body != null) 'text': body,
       if (priority != null) 'priority': priority,
-      if (assigneeId != null) 'assignee_id': assigneeId,
       if (createdBy != null) 'created_by': createdBy,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -532,7 +487,6 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
     Value<String>? id,
     Value<String>? body,
     Value<bool>? priority,
-    Value<String?>? assigneeId,
     Value<String?>? createdBy,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -545,7 +499,6 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
       id: id ?? this.id,
       body: body ?? this.body,
       priority: priority ?? this.priority,
-      assigneeId: assigneeId ?? this.assigneeId,
       createdBy: createdBy ?? this.createdBy,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -567,9 +520,6 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
     }
     if (priority.present) {
       map['priority'] = Variable<bool>(priority.value);
-    }
-    if (assigneeId.present) {
-      map['assignee_id'] = Variable<String>(assigneeId.value);
     }
     if (createdBy.present) {
       map['created_by'] = Variable<String>(createdBy.value);
@@ -601,7 +551,6 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
           ..write('id: $id, ')
           ..write('body: $body, ')
           ..write('priority: $priority, ')
-          ..write('assigneeId: $assigneeId, ')
           ..write('createdBy: $createdBy, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -839,7 +788,6 @@ typedef $$CachedTodosTableCreateCompanionBuilder =
       required String id,
       required String body,
       required bool priority,
-      Value<String?> assigneeId,
       Value<String?> createdBy,
       required DateTime createdAt,
       required DateTime updatedAt,
@@ -853,7 +801,6 @@ typedef $$CachedTodosTableUpdateCompanionBuilder =
       Value<String> id,
       Value<String> body,
       Value<bool> priority,
-      Value<String?> assigneeId,
       Value<String?> createdBy,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -884,11 +831,6 @@ class $$CachedTodosTableFilterComposer
 
   ColumnFilters<bool> get priority => $composableBuilder(
     column: $table.priority,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get assigneeId => $composableBuilder(
-    column: $table.assigneeId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -947,11 +889,6 @@ class $$CachedTodosTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get assigneeId => $composableBuilder(
-    column: $table.assigneeId,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<String> get createdBy => $composableBuilder(
     column: $table.createdBy,
     builder: (column) => ColumnOrderings(column),
@@ -1000,11 +937,6 @@ class $$CachedTodosTableAnnotationComposer
 
   GeneratedColumn<bool> get priority =>
       $composableBuilder(column: $table.priority, builder: (column) => column);
-
-  GeneratedColumn<String> get assigneeId => $composableBuilder(
-    column: $table.assigneeId,
-    builder: (column) => column,
-  );
 
   GeneratedColumn<String> get createdBy =>
       $composableBuilder(column: $table.createdBy, builder: (column) => column);
@@ -1059,7 +991,6 @@ class $$CachedTodosTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> body = const Value.absent(),
                 Value<bool> priority = const Value.absent(),
-                Value<String?> assigneeId = const Value.absent(),
                 Value<String?> createdBy = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -1071,7 +1002,6 @@ class $$CachedTodosTableTableManager
                 id: id,
                 body: body,
                 priority: priority,
-                assigneeId: assigneeId,
                 createdBy: createdBy,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -1085,7 +1015,6 @@ class $$CachedTodosTableTableManager
                 required String id,
                 required String body,
                 required bool priority,
-                Value<String?> assigneeId = const Value.absent(),
                 Value<String?> createdBy = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
@@ -1097,7 +1026,6 @@ class $$CachedTodosTableTableManager
                 id: id,
                 body: body,
                 priority: priority,
-                assigneeId: assigneeId,
                 createdBy: createdBy,
                 createdAt: createdAt,
                 updatedAt: updatedAt,

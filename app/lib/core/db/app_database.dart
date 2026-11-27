@@ -11,7 +11,6 @@ class CachedTodos extends Table {
   TextColumn get id => text()();
   TextColumn get body => text().named('text')();
   BoolColumn get priority => boolean()();
-  TextColumn get assigneeId => text().nullable()();
   TextColumn get createdBy => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();

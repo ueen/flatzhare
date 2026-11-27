@@ -59,19 +59,25 @@ class SessionController extends AsyncNotifier<FlatState?> {
     return code;
   }
 
-  Future<void> renameMe(String name) => _updateMe(UpdateMeRequest(name: name));
+  Future<void> renameMe(String name) =>
+      _updateMember(_current!.meId, UpdateMemberRequest(name: name));
 
-  /// Marks this member away, optionally for a date range (inclusive, `YYYY-MM-DD`).
-  Future<void> setAway({String? from, String? until}) => _updateMe(
-    UpdateMeRequest(
-      status: MemberStatus.away,
-      awayFrom: from,
-      awayUntil: until,
-    ),
+  /// Marks [memberId] away (anyone may pause anyone), optionally for a date
+  /// range (inclusive, `YYYY-MM-DD`).
+  Future<void> setAway(String memberId, {String? from, String? until}) =>
+      _updateMember(
+        memberId,
+        UpdateMemberRequest(
+          status: MemberStatus.away,
+          awayFrom: from,
+          awayUntil: until,
+        ),
+      );
+
+  Future<void> setPresent(String memberId) => _updateMember(
+    memberId,
+    const UpdateMemberRequest(status: MemberStatus.present),
   );
-
-  Future<void> setPresent() =>
-      _updateMe(const UpdateMeRequest(status: MemberStatus.present));
 
   Future<void> removeMember(String memberId) => _run(() async {
     await _repo.removeMember(memberId);
@@ -106,18 +112,23 @@ class SessionController extends AsyncNotifier<FlatState?> {
     state = const AsyncData(null);
   }
 
-  Future<void> _updateMe(UpdateMeRequest body) => _run(() async {
-    final current = _current!;
-    final me = current.members.firstWhere((m) => m.id == current.meId);
-    final updated = await _repo.updateMe(body, version: me.version);
-    await _apply(
-      current.copyWith(
-        members: [
-          for (final m in current.members) m.id == updated.id ? updated : m,
-        ],
-      ),
-    );
-  });
+  Future<void> _updateMember(String memberId, UpdateMemberRequest body) =>
+      _run(() async {
+        final current = _current!;
+        final member = current.members.firstWhere((m) => m.id == memberId);
+        final updated = await _repo.updateMember(
+          memberId,
+          body,
+          version: member.version,
+        );
+        await _apply(
+          current.copyWith(
+            members: [
+              for (final m in current.members) m.id == updated.id ? updated : m,
+            ],
+          ),
+        );
+      });
 
   Future<void> _apply(FlatState next) async {
     state = AsyncData(next);

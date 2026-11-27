@@ -12,7 +12,6 @@ abstract class UpdateTodoRequest with _$UpdateTodoRequest {
   const factory UpdateTodoRequest({
     required String text,
     required bool priority,
-    @JsonKey(name: 'assignee_id') required String? assigneeId,
     required bool done,
   }) = _UpdateTodoRequest;
 

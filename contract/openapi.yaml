@@ -185,23 +185,29 @@ paths:
         '426':
           $ref: '#/components/responses/UpdateRequired'
 
-  /members/me:
+  /members/{memberId}:
     patch:
       tags: [members]
-      operationId: updateMe
-      summary: Update the caller's name or status
+      operationId: updateMember
+      summary: Update a member's name or status
       description: |
-        Changes the caller's display name and/or presence. Omitted or null fields stay unchanged.
+        Changes a member's display name and/or presence. Any member may edit any member (flatmates
+        trust each other; every change is logged). Omitted or null fields stay unchanged.
         `away_from`/`away_until` are only read together with `status: away` (both optional); the
         server sets the member back to `present` after `away_until`. `status: present` clears both dates.
       parameters:
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: string
         - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateMeRequest'
+              $ref: '#/components/schemas/UpdateMemberRequest'
       responses:
         '200':
           description: Updated member.
@@ -211,14 +217,14 @@ paths:
                 $ref: '#/components/schemas/Member'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/UpdateRequired'
-
-  /members/{memberId}:
     delete:
       tags: [members]
       operationId: removeMember
@@ -593,7 +599,7 @@ components:
           minLength: 1
           maxLength: 40
 
-    UpdateMeRequest:
+    UpdateMemberRequest:
       type: object
       properties:
         name:
@@ -632,7 +638,7 @@ components:
 
     Todo:
       type: object
-      required: [id, text, priority, assignee_id, created_by, created_at, updated_at, done_at, done_by, version]
+      required: [id, text, priority, created_by, created_at, updated_at, done_at, done_by, version]
       properties:
         id:
           type: string
@@ -641,9 +647,6 @@ components:
         priority:
           type: boolean
           description: Priority to-dos are listed first.
-        assignee_id:
-          type: [string, 'null']
-          description: The member it's for, if any.
         created_by:
           type: [string, 'null']
           description: The member who added it (null once that member left the flat).
@@ -685,12 +688,10 @@ components:
         priority:
           type: boolean
           default: false
-        assignee_id:
-          type: [string, 'null']
 
     UpdateTodoRequest:
       type: object
-      required: [text, priority, assignee_id, done]
+      required: [text, priority, done]
       properties:
         text:
           type: string
@@ -698,7 +699,5 @@ components:
           maxLength: 500
         priority:
           type: boolean
-        assignee_id:
-          type: [string, 'null']
         done:
           type: boolean

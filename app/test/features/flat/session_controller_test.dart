@@ -13,7 +13,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(flatState());
-    registerFallbackValue(const UpdateMeRequest());
+    registerFallbackValue(const UpdateMemberRequest());
   });
 
   setUp(() {
@@ -103,7 +103,11 @@ void main() {
       final c = await signedIn();
       final renamed = member('me', 'Anna M.', version: 2);
       when(
-        () => repo.updateMe(const UpdateMeRequest(name: 'Anna M.'), version: 1),
+        () => repo.updateMember(
+          'me',
+          const UpdateMemberRequest(name: 'Anna M.'),
+          version: 1,
+        ),
       ).thenAnswer((_) async => renamed);
       await c.read(sessionControllerProvider.notifier).renameMe('Anna M.');
       final me = c.read(sessionControllerProvider).value!.members.first;
@@ -111,10 +115,41 @@ void main() {
       verify(() => repo.saveState(any())).called(1);
     });
 
+    test('pausing another member updates that member', () async {
+      final c = await signedIn();
+      final away = member(
+        'jonas',
+        'Jonas',
+        version: 2,
+      ).copyWith(status: MemberStatus.away, awayUntil: '2026-12-24');
+      when(
+        () => repo.updateMember(
+          'jonas',
+          const UpdateMemberRequest(
+            status: MemberStatus.away,
+            awayUntil: '2026-12-24',
+          ),
+          version: 1,
+        ),
+      ).thenAnswer((_) async => away);
+      await c
+          .read(sessionControllerProvider.notifier)
+          .setAway('jonas', until: '2026-12-24');
+      final jonas = c
+          .read(sessionControllerProvider)
+          .value!
+          .members
+          .firstWhere((m) => m.id == 'jonas');
+      expect(
+        (jonas.status, jonas.awayUntil),
+        (MemberStatus.away, '2026-12-24'),
+      );
+    });
+
     test('a conflict refreshes, then rethrows', () async {
       final c = await signedIn();
       when(
-        () => repo.updateMe(any(), version: any(named: 'version')),
+        () => repo.updateMember(any(), any(), version: any(named: 'version')),
       ).thenThrow(const ApiException(ApiErrorKind.conflict));
       when(() => repo.fetch()).thenAnswer((_) async => flatState(version: 5));
       await expectLater(
@@ -127,7 +162,7 @@ void main() {
     test('being removed while editing ends the session', () async {
       final c = await signedIn();
       when(
-        () => repo.updateMe(any(), version: any(named: 'version')),
+        () => repo.updateMember(any(), any(), version: any(named: 'version')),
       ).thenThrow(const ApiException(ApiErrorKind.unauthorized));
       await expectLater(
         c.read(sessionControllerProvider.notifier).renameMe('X'),

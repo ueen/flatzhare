@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/api/generated/export.dart';
 import '../../../core/router/app_router.dart';
@@ -10,6 +9,7 @@ import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/session_controller.dart';
 import '../domain/flat_code.dart';
+import 'away.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -63,45 +63,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (!ok) return;
     await _do(_session.rotateCode, success: l.rotated);
-  }
-
-  Future<void> _toggleAway(bool away) async {
-    if (!away) return _do(_session.setPresent);
-    final l = AppLocalizations.of(context);
-    final choice = await showDialog<_AwayChoice>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l.awayDialogTitle),
-        content: Text(l.awayDialogBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(l.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, _AwayChoice.open),
-            child: Text(l.awayNoDates),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, _AwayChoice.dates),
-            child: Text(l.awayPickDates),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || choice == null) return;
-    if (choice == _AwayChoice.open) return _do(_session.setAway);
-
-    final today = DateUtils.dateOnly(DateTime.now());
-    final range = await showDateRangePicker(
-      context: context,
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 365 * 2)),
-    );
-    if (range == null) return;
-    await _do(
-      () => _session.setAway(from: _ymd(range.start), until: _ymd(range.end)),
-    );
   }
 
   Future<void> _remove(Member member) async {
@@ -184,17 +145,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     save: _session.renameMe,
                   ),
                 ),
-                SwitchListTile(
-                  secondary: const Icon(Icons.luggage_outlined),
-                  title: Text(l.awayTitle),
-                  subtitle: Text(
-                    me.status == MemberStatus.away
-                        ? awayLabel(context, me)
-                        : l.awaySubtitle,
-                  ),
-                  value: me.status == MemberStatus.away,
-                  onChanged: _toggleAway,
-                ),
                 _Header(l.settingsMembers),
                 _MemberTile(member: me, isMe: true),
                 for (final m in others)
@@ -218,25 +168,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
   }
-}
-
-enum _AwayChoice { open, dates }
-
-String _ymd(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
-
-/// "Away", "Away until 3 Dec 2026", "Away 1 Dec – 3 Dec 2026", …
-String awayLabel(BuildContext context, Member m) {
-  final l = AppLocalizations.of(context);
-  final fmt = DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag());
-  String f(String ymd) => fmt.format(DateTime.parse(ymd));
-  final from = m.awayFrom;
-  final until = m.awayUntil;
-  if (from != null && until != null) {
-    return l.memberAwayRange(f(from), f(until));
-  }
-  if (until != null) return l.memberAwayUntil(f(until));
-  if (from != null) return l.memberAwayFrom(f(from));
-  return l.memberAway;
 }
 
 class _Header extends StatelessWidget {

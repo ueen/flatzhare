@@ -399,7 +399,6 @@ function migrations(): array
                 flat_id VARCHAR(26) NOT NULL,
                 text VARCHAR(500) NOT NULL,
                 priority INTEGER NOT NULL DEFAULT 0,
-                assignee_id VARCHAR(26) NULL,
                 created_by VARCHAR(26) NULL,
                 done_at VARCHAR(20) NULL,
                 done_by VARCHAR(26) NULL,
@@ -809,7 +808,6 @@ function todo_json(array $row): array
         'id' => as_string($row['id']),
         'text' => as_string($row['text']),
         'priority' => as_int($row['priority']) === 1,
-        'assignee_id' => $str($row['assignee_id']),
         'created_by' => $str($row['created_by']),
         'created_at' => as_string($row['created_at']),
         'updated_at' => as_string($row['updated_at']),
@@ -944,16 +942,29 @@ function rotate_code(Ctx $ctx): Response
     return new Response(200, ['code' => $code, 'join_url' => join_url($code, $ctx->config)]);
 }
 
-function update_me(Ctx $ctx): Response
+/**
+ * Any member may edit any member of the flat (name, away status): flatmates trust each other,
+ * and every change is in the audit log.
+ *
+ * @param array<string, string> $params
+ */
+function update_member(Ctx $ctx, array $params): Response
 {
-    $me = $ctx->member();
-    check_if_match($ctx->req, $me['version']);
+    $target = $ctx->db->one(
+        'SELECT * FROM members WHERE id = ? AND flat_id = ? AND removed_at IS NULL',
+        [$params['memberId'] ?? '', $ctx->flatId()],
+    );
+    if ($target === null) {
+        throw new ApiError(404, 'not_found', 'Member not found.');
+    }
+    $targetId = as_string($target['id']);
+    check_if_match($ctx->req, $target['version']);
     $body = $ctx->req->json();
 
-    $name = body_name($body, 'name', 40, false) ?? as_string($me['name']);
-    $status = as_string($me['status']);
-    $awayFrom = $me['away_from'] === null ? null : as_string($me['away_from']);
-    $awayUntil = $me['away_until'] === null ? null : as_string($me['away_until']);
+    $name = body_name($body, 'name', 40, false) ?? as_string($target['name']);
+    $status = as_string($target['status']);
+    $awayFrom = $target['away_from'] === null ? null : as_string($target['away_from']);
+    $awayUntil = $target['away_until'] === null ? null : as_string($target['away_until']);
 
     $newStatus = $body['status'] ?? null;
     if ($newStatus !== null) {
@@ -971,20 +982,20 @@ function update_me(Ctx $ctx): Response
         }
     }
 
-    $ctx->db->tx(static function () use ($ctx, $me, $name, $status, $awayFrom, $awayUntil): void {
+    $ctx->db->tx(static function () use ($ctx, $target, $targetId, $name, $status, $awayFrom, $awayUntil): void {
         $changed = $ctx->db->run(
             'UPDATE members SET name = ?, status = ?, away_from = ?, away_until = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?',
-            [$name, $status, $awayFrom, $awayUntil, now_iso(), $ctx->memberId(), as_int($me['version'])],
+            [$name, $status, $awayFrom, $awayUntil, now_iso(), $targetId, as_int($target['version'])],
         );
         if ($changed === 0) {
             throw conflict();
         }
-        audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'member.update', 'member', $ctx->memberId(), [
+        audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'member.update', 'member', $targetId, [
             'name' => $name, 'status' => $status, 'away_from' => $awayFrom, 'away_until' => $awayUntil,
         ]);
         touch($ctx->db, $ctx->flatId(), 'flat');
     });
-    $row = $ctx->db->one('SELECT * FROM members WHERE id = ?', [$ctx->memberId()]) ?? $me;
+    $row = $ctx->db->one('SELECT * FROM members WHERE id = ?', [$targetId]) ?? $target;
 
     return new Response(200, member_json($row));
 }
@@ -1007,7 +1018,7 @@ function remove_member(Ctx $ctx, array $params): Response
         $db->run('UPDATE members SET removed_at = ?, updated_at = ?, version = version + 1 WHERE id = ?', [$now, $now, $targetId]);
         // Their to-dos stay, without the link to them.
         $todos = 0;
-        foreach (['assignee_id', 'created_by', 'done_by'] as $column) {
+        foreach (['created_by', 'done_by'] as $column) {
             $todos += $db->run(
                 "UPDATE todos SET $column = NULL, updated_at = ?, version = version + 1 WHERE flat_id = ? AND $column = ?",
                 [$now, $flatId, $targetId],
@@ -1152,16 +1163,15 @@ function create_todo(Ctx $ctx): Response
     $body = $ctx->req->json();
     $text = (string) body_name($body, 'text', 500, true);
     $priority = body_bool($body, 'priority', false);
-    $assignee = body_member($ctx, $body, 'assignee_id', false);
 
     $id = ulid();
-    $ctx->db->tx(static function () use ($ctx, $id, $text, $priority, $assignee): void {
+    $ctx->db->tx(static function () use ($ctx, $id, $text, $priority): void {
         $now = now_iso();
         $ctx->db->run(
-            'INSERT INTO todos (id, flat_id, text, priority, assignee_id, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [$id, $ctx->flatId(), $text, $priority ? 1 : 0, $assignee, $ctx->memberId(), $now, $now],
+            'INSERT INTO todos (id, flat_id, text, priority, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [$id, $ctx->flatId(), $text, $priority ? 1 : 0, $ctx->memberId(), $now, $now],
         );
-        audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'todo.create', 'todo', $id, ['text' => $text, 'priority' => $priority, 'assignee_id' => $assignee]);
+        audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'todo.create', 'todo', $id, ['text' => $text, 'priority' => $priority]);
         touch($ctx->db, $ctx->flatId(), 'todos');
     });
 
@@ -1176,7 +1186,6 @@ function update_todo(Ctx $ctx, array $params): Response
     $body = $ctx->req->json();
     $text = (string) body_name($body, 'text', 500, true);
     $priority = body_bool($body, 'priority', null);
-    $assignee = body_member($ctx, $body, 'assignee_id', true);
     $done = body_bool($body, 'done', null);
 
     $wasDone = $todo['done_at'] !== null;
@@ -1184,17 +1193,17 @@ function update_todo(Ctx $ctx, array $params): Response
     $doneBy = $done ? ($wasDone ? $todo['done_by'] : $ctx->memberId()) : null;
 
     $id = as_string($todo['id']);
-    $ctx->db->tx(static function () use ($ctx, $todo, $id, $text, $priority, $assignee, $doneAt, $doneBy, $done): void {
+    $ctx->db->tx(static function () use ($ctx, $todo, $id, $text, $priority, $doneAt, $doneBy, $done): void {
         $changed = $ctx->db->run(
-            'UPDATE todos SET text = ?, priority = ?, assignee_id = ?, done_at = ?, done_by = ?, updated_at = ?, version = version + 1
+            'UPDATE todos SET text = ?, priority = ?, done_at = ?, done_by = ?, updated_at = ?, version = version + 1
              WHERE id = ? AND version = ?',
-            [$text, $priority ? 1 : 0, $assignee, $doneAt, $doneBy === null ? null : as_string($doneBy), now_iso(), $id, as_int($todo['version'])],
+            [$text, $priority ? 1 : 0, $doneAt, $doneBy === null ? null : as_string($doneBy), now_iso(), $id, as_int($todo['version'])],
         );
         if ($changed === 0) {
             throw conflict();
         }
         audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'todo.update', 'todo', $id, [
-            'text' => $text, 'priority' => $priority, 'assignee_id' => $assignee, 'done' => $done,
+            'text' => $text, 'priority' => $priority, 'done' => $done,
         ]);
         touch($ctx->db, $ctx->flatId(), 'todos');
     });
@@ -1235,7 +1244,7 @@ function routes(): array
         ['POST', '#^/v1/flats/join$#', join_flat(...), true],
         ['GET', '#^/v1/flat$#', get_flat(...), true],
         ['POST', '#^/v1/flat/code$#', rotate_code(...), true],
-        ['PATCH', '#^/v1/members/me$#', update_me(...), true],
+        ['PATCH', '#^/v1/members/(?<memberId>[0-9A-Za-z]{26})$#', update_member(...), true],
         ['DELETE', '#^/v1/members/(?<memberId>[0-9A-Za-z]{26})$#', remove_member(...), true],
         ['GET', '#^/v1/flat/changes$#', get_changes(...), true],
         ['GET', '#^/v1/todos$#', list_todos(...), true],

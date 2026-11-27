@@ -440,18 +440,6 @@ abstract class AppLocalizations {
   /// **'Remove'**
   String get removeConfirm;
 
-  /// No description provided for @awayTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'I\'m out of the flat'**
-  String get awayTitle;
-
-  /// No description provided for @awaySubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No cleaning tasks while you\'re away.'**
-  String get awaySubtitle;
-
   /// No description provided for @awayPickDates.
   ///
   /// In en, this message translates to:
@@ -518,12 +506,6 @@ abstract class AppLocalizations {
   /// **'New to-do'**
   String get todoNew;
 
-  /// No description provided for @todoEdit.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit to-do'**
-  String get todoEdit;
-
   /// No description provided for @todoTextLabel.
   ///
   /// In en, this message translates to:
@@ -548,30 +530,6 @@ abstract class AppLocalizations {
   /// **'Remove priority'**
   String get todoUnmarkPriority;
 
-  /// No description provided for @todoFor.
-  ///
-  /// In en, this message translates to:
-  /// **'For'**
-  String get todoFor;
-
-  /// No description provided for @todoForAnyone.
-  ///
-  /// In en, this message translates to:
-  /// **'Anyone'**
-  String get todoForAnyone;
-
-  /// No description provided for @todoAdd.
-  ///
-  /// In en, this message translates to:
-  /// **'Add'**
-  String get todoAdd;
-
-  /// No description provided for @todoDelete.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete'**
-  String get todoDelete;
-
   /// No description provided for @todoDeleted.
   ///
   /// In en, this message translates to:
@@ -584,28 +542,16 @@ abstract class AppLocalizations {
   /// **'Undo'**
   String get undo;
 
-  /// No description provided for @todoMetaFor.
-  ///
-  /// In en, this message translates to:
-  /// **'For {name}'**
-  String todoMetaFor(String name);
-
-  /// No description provided for @todoMetaForMe.
-  ///
-  /// In en, this message translates to:
-  /// **'For you'**
-  String get todoMetaForMe;
-
   /// No description provided for @todoMetaAddedBy.
   ///
   /// In en, this message translates to:
-  /// **'added by {name}'**
+  /// **'Added by {name}'**
   String todoMetaAddedBy(String name);
 
   /// No description provided for @todoMetaAddedByMe.
   ///
   /// In en, this message translates to:
-  /// **'added by you'**
+  /// **'Added by you'**
   String get todoMetaAddedByMe;
 
   /// No description provided for @todoMetaDoneBy.
@@ -620,16 +566,10 @@ abstract class AppLocalizations {
   /// **'Done by you'**
   String get todoMetaDoneByMe;
 
-  /// No description provided for @todosDone.
-  ///
-  /// In en, this message translates to:
-  /// **'Done ({count})'**
-  String todosDone(int count);
-
   /// No description provided for @todosDoneHint.
   ///
   /// In en, this message translates to:
-  /// **'{days, plural, =1{Done to-dos are cleared after 1 day.} other{Done to-dos are cleared after {days} days.}}'**
+  /// **'{days, plural, =1{Done · cleared after 1 day} other{Done · cleared after {days} days}}'**
   String todosDoneHint(int days);
 
   /// No description provided for @retry.
@@ -697,6 +637,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Offline: showing the last saved state.'**
   String get offlineBanner;
+
+  /// No description provided for @awayDialogTitleOther.
+  ///
+  /// In en, this message translates to:
+  /// **'How long is {name} away?'**
+  String awayDialogTitleOther(String name);
+
+  /// No description provided for @awayDialogBodyOther.
+  ///
+  /// In en, this message translates to:
+  /// **'With an end date, {name} is back automatically on that day.'**
+  String awayDialogBodyOther(String name);
+
+  /// No description provided for @cleaningWhoIsHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Who\'s in the flat'**
+  String get cleaningWhoIsHome;
+
+  /// No description provided for @cleaningWhoIsHomeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Away members get no cleaning tasks. Anyone can set this for anyone, e.g. when a flatmate forgot.'**
+  String get cleaningWhoIsHomeHint;
+
+  /// No description provided for @cleaningPresent.
+  ///
+  /// In en, this message translates to:
+  /// **'In the flat'**
+  String get cleaningPresent;
+
+  /// No description provided for @cleaningAwayToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Away'**
+  String get cleaningAwayToggle;
+
+  /// No description provided for @cleaningPlanSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'The cleaning plan itself arrives in a later build.'**
+  String get cleaningPlanSoon;
 }
 
 class _AppLocalizationsDelegate

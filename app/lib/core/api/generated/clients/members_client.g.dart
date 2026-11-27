@@ -21,8 +21,9 @@ class _MembersClient implements MembersClient {
   final ParseErrorLogger? errorLogger;
 
   @override
-  Future<Member> updateMe({
-    required UpdateMeRequest body,
+  Future<Member> updateMember({
+    required String memberId,
+    required UpdateMemberRequest body,
     String? ifMatch,
   }) async {
     final _extra = <String, dynamic>{};
@@ -36,7 +37,7 @@ class _MembersClient implements MembersClient {
       Options(method: 'PATCH', headers: _headers, extra: _extra)
           .compose(
             _dio.options,
-            '/members/me',
+            '/members/${memberId}',
             queryParameters: queryParameters,
             data: _data,
           )

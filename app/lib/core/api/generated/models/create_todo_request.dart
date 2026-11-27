@@ -11,7 +11,6 @@ part 'create_todo_request.g.dart';
 abstract class CreateTodoRequest with _$CreateTodoRequest {
   const factory CreateTodoRequest({
     required String text,
-    @JsonKey(name: 'assignee_id') String? assigneeId,
     @Default(false) bool priority,
   }) = _CreateTodoRequest;
 

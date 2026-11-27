@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$UpdateTodoRequest {
 
- String get text; bool get priority;@JsonKey(name: 'assignee_id') String? get assigneeId; bool get done;
+ String get text; bool get priority; bool get done;
 /// Create a copy of UpdateTodoRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +28,16 @@ $UpdateTodoRequestCopyWith<UpdateTodoRequest> get copyWith => _$UpdateTodoReques
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UpdateTodoRequest&&(identical(other.text, text) || other.text == text)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.assigneeId, assigneeId) || other.assigneeId == assigneeId)&&(identical(other.done, done) || other.done == done));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UpdateTodoRequest&&(identical(other.text, text) || other.text == text)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.done, done) || other.done == done));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,text,priority,assigneeId,done);
+int get hashCode => Object.hash(runtimeType,text,priority,done);
 
 @override
 String toString() {
-  return 'UpdateTodoRequest(text: $text, priority: $priority, assigneeId: $assigneeId, done: $done)';
+  return 'UpdateTodoRequest(text: $text, priority: $priority, done: $done)';
 }
 
 
@@ -48,7 +48,7 @@ abstract mixin class $UpdateTodoRequestCopyWith<$Res>  {
   factory $UpdateTodoRequestCopyWith(UpdateTodoRequest value, $Res Function(UpdateTodoRequest) _then) = _$UpdateTodoRequestCopyWithImpl;
 @useResult
 $Res call({
- String text, bool priority,@JsonKey(name: 'assignee_id') String? assigneeId, bool done
+ String text, bool priority, bool done
 });
 
 
@@ -65,12 +65,11 @@ class _$UpdateTodoRequestCopyWithImpl<$Res>
 
 /// Create a copy of UpdateTodoRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? text = null,Object? priority = null,Object? assigneeId = freezed,Object? done = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? text = null,Object? priority = null,Object? done = null,}) {
   return _then(_self.copyWith(
 text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
-as bool,assigneeId: freezed == assigneeId ? _self.assigneeId : assigneeId // ignore: cast_nullable_to_non_nullable
-as String?,done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
+as bool,done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -156,10 +155,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String text,  bool priority, @JsonKey(name: 'assignee_id')  String? assigneeId,  bool done)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String text,  bool priority,  bool done)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UpdateTodoRequest() when $default != null:
-return $default(_that.text,_that.priority,_that.assigneeId,_that.done);case _:
+return $default(_that.text,_that.priority,_that.done);case _:
   return orElse();
 
 }
@@ -177,10 +176,10 @@ return $default(_that.text,_that.priority,_that.assigneeId,_that.done);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String text,  bool priority, @JsonKey(name: 'assignee_id')  String? assigneeId,  bool done)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String text,  bool priority,  bool done)  $default,) {final _that = this;
 switch (_that) {
 case _UpdateTodoRequest():
-return $default(_that.text,_that.priority,_that.assigneeId,_that.done);case _:
+return $default(_that.text,_that.priority,_that.done);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -197,10 +196,10 @@ return $default(_that.text,_that.priority,_that.assigneeId,_that.done);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String text,  bool priority, @JsonKey(name: 'assignee_id')  String? assigneeId,  bool done)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String text,  bool priority,  bool done)?  $default,) {final _that = this;
 switch (_that) {
 case _UpdateTodoRequest() when $default != null:
-return $default(_that.text,_that.priority,_that.assigneeId,_that.done);case _:
+return $default(_that.text,_that.priority,_that.done);case _:
   return null;
 
 }
@@ -212,12 +211,11 @@ return $default(_that.text,_that.priority,_that.assigneeId,_that.done);case _:
 @JsonSerializable()
 
 class _UpdateTodoRequest implements UpdateTodoRequest {
-  const _UpdateTodoRequest({required this.text, required this.priority, @JsonKey(name: 'assignee_id') required this.assigneeId, required this.done});
+  const _UpdateTodoRequest({required this.text, required this.priority, required this.done});
   factory _UpdateTodoRequest.fromJson(Map<String, dynamic> json) => _$UpdateTodoRequestFromJson(json);
 
 @override final  String text;
 @override final  bool priority;
-@override@JsonKey(name: 'assignee_id') final  String? assigneeId;
 @override final  bool done;
 
 /// Create a copy of UpdateTodoRequest
@@ -233,16 +231,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UpdateTodoRequest&&(identical(other.text, text) || other.text == text)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.assigneeId, assigneeId) || other.assigneeId == assigneeId)&&(identical(other.done, done) || other.done == done));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UpdateTodoRequest&&(identical(other.text, text) || other.text == text)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.done, done) || other.done == done));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,text,priority,assigneeId,done);
+int get hashCode => Object.hash(runtimeType,text,priority,done);
 
 @override
 String toString() {
-  return 'UpdateTodoRequest(text: $text, priority: $priority, assigneeId: $assigneeId, done: $done)';
+  return 'UpdateTodoRequest(text: $text, priority: $priority, done: $done)';
 }
 
 
@@ -253,7 +251,7 @@ abstract mixin class _$UpdateTodoRequestCopyWith<$Res> implements $UpdateTodoReq
   factory _$UpdateTodoRequestCopyWith(_UpdateTodoRequest value, $Res Function(_UpdateTodoRequest) _then) = __$UpdateTodoRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String text, bool priority,@JsonKey(name: 'assignee_id') String? assigneeId, bool done
+ String text, bool priority, bool done
 });
 
 
@@ -270,12 +268,11 @@ class __$UpdateTodoRequestCopyWithImpl<$Res>
 
 /// Create a copy of UpdateTodoRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? text = null,Object? priority = null,Object? assigneeId = freezed,Object? done = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? text = null,Object? priority = null,Object? done = null,}) {
   return _then(_UpdateTodoRequest(
 text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
-as bool,assigneeId: freezed == assigneeId ? _self.assigneeId : assigneeId // ignore: cast_nullable_to_non_nullable
-as String?,done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
+as bool,done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

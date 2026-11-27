@@ -201,13 +201,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get removeConfirm => 'Entfernen';
 
   @override
-  String get awayTitle => 'Ich bin nicht in der WG';
-
-  @override
-  String get awaySubtitle =>
-      'Solange du weg bist, bekommst du keine Putzaufgaben.';
-
-  @override
   String get awayPickDates => 'Daten wählen';
 
   @override
@@ -244,9 +237,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get todoNew => 'Neues To-do';
 
   @override
-  String get todoEdit => 'To-do bearbeiten';
-
-  @override
   String get todoTextLabel => 'Was ist zu tun?';
 
   @override
@@ -259,38 +249,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get todoUnmarkPriority => 'Nicht mehr wichtig';
 
   @override
-  String get todoFor => 'Für';
-
-  @override
-  String get todoForAnyone => 'Alle';
-
-  @override
-  String get todoAdd => 'Hinzufügen';
-
-  @override
-  String get todoDelete => 'Löschen';
-
-  @override
   String get todoDeleted => 'To-do gelöscht';
 
   @override
   String get undo => 'Rückgängig';
 
   @override
-  String todoMetaFor(String name) {
-    return 'Für $name';
-  }
-
-  @override
-  String get todoMetaForMe => 'Für dich';
-
-  @override
   String todoMetaAddedBy(String name) {
-    return 'von $name';
+    return 'Von $name';
   }
 
   @override
-  String get todoMetaAddedByMe => 'von dir';
+  String get todoMetaAddedByMe => 'Von dir';
 
   @override
   String todoMetaDoneBy(String name) {
@@ -301,17 +271,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get todoMetaDoneByMe => 'Von dir erledigt';
 
   @override
-  String todosDone(int count) {
-    return 'Erledigt ($count)';
-  }
-
-  @override
   String todosDoneHint(int days) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
-      other: 'Erledigte To-dos werden nach $days Tagen entfernt.',
-      one: 'Erledigte To-dos werden nach 1 Tag entfernt.',
+      other: 'Erledigt · weg nach $days Tagen',
+      one: 'Erledigt · weg nach 1 Tag',
     );
     return '$_temp0';
   }
@@ -352,4 +317,31 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get offlineBanner => 'Offline: zeigt den zuletzt gespeicherten Stand.';
+
+  @override
+  String awayDialogTitleOther(String name) {
+    return 'Wie lange ist $name weg?';
+  }
+
+  @override
+  String awayDialogBodyOther(String name) {
+    return 'Mit einem Enddatum ist $name an diesem Tag automatisch wieder da.';
+  }
+
+  @override
+  String get cleaningWhoIsHome => 'Wer ist da';
+
+  @override
+  String get cleaningWhoIsHomeHint =>
+      'Wer weg ist, bekommt keine Putzaufgaben. Alle können das für alle setzen, z. B. wenn jemand es vergessen hat.';
+
+  @override
+  String get cleaningPresent => 'In der WG';
+
+  @override
+  String get cleaningAwayToggle => 'Weg';
+
+  @override
+  String get cleaningPlanSoon =>
+      'Der Putzplan selbst kommt in einer späteren Version.';
 }

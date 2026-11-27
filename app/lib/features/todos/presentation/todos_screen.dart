@@ -11,10 +11,12 @@ import '../../flat/application/session_controller.dart';
 import '../../sync/application/sync_controller.dart';
 import '../data/todo_repository.dart';
 import '../domain/todo_order.dart';
+import 'priority_icon.dart';
 import 'todo_sheet.dart';
 
-/// Tab 1: the flat's shared to-do list. Priority first, then newest; ticked-off
-/// items fold into a "Done" section until the server clears them.
+/// Tab 1: the flat's shared to-do list, for everyone. Priority first, then
+/// newest; ticked-off items stay visible (greyed out, below a divider) so all
+/// see they're done, until the server clears them after a few days.
 class TodosScreen extends ConsumerStatefulWidget {
   const TodosScreen({super.key});
 
@@ -26,7 +28,6 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
   /// Swiped away and waiting for the cache to catch up (a Dismissible must
   /// leave the tree at once).
   final _dismissed = <String>{};
-  bool _showDone = false;
 
   TodoRepository get _repo => ref.read(todoRepositoryProvider);
 
@@ -82,10 +83,7 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
     });
   }
 
-  Future<void> _openSheet(FlatState flat, [Todo? todo]) async {
-    final delete = await showTodoSheet(context, flat: flat, todo: todo);
-    if (delete && todo != null && mounted) _delete(todo);
-  }
+  Future<void> _openSheet([Todo? todo]) => showTodoSheet(context, todo: todo);
 
   @override
   Widget build(BuildContext context) {
@@ -120,7 +118,7 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
       body: RefreshIndicator(onRefresh: _refresh, child: body),
       floatingActionButton: FloatingActionButton(
         tooltip: l.todoNew,
-        onPressed: () => _openSheet(flat),
+        onPressed: _openSheet,
         child: const Icon(Icons.add),
       ),
     );
@@ -140,7 +138,7 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
       flat: flat,
       onToggleDone: () => _toggleDone(todo, flat.meId),
       onTogglePriority: () => _togglePriority(todo),
-      onTap: () => _openSheet(flat, todo),
+      onTap: () => _openSheet(todo),
       onDelete: () => _delete(todo),
     );
 
@@ -154,29 +152,25 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
           children: [
             for (final todo in sections.open) tile(todo),
             if (sections.done.isNotEmpty) ...[
-              if (sections.open.isNotEmpty) const Divider(height: 24),
-              ListTile(
-                title: Text(
-                  l.todosDone(sections.done.length),
-                  style: theme.textTheme.titleSmall,
-                ),
-                trailing: Icon(
-                  _showDone ? Icons.expand_less : Icons.expand_more,
-                ),
-                onTap: () => setState(() => _showDone = !_showDone),
-              ),
-              if (_showDone) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Text(
-                    l.todosDoneHint(retentionDays),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                child: Row(
+                  children: [
+                    const Expanded(child: Divider()),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        l.todosDoneHint(retentionDays),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.outline,
+                        ),
+                      ),
                     ),
-                  ),
+                    const Expanded(child: Divider()),
+                  ],
                 ),
-                for (final todo in sections.done) tile(todo),
-              ],
+              ),
+              for (final todo in sections.done) tile(todo),
             ],
           ],
         );
@@ -217,18 +211,9 @@ class _TodoTile extends StatelessWidget {
       final by = _name(todo.doneBy);
       return by == null ? null : l.todoMetaDoneBy(by);
     }
-    final assignee = _name(todo.assigneeId);
+    if (todo.createdBy == me) return l.todoMetaAddedByMe;
     final creator = _name(todo.createdBy);
-    return [
-      if (todo.assigneeId == me)
-        l.todoMetaForMe
-      else if (assignee != null)
-        l.todoMetaFor(assignee),
-      if (todo.createdBy == me)
-        l.todoMetaAddedByMe
-      else if (creator != null)
-        l.todoMetaAddedBy(creator),
-    ].join(' · ').nullIfEmpty;
+    return creator == null ? null : l.todoMetaAddedBy(creator);
   }
 
   @override
@@ -249,30 +234,32 @@ class _TodoTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Icon(Icons.delete_outline, color: scheme.onErrorContainer),
       ),
-      child: ListTile(
-        onTap: onTap,
-        leading: Checkbox(value: done, onChanged: (_) => onToggleDone()),
-        title: Text(
-          todo.text,
-          style: done
-              ? TextStyle(
-                  decoration: TextDecoration.lineThrough,
-                  color: scheme.onSurfaceVariant,
-                )
-              : null,
+      // Done: greyed out, but still there so everyone sees it's been done.
+      child: Opacity(
+        opacity: done ? 0.55 : 1,
+        child: ListTile(
+          onTap: onTap,
+          leading: Checkbox(value: done, onChanged: (_) => onToggleDone()),
+          title: Text(
+            todo.text,
+            style: done
+                ? TextStyle(
+                    decoration: TextDecoration.lineThrough,
+                    color: scheme.onSurfaceVariant,
+                  )
+                : null,
+          ),
+          subtitle: meta == null ? null : Text(meta),
+          trailing: done
+              ? null
+              : IconButton(
+                  tooltip: todo.priority
+                      ? l.todoUnmarkPriority
+                      : l.todoMarkPriority,
+                  onPressed: onTogglePriority,
+                  icon: PriorityIcon(on: todo.priority),
+                ),
         ),
-        subtitle: meta == null ? null : Text(meta),
-        trailing: done
-            ? null
-            : IconButton(
-                tooltip: todo.priority
-                    ? l.todoUnmarkPriority
-                    : l.todoMarkPriority,
-                onPressed: onTogglePriority,
-                icon: todo.priority
-                    ? Icon(Icons.flag, color: scheme.error)
-                    : Icon(Icons.outlined_flag, color: scheme.outline),
-              ),
       ),
     );
   }
@@ -323,8 +310,4 @@ class _Message extends StatelessWidget {
       ),
     );
   }
-}
-
-extension on String {
-  String? get nullIfEmpty => isEmpty ? null : this;
 }

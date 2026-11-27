@@ -1,18 +1,15 @@
 {
   "@@locale": "en",
   "appTitle": "Flatzhare",
-
   "tabTodos": "To-dos",
   "tabCleaning": "Cleaning",
   "tabMoney": "Money",
   "tabInfo": "Flat info",
   "tabComingSoon": "Coming soon",
   "tabComingSoonBody": "This tab arrives in a later build. Pull down to refresh the flat.",
-
   "welcomeTagline": "To-dos, cleaning plan, money and shared flat info (Wi-Fi, codes, contacts) for your flat. No accounts, no fuss.",
   "welcomeCreate": "Create a flat",
   "welcomeJoin": "Join with a flat code",
-
   "createTitle": "Create a flat",
   "createBody": "Flatzhare picks a 4-word code for your flat. It's the flat's name, and your flatmates join with it.",
   "yourNameLabel": "Your name",
@@ -21,16 +18,13 @@
   "createCodeLabel": "Your flat code",
   "createCodeNew": "Other words",
   "createCodeExpired": "That code ran out. Here is a new one, tap Create flat again.",
-
   "joinTitle": "Join a flat",
   "joinBody": "Ask a flatmate for the flat code: four words, like tulip-otter-maple-crane.",
   "flatCodeLabel": "Flat code",
   "flatCodeHint": "tulip-otter-maple-crane",
   "flatCodeInvalid": "A flat code is four words.",
   "joinAction": "Join flat",
-
   "fieldRequired": "Please fill this in.",
-
   "inviteTitle": "Invite flatmates",
   "inviteWelcome": "Your flat is ready",
   "inviteBody": "Anyone with this code can join the flat. Share it only with your flatmates.",
@@ -39,14 +33,24 @@
   "inviteCopied": "Flat code copied",
   "inviteShareText": "Join our flat on Flatzhare with the code {code}: {link}",
   "@inviteShareText": {
-    "placeholders": {"code": {"type": "String"}, "link": {"type": "String"}}
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "link": {
+        "type": "String"
+      }
+    }
   },
   "inviteShareTextNoLink": "Join our flat on Flatzhare with the code {code}",
   "@inviteShareTextNoLink": {
-    "placeholders": {"code": {"type": "String"}}
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
   },
   "done": "Done",
-
   "settingsTitle": "Flat settings",
   "settingsFlat": "Flat",
   "settingsMe": "You",
@@ -61,61 +65,89 @@
   "rotateConfirmBody": "The current code and invite links stop working right away. Nobody is removed from the flat.",
   "rotateConfirm": "New code",
   "rotated": "New flat code is active",
-
   "memberYou": "you",
   "memberAway": "Away",
   "memberAwayUntil": "Away until {date}",
-  "@memberAwayUntil": {"placeholders": {"date": {"type": "String"}}},
+  "@memberAwayUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "memberAwayRange": "Away {from} – {until}",
-  "@memberAwayRange": {"placeholders": {"from": {"type": "String"}, "until": {"type": "String"}}},
+  "@memberAwayRange": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "until": {
+        "type": "String"
+      }
+    }
+  },
   "memberAwayFrom": "Away from {date}",
-  "@memberAwayFrom": {"placeholders": {"date": {"type": "String"}}},
+  "@memberAwayFrom": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "memberRemove": "Remove from flat",
   "removeConfirmTitle": "Remove {name}?",
-  "@removeConfirmTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@removeConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "removeConfirmBody": "Their device loses access to the flat. They can rejoin with the flat code, so make a new code if needed.",
   "removeConfirm": "Remove",
-
-  "awayTitle": "I'm out of the flat",
-  "awaySubtitle": "No cleaning tasks while you're away.",
   "awayPickDates": "Pick dates",
   "awayNoDates": "Until I'm back",
   "awayDialogTitle": "How long are you away?",
   "awayDialogBody": "With an end date, you're back automatically on that day.",
-
   "leaveAction": "Leave flat",
   "leaveConfirmTitle": "Leave this flat?",
   "leaveConfirmBody": "This device loses access. You can join again with the flat code.",
   "leaveConfirm": "Leave",
-
   "todosEmptyTitle": "Nothing to do",
   "todosEmptyBody": "Tap + to add the first to-do for the flat.",
   "todoNew": "New to-do",
-  "todoEdit": "Edit to-do",
   "todoTextLabel": "What needs doing?",
   "todoPriority": "Priority",
   "todoMarkPriority": "Mark as priority",
   "todoUnmarkPriority": "Remove priority",
-  "todoFor": "For",
-  "todoForAnyone": "Anyone",
-  "todoAdd": "Add",
-  "todoDelete": "Delete",
   "todoDeleted": "To-do deleted",
   "undo": "Undo",
-  "todoMetaFor": "For {name}",
-  "@todoMetaFor": {"placeholders": {"name": {"type": "String"}}},
-  "todoMetaForMe": "For you",
-  "todoMetaAddedBy": "added by {name}",
-  "@todoMetaAddedBy": {"placeholders": {"name": {"type": "String"}}},
-  "todoMetaAddedByMe": "added by you",
+  "todoMetaAddedBy": "Added by {name}",
+  "@todoMetaAddedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todoMetaAddedByMe": "Added by you",
   "todoMetaDoneBy": "Done by {name}",
-  "@todoMetaDoneBy": {"placeholders": {"name": {"type": "String"}}},
+  "@todoMetaDoneBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "todoMetaDoneByMe": "Done by you",
-  "todosDone": "Done ({count})",
-  "@todosDone": {"placeholders": {"count": {"type": "int"}}},
-  "todosDoneHint": "{days, plural, =1{Done to-dos are cleared after 1 day.} other{Done to-dos are cleared after {days} days.}}",
-  "@todosDoneHint": {"placeholders": {"days": {"type": "int"}}},
-
+  "todosDoneHint": "{days, plural, =1{Done · cleared after 1 day} other{Done · cleared after {days} days}}",
+  "@todosDoneHint": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "retry": "Try again",
   "errorNetwork": "Can't reach the server. Check your connection.",
   "errorUnauthorized": "This device is no longer a member of the flat.",
@@ -126,5 +158,26 @@
   "errorRateLimited": "Too many attempts. Wait a minute and try again.",
   "errorUpdateRequired": "Please update Flatzhare to keep using it.",
   "errorServer": "Something went wrong on the server.",
-  "offlineBanner": "Offline: showing the last saved state."
+  "offlineBanner": "Offline: showing the last saved state.",
+  "awayDialogTitleOther": "How long is {name} away?",
+  "@awayDialogTitleOther": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "awayDialogBodyOther": "With an end date, {name} is back automatically on that day.",
+  "@awayDialogBodyOther": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cleaningWhoIsHome": "Who's in the flat",
+  "cleaningWhoIsHomeHint": "Away members get no cleaning tasks. Anyone can set this for anyone, e.g. when a flatmate forgot.",
+  "cleaningPresent": "In the flat",
+  "cleaningAwayToggle": "Away",
+  "cleaningPlanSoon": "The cleaning plan itself arrives in a later build."
 }

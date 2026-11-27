@@ -6,7 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
 import '../models/member.dart';
-import '../models/update_me_request.dart';
+import '../models/update_member_request.dart';
 
 part 'members_client.g.dart';
 
@@ -14,16 +14,18 @@ part 'members_client.g.dart';
 abstract class MembersClient {
   factory MembersClient(Dio dio, {String? baseUrl}) = _MembersClient;
 
-  /// Update the caller's name or status.
+  /// Update a member's name or status.
   ///
-  /// Changes the caller's display name and/or presence. Omitted or null fields stay unchanged.
+  /// Changes a member's display name and/or presence. Any member may edit any member (flatmates.
+  /// trust each other; every change is logged). Omitted or null fields stay unchanged.
   /// `away_from`/`away_until` are only read together with `status: away` (both optional); the.
   /// server sets the member back to `present` after `away_until`. `status: present` clears both dates.
   ///
   /// [ifMatch] - The `version` the client last saw. A mismatch answers 409.
-  @PATCH('/members/me')
-  Future<Member> updateMe({
-    @Body() required UpdateMeRequest body,
+  @PATCH('/members/{memberId}')
+  Future<Member> updateMember({
+    @Path('memberId') required String memberId,
+    @Body() required UpdateMemberRequest body,
     @Header('If-Match') String? ifMatch,
   });
 

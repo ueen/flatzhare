@@ -58,8 +58,17 @@ class FlatRepository {
 
   Future<FlatCode> rotateCode() => _guard(() => _api.flat.rotateFlatCode());
 
-  Future<Member> updateMe(UpdateMeRequest body, {required int version}) =>
-      _guard(() => _api.members.updateMe(body: body, ifMatch: '$version'));
+  Future<Member> updateMember(
+    String memberId,
+    UpdateMemberRequest body, {
+    required int version,
+  }) => _guard(
+    () => _api.members.updateMember(
+      memberId: memberId,
+      body: body,
+      ifMatch: '$version',
+    ),
+  );
 
   Future<void> removeMember(String memberId) =>
       _guard(() => _api.members.removeMember(memberId: memberId));

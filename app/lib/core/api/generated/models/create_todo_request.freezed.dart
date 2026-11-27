@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CreateTodoRequest {
 
- String get text;@JsonKey(name: 'assignee_id') String? get assigneeId; bool get priority;
+ String get text; bool get priority;
 /// Create a copy of CreateTodoRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +28,16 @@ $CreateTodoRequestCopyWith<CreateTodoRequest> get copyWith => _$CreateTodoReques
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreateTodoRequest&&(identical(other.text, text) || other.text == text)&&(identical(other.assigneeId, assigneeId) || other.assigneeId == assigneeId)&&(identical(other.priority, priority) || other.priority == priority));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreateTodoRequest&&(identical(other.text, text) || other.text == text)&&(identical(other.priority, priority) || other.priority == priority));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,text,assigneeId,priority);
+int get hashCode => Object.hash(runtimeType,text,priority);
 
 @override
 String toString() {
-  return 'CreateTodoRequest(text: $text, assigneeId: $assigneeId, priority: $priority)';
+  return 'CreateTodoRequest(text: $text, priority: $priority)';
 }
 
 
@@ -48,7 +48,7 @@ abstract mixin class $CreateTodoRequestCopyWith<$Res>  {
   factory $CreateTodoRequestCopyWith(CreateTodoRequest value, $Res Function(CreateTodoRequest) _then) = _$CreateTodoRequestCopyWithImpl;
 @useResult
 $Res call({
- String text,@JsonKey(name: 'assignee_id') String? assigneeId, bool priority
+ String text, bool priority
 });
 
 
@@ -65,11 +65,10 @@ class _$CreateTodoRequestCopyWithImpl<$Res>
 
 /// Create a copy of CreateTodoRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? text = null,Object? assigneeId = freezed,Object? priority = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? text = null,Object? priority = null,}) {
   return _then(_self.copyWith(
 text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
-as String,assigneeId: freezed == assigneeId ? _self.assigneeId : assigneeId // ignore: cast_nullable_to_non_nullable
-as String?,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
+as String,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -155,10 +154,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String text, @JsonKey(name: 'assignee_id')  String? assigneeId,  bool priority)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String text,  bool priority)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CreateTodoRequest() when $default != null:
-return $default(_that.text,_that.assigneeId,_that.priority);case _:
+return $default(_that.text,_that.priority);case _:
   return orElse();
 
 }
@@ -176,10 +175,10 @@ return $default(_that.text,_that.assigneeId,_that.priority);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String text, @JsonKey(name: 'assignee_id')  String? assigneeId,  bool priority)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String text,  bool priority)  $default,) {final _that = this;
 switch (_that) {
 case _CreateTodoRequest():
-return $default(_that.text,_that.assigneeId,_that.priority);case _:
+return $default(_that.text,_that.priority);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -196,10 +195,10 @@ return $default(_that.text,_that.assigneeId,_that.priority);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String text, @JsonKey(name: 'assignee_id')  String? assigneeId,  bool priority)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String text,  bool priority)?  $default,) {final _that = this;
 switch (_that) {
 case _CreateTodoRequest() when $default != null:
-return $default(_that.text,_that.assigneeId,_that.priority);case _:
+return $default(_that.text,_that.priority);case _:
   return null;
 
 }
@@ -211,11 +210,10 @@ return $default(_that.text,_that.assigneeId,_that.priority);case _:
 @JsonSerializable()
 
 class _CreateTodoRequest implements CreateTodoRequest {
-  const _CreateTodoRequest({required this.text, @JsonKey(name: 'assignee_id') this.assigneeId, this.priority = false});
+  const _CreateTodoRequest({required this.text, this.priority = false});
   factory _CreateTodoRequest.fromJson(Map<String, dynamic> json) => _$CreateTodoRequestFromJson(json);
 
 @override final  String text;
-@override@JsonKey(name: 'assignee_id') final  String? assigneeId;
 @override@JsonKey() final  bool priority;
 
 /// Create a copy of CreateTodoRequest
@@ -231,16 +229,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CreateTodoRequest&&(identical(other.text, text) || other.text == text)&&(identical(other.assigneeId, assigneeId) || other.assigneeId == assigneeId)&&(identical(other.priority, priority) || other.priority == priority));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CreateTodoRequest&&(identical(other.text, text) || other.text == text)&&(identical(other.priority, priority) || other.priority == priority));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,text,assigneeId,priority);
+int get hashCode => Object.hash(runtimeType,text,priority);
 
 @override
 String toString() {
-  return 'CreateTodoRequest(text: $text, assigneeId: $assigneeId, priority: $priority)';
+  return 'CreateTodoRequest(text: $text, priority: $priority)';
 }
 
 
@@ -251,7 +249,7 @@ abstract mixin class _$CreateTodoRequestCopyWith<$Res> implements $CreateTodoReq
   factory _$CreateTodoRequestCopyWith(_CreateTodoRequest value, $Res Function(_CreateTodoRequest) _then) = __$CreateTodoRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String text,@JsonKey(name: 'assignee_id') String? assigneeId, bool priority
+ String text, bool priority
 });
 
 
@@ -268,11 +266,10 @@ class __$CreateTodoRequestCopyWithImpl<$Res>
 
 /// Create a copy of CreateTodoRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? text = null,Object? assigneeId = freezed,Object? priority = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? text = null,Object? priority = null,}) {
   return _then(_CreateTodoRequest(
 text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
-as String,assigneeId: freezed == assigneeId ? _self.assigneeId : assigneeId // ignore: cast_nullable_to_non_nullable
-as String?,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
+as String,priority: null == priority ? _self.priority : priority // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

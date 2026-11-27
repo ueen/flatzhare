@@ -201,12 +201,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get removeConfirm => 'Remove';
 
   @override
-  String get awayTitle => 'I\'m out of the flat';
-
-  @override
-  String get awaySubtitle => 'No cleaning tasks while you\'re away.';
-
-  @override
   String get awayPickDates => 'Pick dates';
 
   @override
@@ -242,9 +236,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todoNew => 'New to-do';
 
   @override
-  String get todoEdit => 'Edit to-do';
-
-  @override
   String get todoTextLabel => 'What needs doing?';
 
   @override
@@ -257,38 +248,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todoUnmarkPriority => 'Remove priority';
 
   @override
-  String get todoFor => 'For';
-
-  @override
-  String get todoForAnyone => 'Anyone';
-
-  @override
-  String get todoAdd => 'Add';
-
-  @override
-  String get todoDelete => 'Delete';
-
-  @override
   String get todoDeleted => 'To-do deleted';
 
   @override
   String get undo => 'Undo';
 
   @override
-  String todoMetaFor(String name) {
-    return 'For $name';
-  }
-
-  @override
-  String get todoMetaForMe => 'For you';
-
-  @override
   String todoMetaAddedBy(String name) {
-    return 'added by $name';
+    return 'Added by $name';
   }
 
   @override
-  String get todoMetaAddedByMe => 'added by you';
+  String get todoMetaAddedByMe => 'Added by you';
 
   @override
   String todoMetaDoneBy(String name) {
@@ -299,17 +270,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todoMetaDoneByMe => 'Done by you';
 
   @override
-  String todosDone(int count) {
-    return 'Done ($count)';
-  }
-
-  @override
   String todosDoneHint(int days) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
-      other: 'Done to-dos are cleared after $days days.',
-      one: 'Done to-dos are cleared after 1 day.',
+      other: 'Done · cleared after $days days',
+      one: 'Done · cleared after 1 day',
     );
     return '$_temp0';
   }
@@ -350,4 +316,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get offlineBanner => 'Offline: showing the last saved state.';
+
+  @override
+  String awayDialogTitleOther(String name) {
+    return 'How long is $name away?';
+  }
+
+  @override
+  String awayDialogBodyOther(String name) {
+    return 'With an end date, $name is back automatically on that day.';
+  }
+
+  @override
+  String get cleaningWhoIsHome => 'Who\'s in the flat';
+
+  @override
+  String get cleaningWhoIsHomeHint =>
+      'Away members get no cleaning tasks. Anyone can set this for anyone, e.g. when a flatmate forgot.';
+
+  @override
+  String get cleaningPresent => 'In the flat';
+
+  @override
+  String get cleaningAwayToggle => 'Away';
+
+  @override
+  String get cleaningPlanSoon =>
+      'The cleaning plan itself arrives in a later build.';
 }

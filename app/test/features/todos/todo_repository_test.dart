@@ -26,12 +26,7 @@ void main() {
   setUpAll(() {
     registerFallbackValue(const CreateTodoRequest(text: ''));
     registerFallbackValue(
-      const UpdateTodoRequest(
-        text: '',
-        priority: false,
-        assigneeId: null,
-        done: false,
-      ),
+      const UpdateTodoRequest(text: '', priority: false, done: false),
     );
   });
 
@@ -111,12 +106,7 @@ void main() {
       )..called(1);
       expect(
         call.captured.single,
-        const UpdateTodoRequest(
-          text: 'Oat milk',
-          priority: true,
-          assigneeId: null,
-          done: false,
-        ),
+        const UpdateTodoRequest(text: 'Oat milk', priority: true, done: false),
       );
       expect((await repo.watch().first)!.items.single, saved);
     },
@@ -203,7 +193,7 @@ void main() {
   test('restore adds a done to-do again and ticks it off', () async {
     serverHas([]);
     await repo.refresh();
-    final again = todo('n', 'Milk', assigneeId: 'jonas');
+    final again = todo('n', 'Milk');
     when(
       () => todos.createTodo(body: any(named: 'body')),
     ).thenAnswer((_) async => again);
@@ -217,14 +207,10 @@ void main() {
       (_) async => again.copyWith(doneAt: DateTime.utc(2026), version: 2),
     );
 
-    await repo.restore(
-      todo('a', 'Milk', assigneeId: 'jonas', doneAt: DateTime.utc(2025)),
-    );
+    await repo.restore(todo('a', 'Milk', doneAt: DateTime.utc(2025)));
 
     verify(
-      () => todos.createTodo(
-        body: const CreateTodoRequest(text: 'Milk', assigneeId: 'jonas'),
-      ),
+      () => todos.createTodo(body: const CreateTodoRequest(text: 'Milk')),
     ).called(1);
     final cached = (await repo.watch().first)!.items.single;
     expect(cached.id, 'n');

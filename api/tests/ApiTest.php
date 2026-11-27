@@ -318,18 +318,49 @@ final class ApiTest extends TestCase
         self::assertSame(200, self::call('GET', '/v1/health', null, null, ['X-Flatzhare-App-Version' => '0.9.0'])['status']);
     }
 
-    public function testUpdateMeWithOptimisticConcurrency(): void
+    /** @param array{token: string, state: array<string, mixed>} $member */
+    private static function mePath(array $member): string
+    {
+        $id = $member['state']['me_id'];
+        self::assertIsString($id);
+
+        return '/v1/members/' . $id;
+    }
+
+    public function testUpdateMemberWithOptimisticConcurrency(): void
     {
         $owner = self::createFlat();
         $version = $owner['state']['members'][0]['version'];
 
-        $res = self::call('PATCH', '/v1/members/me', ['name' => 'Anna M.'], $owner['token'], ['If-Match' => (string) $version]);
+        $res = self::call('PATCH', self::mePath($owner), ['name' => 'Anna M.'], $owner['token'], ['If-Match' => (string) $version]);
         self::assertMatches('Member', $res, 200);
         self::assertIsArray($res['body']);
         self::assertSame($version + 1, $res['body']['version']);
 
-        $stale = self::call('PATCH', '/v1/members/me', ['name' => 'Anna X.'], $owner['token'], ['If-Match' => (string) $version]);
+        $stale = self::call('PATCH', self::mePath($owner), ['name' => 'Anna X.'], $owner['token'], ['If-Match' => (string) $version]);
         self::assertError($stale, 409, 'conflict');
+    }
+
+    public function testAnyMemberCanEditAnother(): void
+    {
+        $owner = self::createFlat();
+        $jonas = self::join($owner['state']['flat']['code'], 'Jonas');
+        $until = date('Y-m-d', strtotime('+7 days'));
+
+        // Anna pauses Jonas (e.g. he forgot before leaving on holiday).
+        $res = self::call('PATCH', self::mePath($jonas), ['status' => 'away', 'away_until' => $until], $owner['token']);
+        self::assertMatches('Member', $res, 200);
+        self::assertIsArray($res['body']);
+        self::assertSame([$jonas['state']['me_id'], 'away', $until], [$res['body']['id'], $res['body']['status'], $res['body']['away_until']]);
+        $res = self::call('PATCH', self::mePath($jonas), ['name' => 'Jonas K.'], $owner['token']);
+        self::assertIsArray($res['body']);
+        self::assertSame('Jonas K.', $res['body']['name']);
+
+        // Members of other flats (and removed members) are not found.
+        $stranger = self::createFlat();
+        self::assertError(self::call('PATCH', self::mePath($jonas), ['name' => 'Hacked'], $stranger['token']), 404, 'not_found');
+        self::assertSame(204, self::call('DELETE', self::mePath($jonas), null, $owner['token'])['status']);
+        self::assertError(self::call('PATCH', self::mePath($jonas), ['name' => 'Ghost'], $owner['token']), 404, 'not_found');
     }
 
     public function testRotateCode(): void
@@ -356,18 +387,18 @@ final class ApiTest extends TestCase
         $from = date('Y-m-d');
         $until = date('Y-m-d', strtotime('+14 days'));
 
-        $res = self::call('PATCH', '/v1/members/me', ['status' => 'away', 'away_from' => $from, 'away_until' => $until], $owner['token'], ['If-Match' => (string) $me['version']]);
+        $res = self::call('PATCH', self::mePath($owner), ['status' => 'away', 'away_from' => $from, 'away_until' => $until], $owner['token'], ['If-Match' => (string) $me['version']]);
         self::assertMatches('Member', $res, 200);
         self::assertIsArray($res['body']);
         self::assertSame(['away', $from, $until], [$res['body']['status'], $res['body']['away_from'], $res['body']['away_until']]);
 
         // Renaming alone leaves the status alone.
-        $res = self::call('PATCH', '/v1/members/me', ['name' => 'Anna B.'], $owner['token']);
+        $res = self::call('PATCH', self::mePath($owner), ['name' => 'Anna B.'], $owner['token']);
         self::assertMatches('Member', $res, 200);
         self::assertIsArray($res['body']);
         self::assertSame(['Anna B.', 'away'], [$res['body']['name'], $res['body']['status']]);
 
-        $res = self::call('PATCH', '/v1/members/me', ['status' => 'present'], $owner['token']);
+        $res = self::call('PATCH', self::mePath($owner), ['status' => 'present'], $owner['token']);
         self::assertMatches('Member', $res, 200);
         self::assertIsArray($res['body']);
         self::assertSame(['present', null, null], [$res['body']['status'], $res['body']['away_from'], $res['body']['away_until']]);
@@ -375,18 +406,20 @@ final class ApiTest extends TestCase
 
     public function testAwayValidation(): void
     {
-        $token = self::createFlat()['token'];
+        $owner = self::createFlat();
+        $token = $owner['token'];
+        $path = self::mePath($owner);
         $yesterday = date('Y-m-d', strtotime('-2 days'));
-        self::assertError(self::call('PATCH', '/v1/members/me', ['status' => 'gone'], $token), 422, 'validation_failed');
-        self::assertError(self::call('PATCH', '/v1/members/me', ['status' => 'away', 'away_until' => '2026-02-30'], $token), 422, 'validation_failed');
-        self::assertError(self::call('PATCH', '/v1/members/me', ['status' => 'away', 'away_until' => $yesterday], $token), 422, 'validation_failed');
-        self::assertError(self::call('PATCH', '/v1/members/me', ['status' => 'away', 'away_from' => '2030-01-10', 'away_until' => '2030-01-01'], $token), 422, 'validation_failed');
+        self::assertError(self::call('PATCH', $path, ['status' => 'gone'], $token), 422, 'validation_failed');
+        self::assertError(self::call('PATCH', $path, ['status' => 'away', 'away_until' => '2026-02-30'], $token), 422, 'validation_failed');
+        self::assertError(self::call('PATCH', $path, ['status' => 'away', 'away_until' => $yesterday], $token), 422, 'validation_failed');
+        self::assertError(self::call('PATCH', $path, ['status' => 'away', 'away_from' => '2030-01-10', 'away_until' => '2030-01-01'], $token), 422, 'validation_failed');
     }
 
     public function testAwayEndsAutomatically(): void
     {
         $owner = self::createFlat();
-        $res = self::call('PATCH', '/v1/members/me', ['status' => 'away', 'away_until' => date('Y-m-d', strtotime('+1 day'))], $owner['token']);
+        $res = self::call('PATCH', self::mePath($owner), ['status' => 'away', 'away_until' => date('Y-m-d', strtotime('+1 day'))], $owner['token']);
         self::assertSame(200, $res['status']);
         // Pretend the trip ended a few days ago.
         self::pdo()->prepare('UPDATE members SET away_until = ? WHERE id = ?')
@@ -442,9 +475,9 @@ final class ApiTest extends TestCase
     // ------------------------------------------------------------------ to-dos
 
     /** @return array<string, mixed> */
-    private static function addTodo(string $token, string $text, bool $priority = false, ?string $assignee = null): array
+    private static function addTodo(string $token, string $text, bool $priority = false): array
     {
-        $res = self::call('POST', '/v1/todos', ['text' => $text, 'priority' => $priority, 'assignee_id' => $assignee], $token);
+        $res = self::call('POST', '/v1/todos', ['text' => $text, 'priority' => $priority], $token);
         self::assertMatches('Todo', $res, 201);
         self::assertIsArray($res['body']);
 
@@ -471,7 +504,6 @@ final class ApiTest extends TestCase
         $body = $changes + [
             'text' => $todo['text'],
             'priority' => $todo['priority'],
-            'assignee_id' => $todo['assignee_id'],
             'done' => $todo['done_at'] !== null,
         ];
 
@@ -491,12 +523,11 @@ final class ApiTest extends TestCase
         self::assertSame($me, $milk['created_by']);
         self::assertNull($milk['done_at']);
 
-        $res = self::putTodo($token, $milk, ['text' => 'Buy oat milk', 'priority' => true, 'assignee_id' => $me]);
+        $res = self::putTodo($token, $milk, ['text' => 'Buy oat milk', 'priority' => true]);
         self::assertMatches('Todo', $res, 200);
         self::assertIsArray($res['body']);
         self::assertSame('Buy oat milk', $res['body']['text']);
         self::assertTrue($res['body']['priority']);
-        self::assertSame($me, $res['body']['assignee_id']);
         self::assertSame($milk['version'] + 1, $res['body']['version']);
 
         $res = self::putTodo($token, $res['body'], ['done' => true]);
@@ -544,16 +575,13 @@ final class ApiTest extends TestCase
     {
         $owner = self::createFlat();
         $token = $owner['token'];
-        $other = self::createFlat();
         self::assertError(self::call('POST', '/v1/todos', ['text' => '   '], $token), 422, 'validation_failed');
         self::assertError(self::call('POST', '/v1/todos', ['text' => str_repeat('x', 501)], $token), 422, 'validation_failed');
         self::assertError(self::call('POST', '/v1/todos', ['text' => 'x', 'priority' => 'yes'], $token), 422, 'validation_failed');
-        // Only members of this flat can be assigned.
-        self::assertError(self::call('POST', '/v1/todos', ['text' => 'x', 'assignee_id' => $other['state']['me_id']], $token), 422, 'validation_failed');
 
         $todo = self::addTodo($token, 'x');
         // PUT replaces everything, so every field is required.
-        $res = self::call('PUT', '/v1/todos/' . $todo['id'], ['text' => 'y', 'priority' => false, 'done' => false], $token);
+        $res = self::call('PUT', '/v1/todos/' . $todo['id'], ['text' => 'y', 'priority' => false], $token);
         self::assertError($res, 422, 'validation_failed');
     }
 
@@ -604,13 +632,12 @@ final class ApiTest extends TestCase
     {
         $owner = self::createFlat();
         $jonas = self::join($owner['state']['flat']['code'], 'Jonas');
-        $todo = self::addTodo($jonas['token'], 'Fix the lamp', false, $jonas['state']['me_id']);
+        $todo = self::addTodo($jonas['token'], 'Fix the lamp');
         self::assertSame(204, self::call('DELETE', '/v1/members/' . $jonas['state']['me_id'], null, $owner['token'])['status']);
 
         $items = self::todos($owner['token']);
         self::assertCount(1, $items);
         self::assertSame($todo['id'], $items[0]['id']);
-        self::assertNull($items[0]['assignee_id']);
         self::assertNull($items[0]['created_by']);
     }
 
@@ -647,7 +674,7 @@ final class ApiTest extends TestCase
         self::assertSame(['flat', 'todos'], $next['changed']);
         $cursor = $next['cursor'];
 
-        self::assertSame(200, self::call('PATCH', '/v1/members/me', ['name' => 'Anna B'], $token)['status']);
+        self::assertSame(200, self::call('PATCH', self::mePath($owner), ['name' => 'Anna B'], $token)['status']);
         self::assertSame(['flat'], self::changes($token, $cursor)['changed']);
 
         // A cursor from the future (e.g. after a restore) gets everything.
@@ -661,7 +688,7 @@ final class ApiTest extends TestCase
         $token = $owner['token'];
         $todo = self::addTodo($token, 'Old');
         self::putTodo($token, $todo, ['done' => true]);
-        self::call('PATCH', '/v1/members/me', ['status' => 'away', 'away_until' => date('Y-m-d', strtotime('+1 day'))], $token);
+        self::call('PATCH', self::mePath($owner), ['status' => 'away', 'away_until' => date('Y-m-d', strtotime('+1 day'))], $token);
         $cursor = self::changes($token, null)['cursor'];
 
         $pdo = self::pdo();

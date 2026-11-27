@@ -7,18 +7,18 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'member_status.dart';
 import 'nullable_date.dart';
 
-part 'update_me_request.freezed.dart';
-part 'update_me_request.g.dart';
+part 'update_member_request.freezed.dart';
+part 'update_member_request.g.dart';
 
 @Freezed()
-abstract class UpdateMeRequest with _$UpdateMeRequest {
-  const factory UpdateMeRequest({
+abstract class UpdateMemberRequest with _$UpdateMemberRequest {
+  const factory UpdateMemberRequest({
     String? name,
     MemberStatus? status,
     @JsonKey(name: 'away_from') NullableDate? awayFrom,
     @JsonKey(name: 'away_until') NullableDate? awayUntil,
-  }) = _UpdateMeRequest;
+  }) = _UpdateMemberRequest;
 
-  factory UpdateMeRequest.fromJson(Map<String, Object?> json) =>
-      _$UpdateMeRequestFromJson(json);
+  factory UpdateMemberRequest.fromJson(Map<String, Object?> json) =>
+      _$UpdateMemberRequestFromJson(json);
 }

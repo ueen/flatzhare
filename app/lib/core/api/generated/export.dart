@@ -21,7 +21,7 @@ export 'models/flat_code.dart';
 export 'models/code_reservation.dart';
 export 'models/create_flat_request.dart';
 export 'models/join_flat_request.dart';
-export 'models/update_me_request.dart';
+export 'models/update_member_request.dart';
 export 'models/nullable_date.dart';
 export 'models/change_scope.dart';
 export 'models/changes.dart';
