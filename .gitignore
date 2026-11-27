@@ -1,0 +1,15 @@
+.DS_Store
+*.iml
+.idea/
+
+# API
+/api/vendor/
+/api/config.php
+/api/data/*
+!/api/data/.htaccess
+/api/.phpunit.cache/
+/api/.php-cs-fixer.cache
+
+# App (see also app/.gitignore)
+/app/build/
+/app/.dart_tool/
