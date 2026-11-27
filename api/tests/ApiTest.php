@@ -88,6 +88,7 @@ final class ApiTest extends TestCase
     // ------------------------------------------------------------------ helpers
 
     /**
+     * @param non-empty-string $method
      * @param array<string, mixed>|null $body
      * @param array<string, string> $headers
      * @return array{status: int, body: mixed, raw: string}
