@@ -6,12 +6,10 @@ import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
 import '../models/create_flat_request.dart';
-import '../models/flat.dart';
 import '../models/flat_code.dart';
 import '../models/flat_state.dart';
 import '../models/join_flat_request.dart';
 import '../models/session.dart';
-import '../models/update_flat_request.dart';
 
 part 'flat_client.g.dart';
 
@@ -37,17 +35,6 @@ abstract class FlatClient {
   /// Returns the flat the token belongs to, all active members, and the caller's member id.
   @GET('/flat')
   Future<FlatState> getFlat();
-
-  /// Rename the flat.
-  ///
-  /// Changes the flat's display name.
-  ///
-  /// [ifMatch] - The `version` the client last saw. A mismatch answers 409.
-  @PATCH('/flat')
-  Future<Flat> updateFlat({
-    @Body() required UpdateFlatRequest body,
-    @Header('If-Match') String? ifMatch,
-  });
 
   /// Rotate the flat code.
   ///

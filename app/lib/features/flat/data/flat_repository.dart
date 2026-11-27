@@ -17,14 +17,11 @@ class FlatRepository {
 
   Future<FlatState?> cachedState() => _storage.readState();
 
-  Future<FlatState> create({
-    required String flatName,
-    required String memberName,
-  }) async {
+  /// Creates a flat; the server picks its 4-word code, which is also its name.
+  Future<FlatState> create({required String memberName}) async {
     final session = await _guard(
-      () => _api.flat.createFlat(
-        body: CreateFlatRequest(flatName: flatName, memberName: memberName),
-      ),
+      () =>
+          _api.flat.createFlat(body: CreateFlatRequest(memberName: memberName)),
     );
     return _start(session);
   }
@@ -46,13 +43,6 @@ class FlatRepository {
     await _storage.saveState(state);
     return state;
   }
-
-  Future<Flat> rename(String name, {required int version}) => _guard(
-    () => _api.flat.updateFlat(
-      body: UpdateFlatRequest(name: name),
-      ifMatch: '$version',
-    ),
-  );
 
   Future<FlatCode> rotateCode() => _guard(() => _api.flat.rotateFlatCode());
 

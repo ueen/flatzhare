@@ -167,20 +167,8 @@ abstract class AppLocalizations {
   /// No description provided for @createBody.
   ///
   /// In en, this message translates to:
-  /// **'You\'ll get a 4-word flat code to share with your flatmates.'**
+  /// **'Flatzhare picks a 4-word code for your flat. It\'s the flat\'s name, and your flatmates join with it.'**
   String get createBody;
-
-  /// No description provided for @flatNameLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Flat name'**
-  String get flatNameLabel;
-
-  /// No description provided for @flatNameHint.
-  ///
-  /// In en, this message translates to:
-  /// **'e.g. Sample Street 1'**
-  String get flatNameHint;
 
   /// No description provided for @yourNameLabel.
   ///

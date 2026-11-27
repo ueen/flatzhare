@@ -23,6 +23,8 @@ Cross-cutting rules (all in the contract's description):
 
 Four words from the EFF short word list (1,295 words after dropping `yo-yo`, about 41 bits), e.g. `tulip-otter-maple-crane`. Input is case-insensitive and tolerant of spaces, dashes and other separators. The code alone is enough to join; joining is rate-limited per IP and per flat. Any member can rotate the code (old links stop working, members stay) and remove members (their token is revoked). **The word list is frozen once launched.**
 
+A flat has **no free-text name**: the server always picks the code, and the app shows it as the flat's name (`tulip · otter · maple · crane`). Nothing like an address is ever typed into a server field; the only address in the system is the vault's flat secret, which stays on devices.
+
 ## API (`api/`)
 
 A single `index.php`, see [ADR 0001](adr/0001-single-file-php-api.md). Config comes from `config.php` or `FLATZHARE_<KEY>` environment variables. Migrations run once each, automatically on the first request or via `php index.php migrate`.

@@ -132,34 +132,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '426':
           $ref: '#/components/responses/UpdateRequired'
-    patch:
-      tags: [flat]
-      operationId: updateFlat
-      summary: Rename the flat
-      description: Changes the flat's display name.
-      parameters:
-        - $ref: '#/components/parameters/IfMatch'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateFlatRequest'
-      responses:
-        '200':
-          description: Updated flat.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Flat'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationFailed'
-        '426':
-          $ref: '#/components/responses/UpdateRequired'
 
   /flat/code:
     post:
@@ -333,15 +305,14 @@ components:
 
     Flat:
       type: object
-      required: [id, name, code, join_url, created_at, updated_at, version]
+      required: [id, code, join_url, created_at, updated_at, version]
+      description: A flat has no free-text name; the app shows its 4-word code as its name.
       properties:
         id:
           type: string
-        name:
-          type: string
         code:
           type: string
-          description: The 4-word flat code, lowercase and hyphen-separated.
+          description: The 4-word flat code, lowercase and hyphen-separated. Also the flat's display name.
           example: tulip-otter-maple-crane
         join_url:
           type: [string, 'null']
@@ -417,12 +388,8 @@ components:
 
     CreateFlatRequest:
       type: object
-      required: [flat_name, member_name]
+      required: [member_name]
       properties:
-        flat_name:
-          type: string
-          minLength: 1
-          maxLength: 60
         member_name:
           type: string
           minLength: 1
@@ -439,15 +406,6 @@ components:
           type: string
           minLength: 1
           maxLength: 40
-
-    UpdateFlatRequest:
-      type: object
-      required: [name]
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 60
 
     UpdateMeRequest:
       type: object

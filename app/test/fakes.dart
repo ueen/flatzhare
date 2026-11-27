@@ -17,17 +17,18 @@ Member member(String id, String name, {int version = 1}) => Member(
   version: version,
 );
 
-FlatState flatState({String name = 'Sample Street 1', int version = 1}) =>
-    FlatState(
-      meId: 'me',
-      flat: Flat(
-        id: 'flat',
-        name: name,
-        code: 'tulip-otter-maple-crane',
-        joinUrl: 'https://flatzhare.test/join/tulip-otter-maple-crane',
-        createdAt: _t,
-        updatedAt: _t,
-        version: version,
-      ),
-      members: [member('me', 'Anna'), member('jonas', 'Jonas')],
-    );
+FlatState flatState({
+  String code = 'tulip-otter-maple-crane',
+  int version = 1,
+}) => FlatState(
+  meId: 'me',
+  flat: Flat(
+    id: 'flat',
+    code: code,
+    joinUrl: 'https://flatzhare.test/join/$code',
+    createdAt: _t,
+    updatedAt: _t,
+    version: version,
+  ),
+  members: [member('me', 'Anna'), member('jonas', 'Jonas')],
+);

@@ -55,7 +55,7 @@ void main() {
     verify(
       () => repo.join(code: 'tulip-otter-maple-crane', memberName: 'Jonas'),
     ).called(1);
-    expect(find.text('Sample Street 1'), findsOneWidget);
+    expect(find.text('tulip · otter · maple · crane'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
   });
 

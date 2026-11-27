@@ -9,6 +9,7 @@ import '../../../core/ui/errors.dart';
 import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/session_controller.dart';
+import '../domain/flat_code.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -159,19 +160,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _Header(l.settingsFlat),
                 ListTile(
                   leading: const Icon(Icons.home_outlined),
-                  title: Text(state.flat.name),
-                  subtitle: Text(l.flatNameLabel),
-                  trailing: const Icon(Icons.edit_outlined),
-                  onTap: () => _rename(
-                    title: l.flatNameLabel,
-                    current: state.flat.name,
-                    maxLength: 60,
-                    save: _session.renameFlat,
-                  ),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.person_add_alt_outlined),
-                  title: Text(l.inviteAction),
+                  title: Text(FlatCodeFormat.pretty(state.flat.code)),
+                  subtitle: Text(l.inviteAction),
+                  trailing: const Icon(Icons.person_add_alt_outlined),
                   onTap: () => context.push(Routes.invite),
                 ),
                 ListTile(

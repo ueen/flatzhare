@@ -32,11 +32,8 @@ class SessionController extends AsyncNotifier<FlatState?> {
 
   FlatState? get _current => state.value;
 
-  Future<void> create({
-    required String flatName,
-    required String memberName,
-  }) async {
-    final next = await _repo.create(flatName: flatName, memberName: memberName);
+  Future<void> create({required String memberName}) async {
+    final next = await _repo.create(memberName: memberName);
     state = AsyncData(next);
   }
 
@@ -48,12 +45,6 @@ class SessionController extends AsyncNotifier<FlatState?> {
   /// Reloads from the API. Errors are thrown to the caller; the current state stays.
   Future<void> refresh() => _run(() async {
     state = AsyncData(await _repo.fetch());
-  });
-
-  Future<void> renameFlat(String name) => _run(() async {
-    final current = _current!;
-    final flat = await _repo.rename(name, version: current.flat.version);
-    await _apply(current.copyWith(flat: flat));
   });
 
   Future<FlatCode> rotateCode() async {

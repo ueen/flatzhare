@@ -45,13 +45,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get createBody =>
-      'Du bekommst einen WG-Code aus 4 Wörtern für deine Mitbewohner.';
-
-  @override
-  String get flatNameLabel => 'Name der WG';
-
-  @override
-  String get flatNameHint => 'z. B. Sample Street 1';
+      'Flatzhare wählt einen Code aus 4 Wörtern für eure WG. Er ist ihr Name, und damit treten deine Mitbewohner bei.';
 
   @override
   String get yourNameLabel => 'Dein Name';

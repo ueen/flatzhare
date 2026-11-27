@@ -45,13 +45,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get createBody =>
-      'You\'ll get a 4-word flat code to share with your flatmates.';
-
-  @override
-  String get flatNameLabel => 'Flat name';
-
-  @override
-  String get flatNameHint => 'e.g. Sample Street 1';
+      'Flatzhare picks a 4-word code for your flat. It\'s the flat\'s name, and your flatmates join with it.';
 
   @override
   String get yourNameLabel => 'Your name';

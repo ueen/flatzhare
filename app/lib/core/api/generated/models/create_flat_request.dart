@@ -10,7 +10,6 @@ part 'create_flat_request.g.dart';
 @Freezed()
 abstract class CreateFlatRequest with _$CreateFlatRequest {
   const factory CreateFlatRequest({
-    @JsonKey(name: 'flat_name') required String flatName,
     @JsonKey(name: 'member_name') required String memberName,
   }) = _CreateFlatRequest;
 

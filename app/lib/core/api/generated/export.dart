@@ -18,7 +18,6 @@ export 'models/session.dart';
 export 'models/flat_code.dart';
 export 'models/create_flat_request.dart';
 export 'models/join_flat_request.dart';
-export 'models/update_flat_request.dart';
 export 'models/update_me_request.dart';
 export 'models/nullable_date.dart';
 // Root client

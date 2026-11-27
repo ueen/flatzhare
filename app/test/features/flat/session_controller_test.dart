@@ -45,20 +45,20 @@ void main() {
       when(() => repo.fetch()).thenAnswer((_) async => flatState());
       final c = container();
       final state = await c.read(sessionControllerProvider.future);
-      expect(state?.flat.name, 'Sample Street 1');
+      expect(state?.flat.code, 'tulip-otter-maple-crane');
     });
 
     test('offline: falls back to the cached state', () async {
       when(() => repo.hasSession()).thenAnswer((_) async => true);
       when(
         () => repo.cachedState(),
-      ).thenAnswer((_) async => flatState(name: 'Cached'));
+      ).thenAnswer((_) async => flatState(code: 'cached-otter-maple-crane'));
       when(
         () => repo.fetch(),
       ).thenThrow(const ApiException(ApiErrorKind.network));
       final c = container();
       final state = await c.read(sessionControllerProvider.future);
-      expect(state?.flat.name, 'Cached');
+      expect(state?.flat.code, 'cached-otter-maple-crane');
     });
 
     test('revoked token: forgets the flat', () async {
@@ -99,30 +99,29 @@ void main() {
       return c;
     }
 
-    test('rename sends the version it has and stores the result', () async {
+    test('renaming me sends my version and stores the result', () async {
       final c = await signedIn();
-      final renamed = flatState(name: 'New', version: 2).flat;
+      final renamed = member('me', 'Anna M.', version: 2);
       when(
-        () => repo.rename('New', version: 1),
+        () => repo.updateMe(const UpdateMeRequest(name: 'Anna M.'), version: 1),
       ).thenAnswer((_) async => renamed);
-      await c.read(sessionControllerProvider.notifier).renameFlat('New');
-      expect(c.read(sessionControllerProvider).value?.flat.version, 2);
+      await c.read(sessionControllerProvider.notifier).renameMe('Anna M.');
+      final me = c.read(sessionControllerProvider).value!.members.first;
+      expect((me.name, me.version), ('Anna M.', 2));
       verify(() => repo.saveState(any())).called(1);
     });
 
     test('a conflict refreshes, then rethrows', () async {
       final c = await signedIn();
       when(
-        () => repo.rename(any(), version: any(named: 'version')),
+        () => repo.updateMe(any(), version: any(named: 'version')),
       ).thenThrow(const ApiException(ApiErrorKind.conflict));
-      when(
-        () => repo.fetch(),
-      ).thenAnswer((_) async => flatState(name: 'Theirs', version: 5));
+      when(() => repo.fetch()).thenAnswer((_) async => flatState(version: 5));
       await expectLater(
-        c.read(sessionControllerProvider.notifier).renameFlat('Mine'),
+        c.read(sessionControllerProvider.notifier).renameMe('Mine'),
         throwsA(isA<ApiException>()),
       );
-      expect(c.read(sessionControllerProvider).value?.flat.name, 'Theirs');
+      expect(c.read(sessionControllerProvider).value?.flat.version, 5);
     });
 
     test('being removed while editing ends the session', () async {

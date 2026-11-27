@@ -324,7 +324,6 @@ function migrations(): array
         1 => [
             'CREATE TABLE flats (
                 id VARCHAR(26) NOT NULL PRIMARY KEY,
-                name VARCHAR(60) NOT NULL,
                 code VARCHAR(40) NOT NULL,
                 created_at VARCHAR(20) NOT NULL,
                 updated_at VARCHAR(20) NOT NULL,
@@ -662,7 +661,6 @@ function flat_json(array $row, Config $config): array
 
     return [
         'id' => as_string($row['id']),
-        'name' => as_string($row['name']),
         'code' => $code,
         'join_url' => join_url($code, $config),
         'created_at' => as_string($row['created_at']),
@@ -737,24 +735,23 @@ function health(Ctx $ctx): Response
 function create_flat(Ctx $ctx): Response
 {
     $body = $ctx->req->json();
-    $flatName = (string) body_name($body, 'flat_name', 60, true);
     $memberName = (string) body_name($body, 'member_name', 40, true);
     if (!rate_limit($ctx->db, 'create-ip:' . $ctx->req->ip, $ctx->config->createLimitIp, 3600)) {
         throw too_many();
     }
 
     $token = new_token();
-    [$flatId, $memberId] = $ctx->db->tx(static function () use ($ctx, $flatName, $memberName, $token): array {
+    [$flatId, $memberId] = $ctx->db->tx(static function () use ($ctx, $memberName, $token): array {
         $db = $ctx->db;
         $now = now_iso();
         $flatId = ulid();
         $memberId = ulid();
-        $db->run('INSERT INTO flats (id, name, code, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', [$flatId, $flatName, unique_code($db), $now, $now]);
+        $db->run('INSERT INTO flats (id, code, created_at, updated_at) VALUES (?, ?, ?, ?)', [$flatId, unique_code($db), $now, $now]);
         $db->run(
             'INSERT INTO members (id, flat_id, name, token_hash, joined_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
             [$memberId, $flatId, $memberName, token_hash($token), $now, $now],
         );
-        audit($db, $flatId, $memberId, 'flat.create', 'flat', $flatId, ['name' => $flatName]);
+        audit($db, $flatId, $memberId, 'flat.create', 'flat', $flatId);
 
         return [$flatId, $memberId];
     });
@@ -801,25 +798,6 @@ function join_flat(Ctx $ctx): Response
 function get_flat(Ctx $ctx): Response
 {
     return new Response(200, flat_state($ctx, $ctx->flatId(), $ctx->memberId()));
-}
-
-function update_flat(Ctx $ctx): Response
-{
-    $flatId = $ctx->flatId();
-    $flat = $ctx->db->one('SELECT * FROM flats WHERE id = ?', [$flatId]) ?? throw new ApiError(404, 'not_found', 'Flat not found.');
-    check_if_match($ctx->req, $flat['version']);
-    $name = (string) body_name($ctx->req->json(), 'name', 60, true);
-
-    $changed = $ctx->db->run(
-        'UPDATE flats SET name = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?',
-        [$name, now_iso(), $flatId, as_int($flat['version'])],
-    );
-    if ($changed === 0) {
-        throw conflict();
-    }
-    audit($ctx->db, $flatId, $ctx->memberId(), 'flat.rename', 'flat', $flatId, ['from' => $flat['name'], 'to' => $name]);
-
-    return new Response(200, flat_json($ctx->db->one('SELECT * FROM flats WHERE id = ?', [$flatId]) ?? $flat, $ctx->config));
 }
 
 function rotate_code(Ctx $ctx): Response
@@ -909,7 +887,6 @@ function routes(): array
         ['POST', '#^/v1/flats$#', create_flat(...), true],
         ['POST', '#^/v1/flats/join$#', join_flat(...), true],
         ['GET', '#^/v1/flat$#', get_flat(...), true],
-        ['PATCH', '#^/v1/flat$#', update_flat(...), true],
         ['POST', '#^/v1/flat/code$#', rotate_code(...), true],
         ['PATCH', '#^/v1/members/me$#', update_me(...), true],
         ['DELETE', '#^/v1/members/(?<memberId>[0-9A-Za-z]{26})$#', remove_member(...), true],

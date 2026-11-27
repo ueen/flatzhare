@@ -150,9 +150,9 @@ final class ApiTest extends TestCase
     }
 
     /** @return array{token: string, state: array<string, mixed>} */
-    private static function createFlat(string $flat = 'WG Sonnenweg', string $member = 'Anna'): array
+    private static function createFlat(string $member = 'Anna'): array
     {
-        $res = self::call('POST', '/v1/flats', ['flat_name' => $flat, 'member_name' => $member]);
+        $res = self::call('POST', '/v1/flats', ['member_name' => $member]);
         self::assertMatches('Session', $res, 201);
         /** @var array{token: string, state: array<string, mixed>} */
         return $res['body'];
@@ -198,9 +198,11 @@ final class ApiTest extends TestCase
 
     public function testCreateFlat(): void
     {
-        $session = self::createFlat('  WG   Sonnenweg ', 'Anna');
+        $session = self::createFlat('  Anna   B. ');
         $state = $session['state'];
-        self::assertSame('WG Sonnenweg', $state['flat']['name']);
+        // A flat has no free-text name (it could leak the address); the code is its name.
+        self::assertArrayNotHasKey('name', $state['flat']);
+        self::assertSame('Anna B.', $state['members'][0]['name']);
         self::assertMatchesRegularExpression('/^[a-z]+(-[a-z]+){3}$/', $state['flat']['code']);
         self::assertSame('https://flatzhare.test/join/' . $state['flat']['code'], $state['flat']['join_url']);
         self::assertCount(1, $state['members']);
@@ -210,10 +212,10 @@ final class ApiTest extends TestCase
 
     public function testCreateFlatValidation(): void
     {
-        self::assertError(self::call('POST', '/v1/flats', ['member_name' => 'Anna']), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['flat_name' => str_repeat('x', 61), 'member_name' => 'Anna']), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['flat_name' => '   ', 'member_name' => 'Anna']), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['flat_name' => 'WG', 'member_name' => 42]), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', []), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['member_name' => str_repeat('x', 41)]), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['member_name' => '   ']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['member_name' => 42]), 422, 'validation_failed');
         $res = self::call('POST', '/v1/flats', null, null, ['Content-Type' => 'application/json']);
         self::assertError($res, 422, 'validation_failed');
     }
@@ -268,18 +270,17 @@ final class ApiTest extends TestCase
         self::assertSame(200, self::call('GET', '/v1/health', null, null, ['X-Flatzhare-App-Version' => '0.9.0'])['status']);
     }
 
-    public function testRenameWithOptimisticConcurrency(): void
+    public function testUpdateMeWithOptimisticConcurrency(): void
     {
         $owner = self::createFlat();
-        $version = $owner['state']['flat']['version'];
+        $version = $owner['state']['members'][0]['version'];
 
-        $res = self::call('PATCH', '/v1/flat', ['name' => 'WG Mond'], $owner['token'], ['If-Match' => (string) $version]);
-        self::assertMatches('Flat', $res, 200);
+        $res = self::call('PATCH', '/v1/members/me', ['name' => 'Anna M.'], $owner['token'], ['If-Match' => (string) $version]);
+        self::assertMatches('Member', $res, 200);
         self::assertIsArray($res['body']);
-        self::assertSame('WG Mond', $res['body']['name']);
         self::assertSame($version + 1, $res['body']['version']);
 
-        $stale = self::call('PATCH', '/v1/flat', ['name' => 'WG Stern'], $owner['token'], ['If-Match' => (string) $version]);
+        $stale = self::call('PATCH', '/v1/members/me', ['name' => 'Anna X.'], $owner['token'], ['If-Match' => (string) $version]);
         self::assertError($stale, 409, 'conflict');
     }
 

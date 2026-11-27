@@ -14,9 +14,7 @@
   "welcomeJoin": "Join with a flat code",
 
   "createTitle": "Create a flat",
-  "createBody": "You'll get a 4-word flat code to share with your flatmates.",
-  "flatNameLabel": "Flat name",
-  "flatNameHint": "e.g. Sample Street 1",
+  "createBody": "Flatzhare picks a 4-word code for your flat. It's the flat's name, and your flatmates join with it.",
   "yourNameLabel": "Your name",
   "yourNameHint": "How your flatmates know you",
   "createAction": "Create flat",

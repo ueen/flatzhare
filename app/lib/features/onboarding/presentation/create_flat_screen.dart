@@ -15,13 +15,11 @@ class CreateFlatScreen extends ConsumerStatefulWidget {
 
 class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
   final _form = GlobalKey<FormState>();
-  final _flatName = TextEditingController();
   final _memberName = TextEditingController();
   bool _busy = false;
 
   @override
   void dispose() {
-    _flatName.dispose();
     _memberName.dispose();
     super.dispose();
   }
@@ -33,10 +31,7 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
       // On success the router moves on to the invite screen.
       await ref
           .read(sessionControllerProvider.notifier)
-          .create(
-            flatName: _flatName.text.trim(),
-            memberName: _memberName.text.trim(),
-          );
+          .create(memberName: _memberName.text.trim());
     } on Object catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -56,19 +51,8 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
       onSubmit: _submit,
       fields: [
         TextFormField(
-          controller: _flatName,
-          autofocus: true,
-          maxLength: 60,
-          textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.next,
-          decoration: InputDecoration(
-            labelText: l.flatNameLabel,
-            hintText: l.flatNameHint,
-          ),
-          validator: (v) => requiredText(v, l.fieldRequired),
-        ),
-        TextFormField(
           controller: _memberName,
+          autofocus: true,
           maxLength: 40,
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.done,
