@@ -27,6 +27,6 @@ App tests: `cd app && flutter test`.
 
 1. Edit `contract/openapi.yaml`.
 2. Implement it in `api/index.php`; the API tests validate every response against the contract.
-3. Regenerate the Dart client: `cd app && dart run swagger_parser && dart run build_runner build -d`.
+3. Regenerate the Dart client: `cd app && rm -rf lib/core/api/generated && dart run swagger_parser && dart run build_runner build -d`.
 
 CI fails if the generated client is out of date with the contract.

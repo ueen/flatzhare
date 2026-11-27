@@ -18,5 +18,5 @@ iOS has no flavor schemes yet: it always uses the `de.ueen.flatzhare` bundle id,
 
 Generated code (committed, CI checks it is current):
 
-- `lib/core/api/generated/`: from `../contract/openapi.yaml` via `dart run swagger_parser && dart run build_runner build -d`
+- `lib/core/api/generated/`: from `../contract/openapi.yaml` via `rm -rf lib/core/api/generated && dart run swagger_parser && dart run build_runner build -d`
 - `lib/l10n/app_localizations*.dart`: from the ARB files via `flutter gen-l10n`

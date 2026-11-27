@@ -13,3 +13,4 @@
 # App (see also app/.gitignore)
 /app/build/
 /app/.dart_tool/
+/api/.phpunit.result.cache

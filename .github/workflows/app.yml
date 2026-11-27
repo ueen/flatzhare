@@ -37,6 +37,7 @@ jobs:
       - run: flutter pub get
       - name: Generated code is up to date (API client from the contract, l10n)
         run: |
+          rm -rf lib/core/api/generated  # so models removed from the contract show up as a diff
           dart run swagger_parser
           dart run build_runner build --delete-conflicting-outputs
           flutter gen-l10n
