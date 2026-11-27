@@ -11,6 +11,7 @@ import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/onboarding/presentation/welcome_screen.dart';
 import '../../features/shell/presentation/home_shell.dart';
 import '../../features/shell/presentation/placeholder_tab.dart';
+import '../../features/todos/presentation/todos_screen.dart';
 
 abstract final class Routes {
   static const splash = '/splash';
@@ -24,7 +25,7 @@ abstract final class Routes {
   static const todos = '/todos';
   static const cleaning = '/cleaning';
   static const money = '/money';
-  static const vault = '/vault';
+  static const info = '/info';
 }
 
 /// Where the session state says the user may be.
@@ -116,13 +117,15 @@ final routerProvider = Provider<GoRouter>((ref) {
             (Routes.todos, HomeTab.todos),
             (Routes.cleaning, HomeTab.cleaning),
             (Routes.money, HomeTab.money),
-            (Routes.vault, HomeTab.vault),
+            (Routes.info, HomeTab.info),
           ])
             StatefulShellBranch(
               routes: [
                 GoRoute(
                   path: path,
-                  builder: (_, _) => PlaceholderTab(tab: tab),
+                  builder: (_, _) => tab == HomeTab.todos
+                      ? const TodosScreen()
+                      : PlaceholderTab(tab: tab),
                 ),
               ],
             ),

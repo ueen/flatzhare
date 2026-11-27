@@ -6,6 +6,8 @@
 export 'clients/system_client.dart';
 export 'clients/flat_client.dart';
 export 'clients/members_client.dart';
+export 'clients/sync_client.dart';
+export 'clients/todos_client.dart';
 // Data classes
 export 'models/error_body.dart';
 export 'models/error_detail.dart';
@@ -21,5 +23,11 @@ export 'models/create_flat_request.dart';
 export 'models/join_flat_request.dart';
 export 'models/update_me_request.dart';
 export 'models/nullable_date.dart';
+export 'models/change_scope.dart';
+export 'models/changes.dart';
+export 'models/todo.dart';
+export 'models/todo_list.dart';
+export 'models/create_todo_request.dart';
+export 'models/update_todo_request.dart';
 // Root client
 export 'flatzhare_api.dart';

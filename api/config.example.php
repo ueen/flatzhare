@@ -32,4 +32,7 @@ return [
     'join_limit_ip' => 20,
     'join_limit_flat' => 10,
     'create_limit_ip' => 10,
+
+    // Done to-dos are deleted this many days after they were ticked off.
+    'todo_done_days' => 7,
 ];

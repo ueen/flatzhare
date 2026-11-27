@@ -21,7 +21,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get tabMoney => 'Geld';
 
   @override
-  String get tabVault => 'Tresor';
+  String get tabInfo => 'WG-Infos';
 
   @override
   String get tabComingSoon => 'Kommt bald';
@@ -32,7 +32,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get welcomeTagline =>
-      'To-dos, Putzplan, Geld und ein gemeinsamer Tresor für eure WG. Ohne Konto, ohne Aufwand.';
+      'To-dos, Putzplan, Geld und WG-Infos (WLAN, Codes, Kontakte) für eure WG. Ohne Konto, ohne Aufwand.';
 
   @override
   String get welcomeCreate => 'WG erstellen';
@@ -232,6 +232,89 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get leaveConfirm => 'Verlassen';
+
+  @override
+  String get todosEmptyTitle => 'Nichts zu tun';
+
+  @override
+  String get todosEmptyBody =>
+      'Tippe auf +, um das erste To-do für die WG anzulegen.';
+
+  @override
+  String get todoNew => 'Neues To-do';
+
+  @override
+  String get todoEdit => 'To-do bearbeiten';
+
+  @override
+  String get todoTextLabel => 'Was ist zu tun?';
+
+  @override
+  String get todoPriority => 'Wichtig';
+
+  @override
+  String get todoMarkPriority => 'Als wichtig markieren';
+
+  @override
+  String get todoUnmarkPriority => 'Nicht mehr wichtig';
+
+  @override
+  String get todoFor => 'Für';
+
+  @override
+  String get todoForAnyone => 'Alle';
+
+  @override
+  String get todoAdd => 'Hinzufügen';
+
+  @override
+  String get todoDelete => 'Löschen';
+
+  @override
+  String get todoDeleted => 'To-do gelöscht';
+
+  @override
+  String get undo => 'Rückgängig';
+
+  @override
+  String todoMetaFor(String name) {
+    return 'Für $name';
+  }
+
+  @override
+  String get todoMetaForMe => 'Für dich';
+
+  @override
+  String todoMetaAddedBy(String name) {
+    return 'von $name';
+  }
+
+  @override
+  String get todoMetaAddedByMe => 'von dir';
+
+  @override
+  String todoMetaDoneBy(String name) {
+    return 'Erledigt von $name';
+  }
+
+  @override
+  String get todoMetaDoneByMe => 'Von dir erledigt';
+
+  @override
+  String todosDone(int count) {
+    return 'Erledigt ($count)';
+  }
+
+  @override
+  String todosDoneHint(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Erledigte To-dos werden nach $days Tagen entfernt.',
+      one: 'Erledigte To-dos werden nach 1 Tag entfernt.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get retry => 'Nochmal versuchen';

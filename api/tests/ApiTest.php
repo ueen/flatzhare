@@ -438,4 +438,236 @@ final class ApiTest extends TestCase
         self::assertIsArray($row);
         self::assertSame(hash('sha256', $owner['token']), $row['token_hash']);
     }
+
+    // ------------------------------------------------------------------ to-dos
+
+    /** @return array<string, mixed> */
+    private static function addTodo(string $token, string $text, bool $priority = false, ?string $assignee = null): array
+    {
+        $res = self::call('POST', '/v1/todos', ['text' => $text, 'priority' => $priority, 'assignee_id' => $assignee], $token);
+        self::assertMatches('Todo', $res, 201);
+        self::assertIsArray($res['body']);
+
+        return $res['body'];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function todos(string $token): array
+    {
+        $res = self::call('GET', '/v1/todos', null, $token);
+        self::assertMatches('TodoList', $res, 200);
+        self::assertIsArray($res['body']);
+
+        return $res['body']['items'];
+    }
+
+    /**
+     * @param array<string, mixed> $todo
+     * @param array<string, mixed> $changes
+     * @return array{status: int, body: mixed, raw: string}
+     */
+    private static function putTodo(string $token, array $todo, array $changes): array
+    {
+        $body = $changes + [
+            'text' => $todo['text'],
+            'priority' => $todo['priority'],
+            'assignee_id' => $todo['assignee_id'],
+            'done' => $todo['done_at'] !== null,
+        ];
+
+        return self::call('PUT', '/v1/todos/' . $todo['id'], $body, $token, ['If-Match' => (string) $todo['version']]);
+    }
+
+    public function testTodosCrud(): void
+    {
+        $owner = self::createFlat();
+        $token = $owner['token'];
+        $me = $owner['state']['me_id'];
+        self::assertSame([], self::todos($token));
+
+        $milk = self::addTodo($token, '  Buy   milk ');
+        self::assertSame('Buy milk', $milk['text']);
+        self::assertFalse($milk['priority']);
+        self::assertSame($me, $milk['created_by']);
+        self::assertNull($milk['done_at']);
+
+        $res = self::putTodo($token, $milk, ['text' => 'Buy oat milk', 'priority' => true, 'assignee_id' => $me]);
+        self::assertMatches('Todo', $res, 200);
+        self::assertIsArray($res['body']);
+        self::assertSame('Buy oat milk', $res['body']['text']);
+        self::assertTrue($res['body']['priority']);
+        self::assertSame($me, $res['body']['assignee_id']);
+        self::assertSame($milk['version'] + 1, $res['body']['version']);
+
+        $res = self::putTodo($token, $res['body'], ['done' => true]);
+        self::assertMatches('Todo', $res, 200);
+        self::assertIsArray($res['body']);
+        self::assertNotNull($res['body']['done_at']);
+        self::assertSame($me, $res['body']['done_by']);
+        $doneAt = $res['body']['done_at'];
+
+        // Ticking an already done to-do keeps when it was done.
+        $res = self::putTodo($token, $res['body'], ['done' => true, 'text' => 'Oat milk']);
+        self::assertIsArray($res['body']);
+        self::assertSame($doneAt, $res['body']['done_at']);
+
+        $res = self::putTodo($token, $res['body'], ['done' => false]);
+        self::assertIsArray($res['body']);
+        self::assertNull($res['body']['done_at']);
+        self::assertNull($res['body']['done_by']);
+
+        $res = self::call('DELETE', '/v1/todos/' . $milk['id'], null, $token, ['If-Match' => (string) $res['body']['version']]);
+        self::assertSame(204, $res['status']);
+        self::assertSame([], self::todos($token));
+        self::assertError(self::call('DELETE', '/v1/todos/' . $milk['id'], null, $token), 404, 'not_found');
+    }
+
+    public function testTodoOrder(): void
+    {
+        $owner = self::createFlat();
+        $token = $owner['token'];
+        $a = self::addTodo($token, 'A');
+        $b = self::addTodo($token, 'B (priority)', true);
+        $c = self::addTodo($token, 'C');
+        $d = self::addTodo($token, 'D (priority)', true);
+        $e = self::addTodo($token, 'E (done first)');
+        $f = self::addTodo($token, 'F (done second)');
+        self::putTodo($token, $e, ['done' => true]);
+        sleep(1); // done_at has second precision
+        self::putTodo($token, $f, ['done' => true]);
+
+        $ids = array_column(self::todos($token), 'id');
+        self::assertSame([$d['id'], $b['id'], $c['id'], $a['id'], $f['id'], $e['id']], $ids);
+    }
+
+    public function testTodoValidation(): void
+    {
+        $owner = self::createFlat();
+        $token = $owner['token'];
+        $other = self::createFlat();
+        self::assertError(self::call('POST', '/v1/todos', ['text' => '   '], $token), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/todos', ['text' => str_repeat('x', 501)], $token), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/todos', ['text' => 'x', 'priority' => 'yes'], $token), 422, 'validation_failed');
+        // Only members of this flat can be assigned.
+        self::assertError(self::call('POST', '/v1/todos', ['text' => 'x', 'assignee_id' => $other['state']['me_id']], $token), 422, 'validation_failed');
+
+        $todo = self::addTodo($token, 'x');
+        // PUT replaces everything, so every field is required.
+        $res = self::call('PUT', '/v1/todos/' . $todo['id'], ['text' => 'y', 'priority' => false, 'done' => false], $token);
+        self::assertError($res, 422, 'validation_failed');
+    }
+
+    public function testTodoOptimisticConcurrency(): void
+    {
+        $owner = self::createFlat();
+        $todo = self::addTodo($owner['token'], 'Trash');
+        self::assertSame(200, self::putTodo($owner['token'], $todo, ['text' => 'Trash out'])['status']);
+        // $todo still has the old version.
+        self::assertError(self::putTodo($owner['token'], $todo, ['done' => true]), 409, 'conflict');
+        self::assertError(
+            self::call('DELETE', '/v1/todos/' . $todo['id'], null, $owner['token'], ['If-Match' => (string) $todo['version']]),
+            409,
+            'conflict',
+        );
+    }
+
+    public function testTodosAreIsolatedPerFlat(): void
+    {
+        $a = self::createFlat();
+        $b = self::createFlat();
+        $todo = self::addTodo($a['token'], 'Secret plan');
+        self::assertSame([], self::todos($b['token']));
+        self::assertError(self::putTodo($b['token'], $todo, ['done' => true]), 404, 'not_found');
+        self::assertError(self::call('DELETE', '/v1/todos/' . $todo['id'], null, $b['token']), 404, 'not_found');
+        self::assertError(self::call('GET', '/v1/todos'), 401, 'unauthorized');
+    }
+
+    public function testDoneTodosArePurged(): void
+    {
+        $owner = self::createFlat();
+        $token = $owner['token'];
+        $old = self::addTodo($token, 'Old');
+        $recent = self::addTodo($token, 'Recent');
+        self::putTodo($token, $old, ['done' => true]);
+        self::putTodo($token, $recent, ['done' => true]);
+        self::pdo()->prepare('UPDATE todos SET done_at = ? WHERE id = ?')
+            ->execute([gmdate('Y-m-d\TH:i:s\Z', strtotime('-8 days')), $old['id']]);
+
+        $res = self::call('GET', '/v1/todos', null, $token);
+        self::assertMatches('TodoList', $res, 200);
+        self::assertIsArray($res['body']);
+        self::assertSame(7, $res['body']['done_retention_days']);
+        self::assertSame([$recent['id']], array_column($res['body']['items'], 'id'));
+    }
+
+    public function testRemovedMemberIsUnlinkedFromTodos(): void
+    {
+        $owner = self::createFlat();
+        $jonas = self::join($owner['state']['flat']['code'], 'Jonas');
+        $todo = self::addTodo($jonas['token'], 'Fix the lamp', false, $jonas['state']['me_id']);
+        self::assertSame(204, self::call('DELETE', '/v1/members/' . $jonas['state']['me_id'], null, $owner['token'])['status']);
+
+        $items = self::todos($owner['token']);
+        self::assertCount(1, $items);
+        self::assertSame($todo['id'], $items[0]['id']);
+        self::assertNull($items[0]['assignee_id']);
+        self::assertNull($items[0]['created_by']);
+    }
+
+    // ------------------------------------------------------------------ sync
+
+    /** @return array{cursor: int, changed: list<string>} */
+    private static function changes(string $token, ?int $since): array
+    {
+        $res = self::call('GET', '/v1/flat/changes' . ($since === null ? '' : "?since=$since"), null, $token);
+        self::assertMatches('Changes', $res, 200);
+        /** @var array{cursor: int, changed: list<string>} */
+        return $res['body'];
+    }
+
+    public function testChanges(): void
+    {
+        $owner = self::createFlat();
+        $token = $owner['token'];
+
+        $all = self::changes($token, null);
+        self::assertSame(['flat', 'todos'], $all['changed']);
+        $cursor = $all['cursor'];
+        self::assertSame([], self::changes($token, $cursor)['changed']);
+
+        $todo = self::addTodo($token, 'Plants');
+        $next = self::changes($token, $cursor);
+        self::assertSame(['todos'], $next['changed']);
+        self::assertGreaterThan($cursor, $next['cursor']);
+        $cursor = $next['cursor'];
+
+        self::join($owner['state']['flat']['code'], 'Jonas');
+        self::putTodo($token, $todo, ['done' => true]);
+        $next = self::changes($token, $cursor);
+        self::assertSame(['flat', 'todos'], $next['changed']);
+        $cursor = $next['cursor'];
+
+        self::assertSame(200, self::call('PATCH', '/v1/members/me', ['name' => 'Anna B'], $token)['status']);
+        self::assertSame(['flat'], self::changes($token, $cursor)['changed']);
+
+        // A cursor from the future (e.g. after a restore) gets everything.
+        self::assertSame(['flat', 'todos'], self::changes($token, $cursor + 1000)['changed']);
+        self::assertError(self::call('GET', '/v1/flat/changes?since=abc', null, $token), 422, 'validation_failed');
+    }
+
+    public function testChangesSeeExpiredAwayAndPurge(): void
+    {
+        $owner = self::createFlat();
+        $token = $owner['token'];
+        $todo = self::addTodo($token, 'Old');
+        self::putTodo($token, $todo, ['done' => true]);
+        self::call('PATCH', '/v1/members/me', ['status' => 'away', 'away_until' => date('Y-m-d', strtotime('+1 day'))], $token);
+        $cursor = self::changes($token, null)['cursor'];
+
+        $pdo = self::pdo();
+        $pdo->prepare('UPDATE members SET away_until = ? WHERE id = ?')->execute([date('Y-m-d', strtotime('-2 days')), $owner['state']['me_id']]);
+        $pdo->prepare('UPDATE todos SET done_at = ? WHERE id = ?')->execute([gmdate('Y-m-d\TH:i:s\Z', strtotime('-30 days')), $todo['id']]);
+
+        self::assertSame(['flat', 'todos'], self::changes($token, $cursor)['changed']);
+    }
 }

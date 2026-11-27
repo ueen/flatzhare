@@ -7,6 +7,8 @@ import 'package:dio/dio.dart';
 import 'clients/system_client.dart';
 import 'clients/flat_client.dart';
 import 'clients/members_client.dart';
+import 'clients/sync_client.dart';
+import 'clients/todos_client.dart';
 
 /// Flatzhare API `v1.0.0`.
 ///
@@ -24,6 +26,9 @@ import 'clients/members_client.dart';
 /// **Concurrency:** mutable resources carry a `version`. Send it as `If-Match` on updates;.
 /// a stale version answers `409 conflict`, and the client refreshes.
 ///
+/// **Sync:** poll `GET /flat/changes?since=<cursor>` (every ~30 s in the foreground). It lists the.
+/// scopes that changed since the cursor; fetch only those, then keep the new cursor.
+///
 /// **Dates:** timestamps are UTC ISO-8601 (`2026-11-27T13:45:00Z`); calendar dates are `YYYY-MM-DD`.
 /// in the flat's time zone.
 ///
@@ -38,6 +43,8 @@ class FlatzhareApi {
   SystemClient? _system;
   FlatClient? _flat;
   MembersClient? _members;
+  SyncClient? _sync;
+  TodosClient? _todos;
 
   SystemClient get system => _system ??= SystemClient(_dio, baseUrl: _baseUrl);
 
@@ -45,4 +52,8 @@ class FlatzhareApi {
 
   MembersClient get members =>
       _members ??= MembersClient(_dio, baseUrl: _baseUrl);
+
+  SyncClient get sync => _sync ??= SyncClient(_dio, baseUrl: _baseUrl);
+
+  TodosClient get todos => _todos ??= TodosClient(_dio, baseUrl: _baseUrl);
 }

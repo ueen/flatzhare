@@ -1,0 +1,68 @@
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+part 'app_database.g.dart';
+
+/// Cached to-dos: a copy of what the API returned, so the tab opens instantly
+/// and stays readable offline. The server is the source of truth.
+@DataClassName('CachedTodo')
+class CachedTodos extends Table {
+  TextColumn get id => text()();
+  TextColumn get body => text().named('text')();
+  BoolColumn get priority => boolean()();
+  TextColumn get assigneeId => text().nullable()();
+  TextColumn get createdBy => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get doneAt => dateTime().nullable()();
+  TextColumn get doneBy => text().nullable()();
+  IntColumn get version => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Small values that belong to the cache (e.g. settings the server sent).
+class CacheMeta extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
+/// The device's local cache. Everything in it can be thrown away and refetched;
+/// it is cleared when this device leaves the flat.
+@DriftDatabase(tables: [CachedTodos, CacheMeta])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
+
+  @override
+  int get schemaVersion => 1;
+
+  static QueryExecutor _open() => driftDatabase(
+    name: 'flatzhare',
+    web: DriftWebOptions(
+      sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+      driftWorker: Uri.parse('drift_worker.js'),
+    ),
+  );
+
+  Future<void> setMeta(String key, String value) => into(
+    cacheMeta,
+  ).insertOnConflictUpdate(CacheMetaCompanion.insert(key: key, value: value));
+
+  /// Drops every cached row (after leaving the flat or before joining one).
+  Future<void> clearAll() => transaction(() async {
+    for (final table in allTables) {
+      await delete(table).go();
+    }
+  });
+}
+
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase();
+  ref.onDispose(db.close);
+  return db;
+});

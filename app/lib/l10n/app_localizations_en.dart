@@ -21,7 +21,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabMoney => 'Money';
 
   @override
-  String get tabVault => 'Vault';
+  String get tabInfo => 'Flat info';
 
   @override
   String get tabComingSoon => 'Coming soon';
@@ -32,7 +32,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeTagline =>
-      'To-dos, cleaning plan, money and a shared vault for your flat. No accounts, no fuss.';
+      'To-dos, cleaning plan, money and shared flat info (Wi-Fi, codes, contacts) for your flat. No accounts, no fuss.';
 
   @override
   String get welcomeCreate => 'Create a flat';
@@ -231,6 +231,88 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get leaveConfirm => 'Leave';
+
+  @override
+  String get todosEmptyTitle => 'Nothing to do';
+
+  @override
+  String get todosEmptyBody => 'Tap + to add the first to-do for the flat.';
+
+  @override
+  String get todoNew => 'New to-do';
+
+  @override
+  String get todoEdit => 'Edit to-do';
+
+  @override
+  String get todoTextLabel => 'What needs doing?';
+
+  @override
+  String get todoPriority => 'Priority';
+
+  @override
+  String get todoMarkPriority => 'Mark as priority';
+
+  @override
+  String get todoUnmarkPriority => 'Remove priority';
+
+  @override
+  String get todoFor => 'For';
+
+  @override
+  String get todoForAnyone => 'Anyone';
+
+  @override
+  String get todoAdd => 'Add';
+
+  @override
+  String get todoDelete => 'Delete';
+
+  @override
+  String get todoDeleted => 'To-do deleted';
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String todoMetaFor(String name) {
+    return 'For $name';
+  }
+
+  @override
+  String get todoMetaForMe => 'For you';
+
+  @override
+  String todoMetaAddedBy(String name) {
+    return 'added by $name';
+  }
+
+  @override
+  String get todoMetaAddedByMe => 'added by you';
+
+  @override
+  String todoMetaDoneBy(String name) {
+    return 'Done by $name';
+  }
+
+  @override
+  String get todoMetaDoneByMe => 'Done by you';
+
+  @override
+  String todosDone(int count) {
+    return 'Done ($count)';
+  }
+
+  @override
+  String todosDoneHint(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Done to-dos are cleared after $days days.',
+      one: 'Done to-dos are cleared after 1 day.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get retry => 'Try again';

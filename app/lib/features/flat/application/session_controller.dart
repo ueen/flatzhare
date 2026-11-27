@@ -100,6 +100,12 @@ class SessionController extends AsyncNotifier<FlatState?> {
     state = const AsyncData(null);
   }
 
+  /// This device was removed from the flat (a call came back 401): forget it.
+  Future<void> expire() async {
+    await _repo.forget();
+    state = const AsyncData(null);
+  }
+
   Future<void> _updateMe(UpdateMeRequest body) => _run(() async {
     final current = _current!;
     final me = current.members.firstWhere((m) => m.id == current.meId);
@@ -125,8 +131,7 @@ class SessionController extends AsyncNotifier<FlatState?> {
       await action();
     } on ApiException catch (e) {
       if (e.kind == ApiErrorKind.unauthorized) {
-        await _repo.forget();
-        state = const AsyncData(null);
+        await expire();
       } else if (e.kind == ApiErrorKind.conflict) {
         try {
           state = AsyncData(await _repo.fetch());

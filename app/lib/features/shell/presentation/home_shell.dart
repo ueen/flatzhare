@@ -8,34 +8,35 @@ import '../../../core/router/app_router.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
 import '../../flat/domain/flat_code.dart';
+import '../../sync/application/sync_controller.dart';
 
-enum HomeTab { todos, cleaning, money, vault }
+enum HomeTab { todos, cleaning, money, info }
 
 extension HomeTabX on HomeTab {
   IconData get icon => switch (this) {
     HomeTab.todos => Icons.checklist_outlined,
     HomeTab.cleaning => Icons.cleaning_services_outlined,
     HomeTab.money => Icons.payments_outlined,
-    HomeTab.vault => Icons.lock_outline,
+    HomeTab.info => Icons.menu_book_outlined,
   };
 
   IconData get selectedIcon => switch (this) {
     HomeTab.todos => Icons.checklist,
     HomeTab.cleaning => Icons.cleaning_services,
     HomeTab.money => Icons.payments,
-    HomeTab.vault => Icons.lock,
+    HomeTab.info => Icons.menu_book,
   };
 
   String label(AppLocalizations l) => switch (this) {
     HomeTab.todos => l.tabTodos,
     HomeTab.cleaning => l.tabCleaning,
     HomeTab.money => l.tabMoney,
-    HomeTab.vault => l.tabVault,
+    HomeTab.info => l.tabInfo,
   };
 }
 
-/// The four tabs with the flat name on top. Keeps the flat fresh while the app
-/// is in the foreground: on resume and every 30 s.
+/// The four tabs with the flat name on top. Keeps everything fresh while the
+/// app is in the foreground: on open, on resume and every 30 s.
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key, required this.shell});
 
@@ -63,6 +64,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       },
       onHide: _stopTimer,
     );
+    _refresh();
     _startTimer();
   }
 
@@ -83,10 +85,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     _timer = null;
   }
 
-  /// Background refresh: errors are ignored, the cached state stays on screen.
+  /// Background sync: errors are ignored, the cached state stays on screen.
   Future<void> _refresh() async {
     try {
-      await ref.read(sessionControllerProvider.notifier).refresh();
+      await ref.read(syncControllerProvider).sync();
     } on Object {
       // Offline or server hiccup; the next tick tries again.
     }

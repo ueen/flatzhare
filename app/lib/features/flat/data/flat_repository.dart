@@ -3,15 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/api/api_providers.dart';
 import '../../../core/api/generated/export.dart';
+import '../../../core/db/app_database.dart';
 import '../../../core/storage/session_storage.dart';
 
 /// Flat, members and the device's membership. The only place that talks to the
 /// flat/members API; every error comes out as an [ApiException].
 class FlatRepository {
-  FlatRepository(this._api, this._storage);
+  FlatRepository(this._api, this._storage, this._db);
 
   final FlatzhareApi _api;
   final SessionStorage _storage;
+  final AppDatabase _db;
 
   Future<bool> hasSession() async => await _storage.readToken() != null;
 
@@ -64,25 +66,28 @@ class FlatRepository {
 
   Future<void> saveState(FlatState state) => _storage.saveState(state);
 
-  /// Forgets the flat on this device (after leaving, or when the token was revoked).
-  Future<void> forget() => _storage.clear();
+  /// Forgets the flat on this device (after leaving, or when the token was
+  /// revoked), including everything cached from it.
+  Future<void> forget() async {
+    await _storage.clear();
+    await _db.clearAll();
+  }
 
   Future<FlatState> _start(Session session) async {
+    // Nothing from an earlier flat may leak into this one.
+    await _db.clearAll();
     await _storage.saveToken(session.token);
     await _storage.saveState(session.state);
     return session.state;
   }
 
-  static Future<T> _guard<T>(Future<T> Function() call) async {
-    try {
-      return await call();
-    } on Object catch (e) {
-      throw ApiException.from(e);
-    }
-  }
+  static Future<T> _guard<T>(Future<T> Function() call) => guardApi(call);
 }
 
 final flatRepositoryProvider = Provider<FlatRepository>(
-  (ref) =>
-      FlatRepository(ref.watch(apiProvider), ref.watch(sessionStorageProvider)),
+  (ref) => FlatRepository(
+    ref.watch(apiProvider),
+    ref.watch(sessionStorageProvider),
+    ref.watch(appDatabaseProvider),
+  ),
 );

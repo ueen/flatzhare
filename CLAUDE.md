@@ -172,4 +172,5 @@ These override the proposals above where they differ.
 | 5 | Languages | **English + German** at launch (gen-l10n / ARB). |
 | 6 | App IDs | **`de.ueen.flatzhare`** (prod), `de.ueen.flatzhare.dev` (dev flavor). |
 | — | To-do order | Priority on top, then **newest first** within each group. |
+| — | Tab 4 name | The *Vault* tab is called **Flat info** (DE **WG-Infos**), framed as the flat's shared wiki/notes (Wi-Fi, codes, contacts, house rules). It is still end-to-end encrypted as in §7/4c; code and protocol keep the internal term *vault*. |
 | — | GitHub tooling | **No gh CLI.** `git push` uses the macOS keychain credential (classic token of user `ueen`, scopes repo + workflow). Use the GitHub REST API with that token (read via `git credential-osxkeychain get`, never printed or committed) to create the repo, open PRs and set branch protection. |

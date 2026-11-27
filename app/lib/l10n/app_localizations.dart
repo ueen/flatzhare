@@ -122,11 +122,11 @@ abstract class AppLocalizations {
   /// **'Money'**
   String get tabMoney;
 
-  /// No description provided for @tabVault.
+  /// No description provided for @tabInfo.
   ///
   /// In en, this message translates to:
-  /// **'Vault'**
-  String get tabVault;
+  /// **'Flat info'**
+  String get tabInfo;
 
   /// No description provided for @tabComingSoon.
   ///
@@ -143,7 +143,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeTagline.
   ///
   /// In en, this message translates to:
-  /// **'To-dos, cleaning plan, money and a shared vault for your flat. No accounts, no fuss.'**
+  /// **'To-dos, cleaning plan, money and shared flat info (Wi-Fi, codes, contacts) for your flat. No accounts, no fuss.'**
   String get welcomeTagline;
 
   /// No description provided for @welcomeCreate.
@@ -499,6 +499,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Leave'**
   String get leaveConfirm;
+
+  /// No description provided for @todosEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to do'**
+  String get todosEmptyTitle;
+
+  /// No description provided for @todosEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap + to add the first to-do for the flat.'**
+  String get todosEmptyBody;
+
+  /// No description provided for @todoNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New to-do'**
+  String get todoNew;
+
+  /// No description provided for @todoEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit to-do'**
+  String get todoEdit;
+
+  /// No description provided for @todoTextLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'What needs doing?'**
+  String get todoTextLabel;
+
+  /// No description provided for @todoPriority.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority'**
+  String get todoPriority;
+
+  /// No description provided for @todoMarkPriority.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as priority'**
+  String get todoMarkPriority;
+
+  /// No description provided for @todoUnmarkPriority.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove priority'**
+  String get todoUnmarkPriority;
+
+  /// No description provided for @todoFor.
+  ///
+  /// In en, this message translates to:
+  /// **'For'**
+  String get todoFor;
+
+  /// No description provided for @todoForAnyone.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone'**
+  String get todoForAnyone;
+
+  /// No description provided for @todoAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get todoAdd;
+
+  /// No description provided for @todoDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get todoDelete;
+
+  /// No description provided for @todoDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'To-do deleted'**
+  String get todoDeleted;
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
+  /// No description provided for @todoMetaFor.
+  ///
+  /// In en, this message translates to:
+  /// **'For {name}'**
+  String todoMetaFor(String name);
+
+  /// No description provided for @todoMetaForMe.
+  ///
+  /// In en, this message translates to:
+  /// **'For you'**
+  String get todoMetaForMe;
+
+  /// No description provided for @todoMetaAddedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'added by {name}'**
+  String todoMetaAddedBy(String name);
+
+  /// No description provided for @todoMetaAddedByMe.
+  ///
+  /// In en, this message translates to:
+  /// **'added by you'**
+  String get todoMetaAddedByMe;
+
+  /// No description provided for @todoMetaDoneBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Done by {name}'**
+  String todoMetaDoneBy(String name);
+
+  /// No description provided for @todoMetaDoneByMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Done by you'**
+  String get todoMetaDoneByMe;
+
+  /// No description provided for @todosDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done ({count})'**
+  String todosDone(int count);
+
+  /// No description provided for @todosDoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{Done to-dos are cleared after 1 day.} other{Done to-dos are cleared after {days} days.}}'**
+  String todosDoneHint(int days);
 
   /// No description provided for @retry.
   ///

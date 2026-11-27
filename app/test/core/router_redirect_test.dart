@@ -43,7 +43,7 @@ void main() {
         '/join/tulip-otter-maple-crane',
       );
       expect(go(outside, '/splash'), '/welcome');
-      expect(go(outside, '/splash?from=%2Fvault'), '/welcome');
+      expect(go(outside, '/splash?from=%2Finfo'), '/welcome');
     });
   });
 
@@ -64,7 +64,7 @@ void main() {
         '/todos',
         '/cleaning',
         '/money',
-        '/vault',
+        '/info',
         '/settings',
         '/invite',
       ]) {

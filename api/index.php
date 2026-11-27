@@ -41,6 +41,7 @@ final readonly class Config
         public int $joinLimitFlat,
         public int $createLimitIp,
         public int $reserveLimitIp,
+        public int $todoDoneDays,
     ) {}
 
     /**
@@ -82,6 +83,7 @@ final readonly class Config
             joinLimitFlat: as_int($get('join_limit_flat', 10)),
             createLimitIp: as_int($get('create_limit_ip', 10)),
             reserveLimitIp: as_int($get('reserve_limit_ip', 60)),
+            todoDoneDays: max(1, as_int($get('todo_done_days', 7))),
         );
     }
 }
@@ -128,13 +130,17 @@ final readonly class Response
 
 final readonly class Request
 {
-    /** @param array<string, string> $headers lower-case names */
+    /**
+     * @param array<string, string> $headers lower-case names
+     * @param array<array-key, mixed> $query
+     */
     public function __construct(
         public string $method,
         public string $path,
         public array $headers,
         public string $rawBody,
         public string $ip,
+        public array $query = [],
     ) {}
 
     public static function fromGlobals(bool $trustProxy): self
@@ -170,6 +176,7 @@ final readonly class Request
         }
 
         $raw = file_get_contents('php://input');
+        parse_str(as_string(parse_url($uri, PHP_URL_QUERY)), $query);
 
         return new self(
             method: strtoupper(as_string($_SERVER['REQUEST_METHOD'] ?? 'GET')),
@@ -177,6 +184,7 @@ final readonly class Request
             headers: $headers,
             rawBody: $raw === false ? '' : $raw,
             ip: $ip,
+            query: $query,
         );
     }
 
@@ -298,6 +306,10 @@ final class Db
      */
     public function tx(Closure $fn): mixed
     {
+        // Nested calls join the outer transaction.
+        if ($this->pdo->inTransaction()) {
+            return $fn();
+        }
         $this->pdo->beginTransaction();
         try {
             $result = $fn();
@@ -371,6 +383,32 @@ function migrations(): array
                 code VARCHAR(40) NOT NULL PRIMARY KEY,
                 expires_at INTEGER NOT NULL
             ) {opts}',
+        ],
+        3 => [
+            // Sync: flats.rev counts every write; flat_scopes remembers the rev of each scope's last write.
+            'ALTER TABLE flats ADD COLUMN rev INTEGER NOT NULL DEFAULT 0',
+            'CREATE TABLE flat_scopes (
+                flat_id VARCHAR(26) NOT NULL,
+                scope VARCHAR(20) NOT NULL,
+                rev INTEGER NOT NULL,
+                PRIMARY KEY (flat_id, scope),
+                FOREIGN KEY (flat_id) REFERENCES flats (id)
+            ) {opts}',
+            'CREATE TABLE todos (
+                id VARCHAR(26) NOT NULL PRIMARY KEY,
+                flat_id VARCHAR(26) NOT NULL,
+                text VARCHAR(500) NOT NULL,
+                priority INTEGER NOT NULL DEFAULT 0,
+                assignee_id VARCHAR(26) NULL,
+                created_by VARCHAR(26) NULL,
+                done_at VARCHAR(20) NULL,
+                done_by VARCHAR(26) NULL,
+                created_at VARCHAR(20) NOT NULL,
+                updated_at VARCHAR(20) NOT NULL,
+                version INTEGER NOT NULL DEFAULT 1,
+                FOREIGN KEY (flat_id) REFERENCES flats (id)
+            ) {opts}',
+            'CREATE INDEX todos_flat ON todos (flat_id, done_at)',
         ],
     ];
 }
@@ -487,6 +525,24 @@ function unique_code(Db $db): string
 function away_expired(?string $awayUntil, string $today): bool
 {
     return $awayUntil !== null && $awayUntil < $today;
+}
+
+// ============================================================================ sync
+
+/** The parts of a flat's data that GET /v1/flat/changes reports (ChangeScope in the contract). */
+const SCOPES = ['flat', 'todos'];
+
+/** Records a write to $scope, so other devices see it in GET /v1/flat/changes. */
+function touch(Db $db, string $flatId, string $scope): void
+{
+    $db->tx(static function () use ($db, $flatId, $scope): void {
+        // The UPDATE locks the flat row, so concurrent writers get distinct revs.
+        $db->run('UPDATE flats SET rev = rev + 1 WHERE id = ?', [$flatId]);
+        $rev = as_int($db->one('SELECT rev FROM flats WHERE id = ?', [$flatId])['rev'] ?? 0);
+        if ($db->run('UPDATE flat_scopes SET rev = ? WHERE flat_id = ? AND scope = ?', [$rev, $flatId, $scope]) === 0) {
+            $db->run('INSERT INTO flat_scopes (flat_id, scope, rev) VALUES (?, ?, ?)', [$flatId, $scope, $rev]);
+        }
+    });
 }
 
 // ============================================================================ rate limiting
@@ -711,17 +767,8 @@ function member_json(array $row): array
 function flat_state(Ctx $ctx, string $flatId, string $meId): array
 {
     $db = $ctx->db;
-    $today = $ctx->today();
+    expire_away($ctx, $flatId);
     $members = $db->all('SELECT * FROM members WHERE flat_id = ? AND removed_at IS NULL ORDER BY joined_at, id', [$flatId]);
-    foreach ($members as $i => $m) {
-        if ($m['status'] === 'away' && away_expired($m['away_until'] === null ? null : as_string($m['away_until']), $today)) {
-            $db->run(
-                "UPDATE members SET status = 'present', away_from = NULL, away_until = NULL, updated_at = ?, version = version + 1 WHERE id = ?",
-                [now_iso(), $m['id']],
-            );
-            $members[$i] = $db->one('SELECT * FROM members WHERE id = ?', [$m['id']]) ?? $m;
-        }
-    }
     $flat = $db->one('SELECT * FROM flats WHERE id = ?', [$flatId]);
     if ($flat === null) {
         throw new ApiError(404, 'not_found', 'Flat not found.');
@@ -731,6 +778,44 @@ function flat_state(Ctx $ctx, string $flatId, string $meId): array
         'me_id' => $meId,
         'flat' => flat_json($flat, $ctx->config),
         'members' => array_map(member_json(...), $members),
+    ];
+}
+
+/** Ends away statuses whose until date has passed. */
+function expire_away(Ctx $ctx, string $flatId): void
+{
+    $db = $ctx->db;
+    $db->tx(static function () use ($ctx, $db, $flatId): void {
+        $ended = $db->run(
+            "UPDATE members SET status = 'present', away_from = NULL, away_until = NULL, updated_at = ?, version = version + 1
+             WHERE flat_id = ? AND removed_at IS NULL AND status = 'away' AND away_until IS NOT NULL AND away_until < ?",
+            [now_iso(), $flatId, $ctx->today()],
+        );
+        if ($ended > 0) {
+            touch($db, $flatId, 'flat');
+        }
+    });
+}
+
+/**
+ * @param array<string, mixed> $row
+ * @return array<string, mixed>
+ */
+function todo_json(array $row): array
+{
+    $str = static fn(mixed $v): ?string => $v === null ? null : as_string($v);
+
+    return [
+        'id' => as_string($row['id']),
+        'text' => as_string($row['text']),
+        'priority' => as_int($row['priority']) === 1,
+        'assignee_id' => $str($row['assignee_id']),
+        'created_by' => $str($row['created_by']),
+        'created_at' => as_string($row['created_at']),
+        'updated_at' => as_string($row['updated_at']),
+        'done_at' => $str($row['done_at']),
+        'done_by' => $str($row['done_by']),
+        'version' => as_int($row['version']),
     ];
 }
 
@@ -835,6 +920,7 @@ function join_flat(Ctx $ctx): Response
             [$memberId, $flatId, $memberName, token_hash($token), $now, $now],
         );
         audit($ctx->db, $flatId, $memberId, 'member.join', 'member', $memberId, ['name' => $memberName]);
+        touch($ctx->db, $flatId, 'flat');
     });
 
     return new Response(200, ['token' => $token, 'state' => flat_state($ctx, $flatId, $memberId)]);
@@ -849,8 +935,11 @@ function rotate_code(Ctx $ctx): Response
 {
     $flatId = $ctx->flatId();
     $code = unique_code($ctx->db);
-    $ctx->db->run('UPDATE flats SET code = ?, updated_at = ?, version = version + 1 WHERE id = ?', [$code, now_iso(), $flatId]);
-    audit($ctx->db, $flatId, $ctx->memberId(), 'flat.rotate_code', 'flat', $flatId);
+    $ctx->db->tx(static function () use ($ctx, $flatId, $code): void {
+        $ctx->db->run('UPDATE flats SET code = ?, updated_at = ?, version = version + 1 WHERE id = ?', [$code, now_iso(), $flatId]);
+        audit($ctx->db, $flatId, $ctx->memberId(), 'flat.rotate_code', 'flat', $flatId);
+        touch($ctx->db, $flatId, 'flat');
+    });
 
     return new Response(200, ['code' => $code, 'join_url' => join_url($code, $ctx->config)]);
 }
@@ -882,16 +971,19 @@ function update_me(Ctx $ctx): Response
         }
     }
 
-    $changed = $ctx->db->run(
-        'UPDATE members SET name = ?, status = ?, away_from = ?, away_until = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?',
-        [$name, $status, $awayFrom, $awayUntil, now_iso(), $ctx->memberId(), as_int($me['version'])],
-    );
-    if ($changed === 0) {
-        throw conflict();
-    }
-    audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'member.update', 'member', $ctx->memberId(), [
-        'name' => $name, 'status' => $status, 'away_from' => $awayFrom, 'away_until' => $awayUntil,
-    ]);
+    $ctx->db->tx(static function () use ($ctx, $me, $name, $status, $awayFrom, $awayUntil): void {
+        $changed = $ctx->db->run(
+            'UPDATE members SET name = ?, status = ?, away_from = ?, away_until = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?',
+            [$name, $status, $awayFrom, $awayUntil, now_iso(), $ctx->memberId(), as_int($me['version'])],
+        );
+        if ($changed === 0) {
+            throw conflict();
+        }
+        audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'member.update', 'member', $ctx->memberId(), [
+            'name' => $name, 'status' => $status, 'away_from' => $awayFrom, 'away_until' => $awayUntil,
+        ]);
+        touch($ctx->db, $ctx->flatId(), 'flat');
+    });
     $row = $ctx->db->one('SELECT * FROM members WHERE id = ?', [$ctx->memberId()]) ?? $me;
 
     return new Response(200, member_json($row));
@@ -908,12 +1000,221 @@ function remove_member(Ctx $ctx, array $params): Response
     if ($target === null) {
         throw new ApiError(404, 'not_found', 'Member not found.');
     }
-    $ctx->db->run(
-        'UPDATE members SET removed_at = ?, updated_at = ?, version = version + 1 WHERE id = ?',
-        [now_iso(), now_iso(), $target['id']],
-    );
-    $self = $target['id'] === $ctx->memberId();
-    audit($ctx->db, $flatId, $ctx->memberId(), $self ? 'member.leave' : 'member.remove', 'member', as_string($target['id']), ['name' => $target['name']]);
+    $targetId = as_string($target['id']);
+    $ctx->db->tx(static function () use ($ctx, $flatId, $target, $targetId): void {
+        $db = $ctx->db;
+        $now = now_iso();
+        $db->run('UPDATE members SET removed_at = ?, updated_at = ?, version = version + 1 WHERE id = ?', [$now, $now, $targetId]);
+        // Their to-dos stay, without the link to them.
+        $todos = 0;
+        foreach (['assignee_id', 'created_by', 'done_by'] as $column) {
+            $todos += $db->run(
+                "UPDATE todos SET $column = NULL, updated_at = ?, version = version + 1 WHERE flat_id = ? AND $column = ?",
+                [$now, $flatId, $targetId],
+            );
+        }
+        $self = $targetId === $ctx->memberId();
+        audit($db, $flatId, $ctx->memberId(), $self ? 'member.leave' : 'member.remove', 'member', $targetId, ['name' => $target['name']]);
+        touch($db, $flatId, 'flat');
+        if ($todos > 0) {
+            touch($db, $flatId, 'todos');
+        }
+    });
+
+    return new Response(204);
+}
+
+function get_changes(Ctx $ctx): Response
+{
+    $flatId = $ctx->flatId();
+    $since = $ctx->req->query['since'] ?? null;
+    if ($since !== null && (!is_string($since) || preg_match('/^\d{1,18}$/', $since) !== 1)) {
+        throw invalid('since', 'since must be a cursor from an earlier response.');
+    }
+    expire_away($ctx, $flatId);
+    purge_done_todos($ctx, $flatId);
+
+    $cursor = as_int($ctx->db->one('SELECT rev FROM flats WHERE id = ?', [$flatId])['rev'] ?? 0);
+    // No cursor, or one from the future (e.g. the server was restored from a backup): everything.
+    if ($since === null || (int) $since > $cursor) {
+        $changed = SCOPES;
+    } else {
+        $rows = $ctx->db->all('SELECT scope FROM flat_scopes WHERE flat_id = ? AND rev > ?', [$flatId, (int) $since]);
+        $names = array_map(static fn(array $r): string => as_string($r['scope']), $rows);
+        $changed = array_values(array_intersect(SCOPES, $names));
+    }
+
+    return new Response(200, ['cursor' => $cursor, 'changed' => $changed]);
+}
+
+// ---------------------------------------------------------------------------- to-dos
+
+/** Deletes to-dos that were ticked off more than todoDoneDays ago. */
+function purge_done_todos(Ctx $ctx, string $flatId): void
+{
+    $cutoff = gmdate('Y-m-d\TH:i:s\Z', time() - $ctx->config->todoDoneDays * 86400);
+    $ctx->db->tx(static function () use ($ctx, $flatId, $cutoff): void {
+        $deleted = $ctx->db->run('DELETE FROM todos WHERE flat_id = ? AND done_at IS NOT NULL AND done_at < ?', [$flatId, $cutoff]);
+        if ($deleted > 0) {
+            touch($ctx->db, $flatId, 'todos');
+        }
+    });
+}
+
+/** @return array<string, mixed> */
+function find_todo(Ctx $ctx, string $id): array
+{
+    $row = $ctx->db->one('SELECT * FROM todos WHERE id = ? AND flat_id = ?', [$id, $ctx->flatId()]);
+    if ($row === null) {
+        throw new ApiError(404, 'not_found', 'To-do not found.');
+    }
+
+    return $row;
+}
+
+/** @param array<string, mixed> $body */
+function body_bool(array $body, string $field, ?bool $default): bool
+{
+    $value = $body[$field] ?? null;
+    if ($value === null && $default !== null) {
+        return $default;
+    }
+    if (!is_bool($value)) {
+        throw invalid($field, "$field must be true or false.");
+    }
+
+    return $value;
+}
+
+/**
+ * A member of this flat (or null). With $required the field must be present, even if null.
+ *
+ * @param array<string, mixed> $body
+ */
+function body_member(Ctx $ctx, array $body, string $field, bool $required): ?string
+{
+    if ($required && !array_key_exists($field, $body)) {
+        throw invalid($field, "$field is required (null for nobody).");
+    }
+    $value = $body[$field] ?? null;
+    if ($value === null) {
+        return null;
+    }
+    if (
+        !is_string($value)
+        || $ctx->db->one('SELECT id FROM members WHERE id = ? AND flat_id = ? AND removed_at IS NULL', [$value, $ctx->flatId()]) === null
+    ) {
+        throw invalid($field, "$field must be a member of this flat.");
+    }
+
+    return $value;
+}
+
+/**
+ * Open first (priority, then newest), then done (most recently ticked off first).
+ *
+ * @param list<array<string, mixed>> $rows
+ * @return list<array<string, mixed>>
+ */
+function sort_todos(array $rows): array
+{
+    usort($rows, static function (array $a, array $b): int {
+        $aDone = $a['done_at'] !== null;
+        $bDone = $b['done_at'] !== null;
+        if ($aDone !== $bDone) {
+            return $aDone <=> $bDone;
+        }
+        if ($aDone) {
+            return [as_string($b['done_at']), as_string($b['id'])] <=> [as_string($a['done_at']), as_string($a['id'])];
+        }
+
+        return [as_int($b['priority']), as_string($b['created_at']), as_string($b['id'])]
+            <=> [as_int($a['priority']), as_string($a['created_at']), as_string($a['id'])];
+    });
+
+    return $rows;
+}
+
+function list_todos(Ctx $ctx): Response
+{
+    $flatId = $ctx->flatId();
+    purge_done_todos($ctx, $flatId);
+    $rows = $ctx->db->all('SELECT * FROM todos WHERE flat_id = ?', [$flatId]);
+
+    return new Response(200, [
+        'items' => array_map(todo_json(...), sort_todos($rows)),
+        'done_retention_days' => $ctx->config->todoDoneDays,
+    ]);
+}
+
+function create_todo(Ctx $ctx): Response
+{
+    $body = $ctx->req->json();
+    $text = (string) body_name($body, 'text', 500, true);
+    $priority = body_bool($body, 'priority', false);
+    $assignee = body_member($ctx, $body, 'assignee_id', false);
+
+    $id = ulid();
+    $ctx->db->tx(static function () use ($ctx, $id, $text, $priority, $assignee): void {
+        $now = now_iso();
+        $ctx->db->run(
+            'INSERT INTO todos (id, flat_id, text, priority, assignee_id, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [$id, $ctx->flatId(), $text, $priority ? 1 : 0, $assignee, $ctx->memberId(), $now, $now],
+        );
+        audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'todo.create', 'todo', $id, ['text' => $text, 'priority' => $priority, 'assignee_id' => $assignee]);
+        touch($ctx->db, $ctx->flatId(), 'todos');
+    });
+
+    return new Response(201, todo_json(find_todo($ctx, $id)));
+}
+
+/** @param array<string, string> $params */
+function update_todo(Ctx $ctx, array $params): Response
+{
+    $todo = find_todo($ctx, $params['todoId'] ?? '');
+    check_if_match($ctx->req, $todo['version']);
+    $body = $ctx->req->json();
+    $text = (string) body_name($body, 'text', 500, true);
+    $priority = body_bool($body, 'priority', null);
+    $assignee = body_member($ctx, $body, 'assignee_id', true);
+    $done = body_bool($body, 'done', null);
+
+    $wasDone = $todo['done_at'] !== null;
+    $doneAt = $done ? ($wasDone ? as_string($todo['done_at']) : now_iso()) : null;
+    $doneBy = $done ? ($wasDone ? $todo['done_by'] : $ctx->memberId()) : null;
+
+    $id = as_string($todo['id']);
+    $ctx->db->tx(static function () use ($ctx, $todo, $id, $text, $priority, $assignee, $doneAt, $doneBy, $done): void {
+        $changed = $ctx->db->run(
+            'UPDATE todos SET text = ?, priority = ?, assignee_id = ?, done_at = ?, done_by = ?, updated_at = ?, version = version + 1
+             WHERE id = ? AND version = ?',
+            [$text, $priority ? 1 : 0, $assignee, $doneAt, $doneBy === null ? null : as_string($doneBy), now_iso(), $id, as_int($todo['version'])],
+        );
+        if ($changed === 0) {
+            throw conflict();
+        }
+        audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'todo.update', 'todo', $id, [
+            'text' => $text, 'priority' => $priority, 'assignee_id' => $assignee, 'done' => $done,
+        ]);
+        touch($ctx->db, $ctx->flatId(), 'todos');
+    });
+
+    return new Response(200, todo_json(find_todo($ctx, $id)));
+}
+
+/** @param array<string, string> $params */
+function delete_todo(Ctx $ctx, array $params): Response
+{
+    $todo = find_todo($ctx, $params['todoId'] ?? '');
+    check_if_match($ctx->req, $todo['version']);
+    $ctx->db->tx(static function () use ($ctx, $todo): void {
+        $id = as_string($todo['id']);
+        if ($ctx->db->run('DELETE FROM todos WHERE id = ? AND version = ?', [$id, as_int($todo['version'])]) === 0) {
+            throw conflict();
+        }
+        audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'todo.delete', 'todo', $id, ['text' => $todo['text']]);
+        touch($ctx->db, $ctx->flatId(), 'todos');
+    });
 
     return new Response(204);
 }
@@ -936,6 +1237,11 @@ function routes(): array
         ['POST', '#^/v1/flat/code$#', rotate_code(...), true],
         ['PATCH', '#^/v1/members/me$#', update_me(...), true],
         ['DELETE', '#^/v1/members/(?<memberId>[0-9A-Za-z]{26})$#', remove_member(...), true],
+        ['GET', '#^/v1/flat/changes$#', get_changes(...), true],
+        ['GET', '#^/v1/todos$#', list_todos(...), true],
+        ['POST', '#^/v1/todos$#', create_todo(...), true],
+        ['PUT', '#^/v1/todos/(?<todoId>[0-9A-Za-z]{26})$#', update_todo(...), true],
+        ['DELETE', '#^/v1/todos/(?<todoId>[0-9A-Za-z]{26})$#', delete_todo(...), true],
     ];
 }
 

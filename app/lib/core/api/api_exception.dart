@@ -73,3 +73,12 @@ class ApiException implements Exception {
   @override
   String toString() => 'ApiException($kind, $status, $code: $message)';
 }
+
+/// Runs an API call and turns whatever it throws into an [ApiException].
+Future<T> guardApi<T>(Future<T> Function() call) async {
+  try {
+    return await call();
+  } on Object catch (e) {
+    throw ApiException.from(e);
+  }
+}

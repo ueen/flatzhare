@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Flatzhare API
   version: 1.0.0
-  summary: To-dos, cleaning plan, money and a shared vault for a flat share.
+  summary: To-dos, cleaning plan, money and shared flat info for a flat share.
   description: |
     Single source of truth for the Flatzhare API. The Dart client in `app/lib/core/api/generated`
     is generated from this file (`swagger_parser`), never edited by hand.
@@ -15,6 +15,9 @@ info:
 
     **Concurrency:** mutable resources carry a `version`. Send it as `If-Match` on updates;
     a stale version answers `409 conflict`, and the client refreshes.
+
+    **Sync:** poll `GET /flat/changes?since=<cursor>` (every ~30 s in the foreground). It lists the
+    scopes that changed since the cursor; fetch only those, then keep the new cursor.
 
     **Dates:** timestamps are UTC ISO-8601 (`2026-11-27T13:45:00Z`); calendar dates are `YYYY-MM-DD`
     in the flat's time zone.
@@ -40,6 +43,10 @@ tags:
     description: Create, join and manage a flat.
   - name: members
     description: Flat members, their status and removal.
+  - name: sync
+    description: Cheap polling for what changed.
+  - name: todos
+    description: The shared to-do list.
 
 paths:
   /health:
@@ -235,6 +242,132 @@ paths:
         '426':
           $ref: '#/components/responses/UpdateRequired'
 
+  /flat/changes:
+    get:
+      tags: [sync]
+      operationId: getChanges
+      summary: What changed since a cursor
+      description: |
+        Lists the scopes (`flat` = flat + members, `todos`, …) written since `since`, and the new
+        cursor. Without `since`, every scope is listed. Fetch the listed scopes after this call,
+        then poll again with the returned cursor; a write that lands in between shows up next time.
+        Clients ignore scopes they don't know.
+      parameters:
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: Changed scopes and the new cursor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Changes'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /todos:
+    get:
+      tags: [todos]
+      operationId: listTodos
+      summary: The flat's to-dos
+      description: |
+        Open to-dos and those done in the last `done_retention_days` days; older done ones are
+        deleted. Order: open before done; priority first, then newest first; done ones by
+        `done_at`, newest first.
+      responses:
+        '200':
+          description: The to-do list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodoList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+    post:
+      tags: [todos]
+      operationId: createTodo
+      summary: Add a to-do
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTodoRequest'
+      responses:
+        '201':
+          description: The new to-do.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /todos/{todoId}:
+    put:
+      tags: [todos]
+      operationId: updateTodo
+      summary: Edit, tick off or reopen a to-do
+      description: |
+        Replaces the editable fields (send them all; the client has the whole to-do). `done: true`
+        records who ticked it off and when; `done: false` reopens it.
+      parameters:
+        - $ref: '#/components/parameters/TodoId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTodoRequest'
+      responses:
+        '200':
+          description: The updated to-do.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+    delete:
+      tags: [todos]
+      operationId: deleteTodo
+      summary: Delete a to-do
+      parameters:
+        - $ref: '#/components/parameters/TodoId'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -243,6 +376,12 @@ components:
       description: Member token returned by createFlat / joinFlat.
 
   parameters:
+    TodoId:
+      name: todoId
+      in: path
+      required: true
+      schema:
+        type: string
     IfMatch:
       name: If-Match
       in: header
@@ -473,3 +612,93 @@ components:
       description: Calendar date `YYYY-MM-DD` in the flat's time zone, or null.
       pattern: '^\d{4}-\d{2}-\d{2}$'
       example: '2026-12-24'
+
+    ChangeScope:
+      type: string
+      description: A part of the flat's data that can change. New scopes are added over time.
+      enum: [flat, todos]
+
+    Changes:
+      type: object
+      required: [cursor, changed]
+      properties:
+        cursor:
+          type: integer
+          description: Pass as `since` next time.
+        changed:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChangeScope'
+
+    Todo:
+      type: object
+      required: [id, text, priority, assignee_id, created_by, created_at, updated_at, done_at, done_by, version]
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+        priority:
+          type: boolean
+          description: Priority to-dos are listed first.
+        assignee_id:
+          type: [string, 'null']
+          description: The member it's for, if any.
+        created_by:
+          type: [string, 'null']
+          description: The member who added it (null once that member left the flat).
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        done_at:
+          type: [string, 'null']
+          format: date-time
+        done_by:
+          type: [string, 'null']
+          description: The member who ticked it off (null once that member left the flat).
+        version:
+          type: integer
+
+    TodoList:
+      type: object
+      required: [items, done_retention_days]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Todo'
+        done_retention_days:
+          type: integer
+          description: Done to-dos are deleted this many days after they were ticked off.
+
+    CreateTodoRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 500
+        priority:
+          type: boolean
+          default: false
+        assignee_id:
+          type: [string, 'null']
+
+    UpdateTodoRequest:
+      type: object
+      required: [text, priority, assignee_id, done]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 500
+        priority:
+          type: boolean
+        assignee_id:
+          type: [string, 'null']
+        done:
+          type: boolean

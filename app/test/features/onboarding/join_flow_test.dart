@@ -1,6 +1,5 @@
 import 'package:flatzhare/app.dart';
 import 'package:flatzhare/core/api/api_exception.dart';
-import 'package:flatzhare/features/flat/data/flat_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +18,7 @@ void main() {
   Future<void> pumpApp(WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [flatRepositoryProvider.overrideWithValue(repo)],
+        overrides: appOverrides(repo),
         retry: (_, _) => null,
         child: const FlatzhareApp(),
       ),
