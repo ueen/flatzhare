@@ -1,0 +1,470 @@
+openapi: 3.1.0
+info:
+  title: Flatzhare API
+  version: 1.0.0
+  summary: To-dos, cleaning plan, money and a shared vault for a flat share.
+  description: |
+    Single source of truth for the Flatzhare API. The Dart client in `app/lib/core/api/generated`
+    is generated from this file (`swagger_parser`), never edited by hand.
+
+    **Auth:** joining or creating a flat returns a member token. Send it on every call as
+    `Authorization: Bearer <token>`. There are no accounts.
+
+    **App version:** clients send `X-Flatzhare-App-Version: <semver>`. If it is older than the
+    server's minimum, every call answers `426` with error code `app_update_required`.
+
+    **Concurrency:** mutable resources carry a `version`. Send it as `If-Match` on updates;
+    a stale version answers `409 conflict`, and the client refreshes.
+
+    **Dates:** timestamps are UTC ISO-8601 (`2026-11-27T13:45:00Z`); calendar dates are `YYYY-MM-DD`
+    in the flat's time zone.
+  contact:
+    name: Flatzhare
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://localhost:8080/v1
+    description: Local dev (php -S)
+  - url: https://{host}/v1
+    description: Production
+    variables:
+      host:
+        default: flatzhare.example.com
+security:
+  - bearerAuth: []
+tags:
+  - name: system
+    description: Health and version info.
+  - name: flat
+    description: Create, join and manage a flat.
+  - name: members
+    description: Flat members, their status and removal.
+
+paths:
+  /health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: Health and version info
+      description: Cheap check that the API and database are reachable. Needs no token.
+      security: []
+      responses:
+        '200':
+          description: API is up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
+  /flats:
+    post:
+      tags: [flat]
+      operationId: createFlat
+      summary: Create a flat
+      description: Creates a flat with a new 4-word flat code and makes the caller its first member.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFlatRequest'
+      responses:
+        '201':
+          description: Flat created; the response holds the caller's member token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /flats/join:
+    post:
+      tags: [flat]
+      operationId: joinFlat
+      summary: Join a flat with its flat code
+      description: |
+        Joins the flat that owns `code` (4 words, case-insensitive, any separator) under a display name.
+        Rate-limited per IP and per flat.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinFlatRequest'
+      responses:
+        '200':
+          description: Joined; the response holds the new member token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /flat:
+    get:
+      tags: [flat]
+      operationId: getFlat
+      summary: The caller's flat and its members
+      description: Returns the flat the token belongs to, all active members, and the caller's member id.
+      responses:
+        '200':
+          description: Current flat state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlatState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+    patch:
+      tags: [flat]
+      operationId: updateFlat
+      summary: Rename the flat
+      description: Changes the flat's display name.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFlatRequest'
+      responses:
+        '200':
+          description: Updated flat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flat'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /flat/code:
+    post:
+      tags: [flat]
+      operationId: rotateFlatCode
+      summary: Rotate the flat code
+      description: Replaces the flat code. Old invite links stop working; existing members are not affected.
+      responses:
+        '200':
+          description: The new flat code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlatCode'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /members/me:
+    patch:
+      tags: [members]
+      operationId: updateMe
+      summary: Update the caller's name or status
+      description: |
+        Changes the caller's display name and/or presence. Omitted or null fields stay unchanged.
+        `away_from`/`away_until` are only read together with `status: away` (both optional); the
+        server sets the member back to `present` after `away_until`. `status: present` clears both dates.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMeRequest'
+      responses:
+        '200':
+          description: Updated member.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /members/{memberId}:
+    delete:
+      tags: [members]
+      operationId: removeMember
+      summary: Remove a member (or leave)
+      description: |
+        Removes a member from the flat and revokes their token. Any member may remove any other;
+        removing yourself means leaving the flat. History (expenses, logs) keeps the member's name.
+      parameters:
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Member removed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Member token returned by createFlat / joinFlat.
+
+  parameters:
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: The `version` the client last saw. A mismatch answers 409.
+      schema:
+        type: string
+
+  responses:
+    Unauthorized:
+      description: Missing, unknown or revoked member token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    NotFound:
+      description: Not found (for joinFlat, an unknown flat code).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    Conflict:
+      description: The resource changed since the client's `If-Match` version. Refresh and retry.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    ValidationFailed:
+      description: The request body is invalid; `error.field` names the offending field.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    TooManyRequests:
+      description: Rate limit reached; try again later.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    UpdateRequired:
+      description: The app is older than the server's minimum version (`error.min_app_version`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+
+  schemas:
+    ErrorBody:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
+
+    ErrorDetail:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: >-
+            Machine-readable code, e.g. unauthorized, not_found, validation_failed, conflict,
+            rate_limited, app_update_required, server_error.
+        message:
+          type: string
+          description: Human-readable message (English).
+        field:
+          type: string
+          description: For validation_failed, the offending field.
+        min_app_version:
+          type: string
+          description: For app_update_required, the minimum supported app version.
+
+    Health:
+      type: object
+      required: [status, api_version, min_app_version]
+      properties:
+        status:
+          type: string
+          example: ok
+        api_version:
+          type: string
+          example: 1.0.0
+        min_app_version:
+          type: string
+          example: 1.0.0
+
+    Flat:
+      type: object
+      required: [id, name, code, join_url, created_at, updated_at, version]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        code:
+          type: string
+          description: The 4-word flat code, lowercase and hyphen-separated.
+          example: tulip-otter-maple-crane
+        join_url:
+          type: [string, 'null']
+          description: Invite link, if the server knows its public web URL.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+
+    MemberStatus:
+      type: string
+      enum: [present, away]
+
+    Member:
+      type: object
+      required: [id, name, status, away_from, away_until, joined_at, updated_at, version]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/MemberStatus'
+        away_from:
+          $ref: '#/components/schemas/NullableDate'
+        away_until:
+          $ref: '#/components/schemas/NullableDate'
+        joined_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+
+    FlatState:
+      type: object
+      required: [me_id, flat, members]
+      properties:
+        me_id:
+          type: string
+          description: The caller's member id.
+        flat:
+          $ref: '#/components/schemas/Flat'
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/Member'
+
+    Session:
+      type: object
+      required: [token, state]
+      properties:
+        token:
+          type: string
+          description: Member token. Store it in secure storage; the server keeps only its hash.
+        state:
+          $ref: '#/components/schemas/FlatState'
+
+    FlatCode:
+      type: object
+      required: [code, join_url]
+      properties:
+        code:
+          type: string
+        join_url:
+          type: [string, 'null']
+
+    CreateFlatRequest:
+      type: object
+      required: [flat_name, member_name]
+      properties:
+        flat_name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        member_name:
+          type: string
+          minLength: 1
+          maxLength: 40
+
+    JoinFlatRequest:
+      type: object
+      required: [code, member_name]
+      properties:
+        code:
+          type: string
+          description: 4 words; case and separators (space, hyphen, dot) don't matter.
+        member_name:
+          type: string
+          minLength: 1
+          maxLength: 40
+
+    UpdateFlatRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+
+    UpdateMeRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        status:
+          $ref: '#/components/schemas/MemberStatus'
+        away_from:
+          $ref: '#/components/schemas/NullableDate'
+        away_until:
+          $ref: '#/components/schemas/NullableDate'
+
+    NullableDate:
+      type: [string, 'null']
+      description: Calendar date `YYYY-MM-DD` in the flat's time zone, or null.
+      pattern: '^\d{4}-\d{2}-\d{2}$'
+      example: '2026-12-24'

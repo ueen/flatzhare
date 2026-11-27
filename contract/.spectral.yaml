@@ -1,0 +1,9 @@
+# Lints contract/openapi.yaml in CI (Contract workflow).
+extends: ["spectral:oas"]
+rules:
+  # Every operation is named, so the generated Dart client has stable method names.
+  operation-operationId: error
+  operation-tags: error
+  operation-description: off
+  # Errors use the shared ErrorBody schema; examples are welcome but not required.
+  oas3-valid-media-example: warn
