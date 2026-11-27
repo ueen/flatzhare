@@ -54,12 +54,14 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   void initState() {
     super.initState();
+    // onShow/onHide fire on every platform (on web, pause/resume never do):
+    // hidden = another app or browser tab is in front.
     _lifecycle = AppLifecycleListener(
-      onResume: () {
+      onShow: () {
         _refresh();
         _startTimer();
       },
-      onPause: _stopTimer,
+      onHide: _stopTimer,
     );
     _startTimer();
   }
@@ -103,7 +105,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         actions: [
           IconButton(
             tooltip: l.settingsTitle,
-            icon: const Icon(Icons.tune),
+            icon: const Icon(Icons.settings_outlined),
             onPressed: () => context.push(Routes.settings),
           ),
         ],
