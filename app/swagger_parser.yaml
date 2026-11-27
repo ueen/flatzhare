@@ -1,0 +1,12 @@
+# Generates the API client from the contract. Run: dart run swagger_parser && dart run build_runner build -d
+swagger_parser:
+  schema_path: ../contract/openapi.yaml
+  output_directory: lib/core/api/generated
+  name: flatzhare_api
+  json_serializer: freezed
+  use_freezed3: true
+  root_client: true
+  root_client_name: FlatzhareApi
+  put_clients_in_folder: true
+  enums_to_json: true
+  unknown_enum_value: true

@@ -1,0 +1,127 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/router/app_router.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../flat/application/session_controller.dart';
+
+enum HomeTab { todos, cleaning, money, vault }
+
+extension HomeTabX on HomeTab {
+  IconData get icon => switch (this) {
+    HomeTab.todos => Icons.checklist_outlined,
+    HomeTab.cleaning => Icons.cleaning_services_outlined,
+    HomeTab.money => Icons.payments_outlined,
+    HomeTab.vault => Icons.lock_outline,
+  };
+
+  IconData get selectedIcon => switch (this) {
+    HomeTab.todos => Icons.checklist,
+    HomeTab.cleaning => Icons.cleaning_services,
+    HomeTab.money => Icons.payments,
+    HomeTab.vault => Icons.lock,
+  };
+
+  String label(AppLocalizations l) => switch (this) {
+    HomeTab.todos => l.tabTodos,
+    HomeTab.cleaning => l.tabCleaning,
+    HomeTab.money => l.tabMoney,
+    HomeTab.vault => l.tabVault,
+  };
+}
+
+/// The four tabs with the flat name on top. Keeps the flat fresh while the app
+/// is in the foreground: on resume and every 30 s.
+class HomeShell extends ConsumerStatefulWidget {
+  const HomeShell({super.key, required this.shell});
+
+  final StatefulNavigationShell shell;
+
+  static const pollInterval = Duration(seconds: 30);
+
+  @override
+  ConsumerState<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends ConsumerState<HomeShell> {
+  late final AppLifecycleListener _lifecycle;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        _refresh();
+        _startTimer();
+      },
+      onPause: _stopTimer,
+    );
+    _startTimer();
+  }
+
+  @override
+  void dispose() {
+    _stopTimer();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(HomeShell.pollInterval, (_) => _refresh());
+  }
+
+  void _stopTimer() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  /// Background refresh: errors are ignored, the cached state stays on screen.
+  Future<void> _refresh() async {
+    try {
+      await ref.read(sessionControllerProvider.notifier).refresh();
+    } on Object {
+      // Offline or server hiccup; the next tick tries again.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final flatName = ref.watch(
+      sessionControllerProvider.select((s) => s.value?.flat.name),
+    );
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(flatName ?? l.appTitle),
+        actions: [
+          IconButton(
+            tooltip: l.settingsTitle,
+            icon: const Icon(Icons.tune),
+            onPressed: () => context.push(Routes.settings),
+          ),
+        ],
+      ),
+      body: widget.shell,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: widget.shell.currentIndex,
+        onDestinationSelected: (i) => widget.shell.goBranch(
+          i,
+          initialLocation: i == widget.shell.currentIndex,
+        ),
+        destinations: [
+          for (final tab in HomeTab.values)
+            NavigationDestination(
+              icon: Icon(tab.icon),
+              selectedIcon: Icon(tab.selectedIcon),
+              label: tab.label(l),
+            ),
+        ],
+      ),
+    );
+  }
+}

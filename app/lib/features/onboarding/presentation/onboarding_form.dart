@@ -1,0 +1,63 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/widgets/content_width.dart';
+
+/// Shared layout for the create/join forms: title, intro, fields, one big button.
+class OnboardingForm extends StatelessWidget {
+  const OnboardingForm({
+    super.key,
+    required this.formKey,
+    required this.title,
+    required this.intro,
+    required this.fields,
+    required this.action,
+    required this.busy,
+    required this.onSubmit,
+  });
+
+  final GlobalKey<FormState> formKey;
+  final String title;
+  final String intro;
+  final List<Widget> fields;
+  final String action;
+  final bool busy;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: SafeArea(
+        child: ContentWidth(
+          child: Form(
+            key: formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                Text(intro, style: Theme.of(context).textTheme.bodyLarge),
+                const SizedBox(height: 24),
+                for (final field in fields) ...[
+                  field,
+                  const SizedBox(height: 16),
+                ],
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: busy ? null : onSubmit,
+                  child: busy
+                      ? const SizedBox.square(
+                          dimension: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.5),
+                        )
+                      : Text(action),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String? requiredText(String? value, String message) =>
+    (value == null || value.trim().isEmpty) ? message : null;

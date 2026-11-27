@@ -1,0 +1,149 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/api/api_exception.dart';
+import '../../../core/api/generated/export.dart';
+import '../data/flat_repository.dart';
+
+/// The flat this device belongs to: `null` = not in a flat yet.
+///
+/// Starts from the cached state (fast start, works offline) and refreshes from the API.
+/// A revoked token (someone removed this member) drops the session.
+class SessionController extends AsyncNotifier<FlatState?> {
+  FlatRepository get _repo => ref.read(flatRepositoryProvider);
+
+  @override
+  Future<FlatState?> build() async {
+    final repo = ref.watch(flatRepositoryProvider);
+    if (!await repo.hasSession()) return null;
+    final cached = await repo.cachedState();
+    try {
+      return await repo.fetch();
+    } on ApiException catch (e) {
+      if (e.kind == ApiErrorKind.unauthorized) {
+        await repo.forget();
+        return null;
+      }
+      if (cached != null && e.kind != ApiErrorKind.updateRequired) {
+        return cached;
+      }
+      rethrow;
+    }
+  }
+
+  FlatState? get _current => state.value;
+
+  Future<void> create({
+    required String flatName,
+    required String memberName,
+  }) async {
+    final next = await _repo.create(flatName: flatName, memberName: memberName);
+    state = AsyncData(next);
+  }
+
+  Future<void> join({required String code, required String memberName}) async {
+    final next = await _repo.join(code: code, memberName: memberName);
+    state = AsyncData(next);
+  }
+
+  /// Reloads from the API. Errors are thrown to the caller; the current state stays.
+  Future<void> refresh() => _run(() async {
+    state = AsyncData(await _repo.fetch());
+  });
+
+  Future<void> renameFlat(String name) => _run(() async {
+    final current = _current!;
+    final flat = await _repo.rename(name, version: current.flat.version);
+    await _apply(current.copyWith(flat: flat));
+  });
+
+  Future<FlatCode> rotateCode() async {
+    late FlatCode code;
+    await _run(() async {
+      code = await _repo.rotateCode();
+      state = AsyncData(await _repo.fetch());
+    });
+    return code;
+  }
+
+  Future<void> renameMe(String name) => _updateMe(UpdateMeRequest(name: name));
+
+  /// Marks this member away, optionally for a date range (inclusive, `YYYY-MM-DD`).
+  Future<void> setAway({String? from, String? until}) => _updateMe(
+    UpdateMeRequest(
+      status: MemberStatus.away,
+      awayFrom: from,
+      awayUntil: until,
+    ),
+  );
+
+  Future<void> setPresent() =>
+      _updateMe(const UpdateMeRequest(status: MemberStatus.present));
+
+  Future<void> removeMember(String memberId) => _run(() async {
+    await _repo.removeMember(memberId);
+    final current = _current!;
+    await _apply(
+      current.copyWith(
+        members: [
+          for (final m in current.members)
+            if (m.id != memberId) m,
+        ],
+      ),
+    );
+  });
+
+  /// Leaves the flat: revokes this device's token on the server and forgets the flat.
+  Future<void> leave() async {
+    final me = _current?.meId;
+    if (me != null) {
+      try {
+        await _repo.removeMember(me);
+      } on ApiException catch (e) {
+        if (e.kind != ApiErrorKind.unauthorized) rethrow;
+      }
+    }
+    await _repo.forget();
+    state = const AsyncData(null);
+  }
+
+  Future<void> _updateMe(UpdateMeRequest body) => _run(() async {
+    final current = _current!;
+    final me = current.members.firstWhere((m) => m.id == current.meId);
+    final updated = await _repo.updateMe(body, version: me.version);
+    await _apply(
+      current.copyWith(
+        members: [
+          for (final m in current.members) m.id == updated.id ? updated : m,
+        ],
+      ),
+    );
+  });
+
+  Future<void> _apply(FlatState next) async {
+    state = AsyncData(next);
+    await _repo.saveState(next);
+  }
+
+  /// Runs a mutation. On 409 it refreshes before rethrowing (so a retry works);
+  /// on 401 this member was removed, so the session ends.
+  Future<void> _run(Future<void> Function() action) async {
+    try {
+      await action();
+    } on ApiException catch (e) {
+      if (e.kind == ApiErrorKind.unauthorized) {
+        await _repo.forget();
+        state = const AsyncData(null);
+      } else if (e.kind == ApiErrorKind.conflict) {
+        try {
+          state = AsyncData(await _repo.fetch());
+        } on ApiException {
+          // Keep the current state; the conflict is what the user needs to see.
+        }
+      }
+      rethrow;
+    }
+  }
+}
+
+final sessionControllerProvider =
+    AsyncNotifierProvider<SessionController, FlatState?>(SessionController.new);
