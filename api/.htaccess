@@ -1,0 +1,16 @@
+# Flatzhare API: every request goes to index.php, so config.php and data/ are never served.
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Many shared hosts drop the Authorization header before PHP sees it; pass it through.
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+    RewriteRule ^index\.php$ - [L]
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+<FilesMatch "^(config|config\.example)\.php$|\.(sqlite|sqlite-wal|sqlite-shm|json|lock|neon|xml|md)$">
+    Require all denied
+</FilesMatch>
