@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/api/api_exception.dart';
 import '../../../core/ui/errors.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
+import '../../flat/data/flat_repository.dart';
+import '../../flat/domain/flat_code.dart';
 import 'onboarding_form.dart';
 
+/// Shows the 4-word code the server picked (read-only) and asks for the user's name.
 class CreateFlatScreen extends ConsumerStatefulWidget {
   const CreateFlatScreen({super.key});
 
@@ -18,22 +22,48 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
   final _memberName = TextEditingController();
   bool _busy = false;
 
+  /// The reserved code, `null` while loading or after an error.
+  String? _code;
+  Object? _codeError;
+
+  @override
+  void initState() {
+    super.initState();
+    _reserve();
+  }
+
   @override
   void dispose() {
     _memberName.dispose();
     super.dispose();
   }
 
+  Future<void> _reserve() async {
+    setState(() {
+      _code = null;
+      _codeError = null;
+    });
+    try {
+      final reservation = await ref.read(flatRepositoryProvider).reserveCode();
+      if (mounted) setState(() => _code = reservation.code);
+    } on Object catch (e) {
+      if (mounted) setState(() => _codeError = e);
+    }
+  }
+
   Future<void> _submit() async {
-    if (!_form.currentState!.validate()) return;
+    final code = _code;
+    if (code == null || !_form.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
       // On success the router moves on to the invite screen.
       await ref
           .read(sessionControllerProvider.notifier)
-          .create(memberName: _memberName.text.trim());
+          .create(code: code, memberName: _memberName.text.trim());
     } on Object catch (e) {
-      if (mounted) showError(context, e);
+      if (!mounted) return;
+      showError(context, e);
+      if (ApiException.from(e).isCodeExpired) await _reserve();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -48,8 +78,14 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
       intro: l.createBody,
       action: l.createAction,
       busy: _busy,
+      enabled: _code != null,
       onSubmit: _submit,
       fields: [
+        _CodeCard(
+          code: _code,
+          error: _codeError,
+          onNew: _busy ? null : _reserve,
+        ),
         TextFormField(
           controller: _memberName,
           autofocus: true,
@@ -65,6 +101,87 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
           onFieldSubmitted: (_) => _submit(),
         ),
       ],
+    );
+  }
+}
+
+/// The server-picked code: shown, never typed.
+class _CodeCard extends StatelessWidget {
+  const _CodeCard({required this.code, required this.error, this.onNew});
+
+  final String? code;
+  final Object? error;
+  final VoidCallback? onNew;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final code = this.code;
+    final error = this.error;
+
+    final Widget body;
+    if (error != null) {
+      body = Column(
+        children: [
+          Text(
+            errorText(l, error),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: theme.colorScheme.error),
+          ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: onNew,
+            icon: const Icon(Icons.refresh),
+            label: Text(l.retry),
+          ),
+        ],
+      );
+    } else if (code == null) {
+      body = const Padding(
+        padding: EdgeInsets.all(12),
+        child: SizedBox.square(
+          dimension: 28,
+          child: CircularProgressIndicator(strokeWidth: 2.5),
+        ),
+      );
+    } else {
+      body = Column(
+        children: [
+          Text(
+            FlatCodeFormat.pretty(code),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.5,
+            ),
+          ),
+          const SizedBox(height: 4),
+          TextButton.icon(
+            onPressed: onNew,
+            icon: const Icon(Icons.casino_outlined),
+            label: Text(l.createCodeNew),
+          ),
+        ],
+      );
+    }
+
+    return Card.filled(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Column(
+          children: [
+            Text(
+              l.createCodeLabel,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            body,
+          ],
+        ),
+      ),
     );
   }
 }

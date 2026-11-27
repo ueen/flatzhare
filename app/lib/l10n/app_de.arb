@@ -18,6 +18,9 @@
   "yourNameLabel": "Dein Name",
   "yourNameHint": "So kennen dich deine Mitbewohner",
   "createAction": "WG erstellen",
+  "createCodeLabel": "Euer WG-Code",
+  "createCodeNew": "Andere Wörter",
+  "createCodeExpired": "Der Code ist abgelaufen. Hier ist ein neuer, tippe nochmal auf «WG erstellen».",
 
   "joinTitle": "WG beitreten",
   "joinBody": "Frag eine Mitbewohnerin nach dem WG-Code: vier Wörter, z. B. tulip-otter-maple-crane.",

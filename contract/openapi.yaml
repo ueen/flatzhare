@@ -57,12 +57,37 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
 
+  /flats/code:
+    post:
+      tags: [flat]
+      operationId: reserveFlatCode
+      summary: Reserve a flat code for a new flat
+      description: |
+        The server picks a free 4-word code and holds it for one hour, so the app can show it
+        before the flat exists. Codes are never chosen by the client: createFlat only accepts a
+        code reserved here. Rate-limited per IP.
+      security: []
+      responses:
+        '201':
+          description: A reserved code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeReservation'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /flats:
     post:
       tags: [flat]
       operationId: createFlat
       summary: Create a flat
-      description: Creates a flat with a new 4-word flat code and makes the caller its first member.
+      description: |
+        Creates a flat with a code from reserveFlatCode and makes the caller its first member.
+        The reservation is used up. An expired or unknown reservation answers 409 `code_expired`;
+        reserve a new code and show it before retrying.
       security: []
       requestBody:
         required: true
@@ -77,6 +102,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Session'
+        '409':
+          $ref: '#/components/responses/CodeExpired'
         '422':
           $ref: '#/components/responses/ValidationFailed'
         '426':
@@ -243,6 +270,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorBody'
+    CodeExpired:
+      description: The reserved flat code expired or is unknown (`code_expired`). Reserve a new one.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
     ValidationFailed:
       description: The request body is invalid; `error.field` names the offending field.
       content:
@@ -278,7 +311,7 @@ components:
           type: string
           description: >-
             Machine-readable code, e.g. unauthorized, not_found, validation_failed, conflict,
-            rate_limited, app_update_required, server_error.
+            code_expired, rate_limited, app_update_required, server_error.
         message:
           type: string
           description: Human-readable message (English).
@@ -386,10 +419,24 @@ components:
         join_url:
           type: [string, 'null']
 
+    CodeReservation:
+      type: object
+      required: [code, expires_at]
+      properties:
+        code:
+          type: string
+          description: 4 words, e.g. tulip-otter-maple-crane. Shown read-only; it becomes the flat's name.
+        expires_at:
+          type: string
+          format: date-time
+
     CreateFlatRequest:
       type: object
-      required: [member_name]
+      required: [code, member_name]
       properties:
+        code:
+          type: string
+          description: A code from reserveFlatCode.
         member_name:
           type: string
           minLength: 1

@@ -15,7 +15,9 @@ import '../../features/shell/presentation/placeholder_tab.dart';
 abstract final class Routes {
   static const splash = '/splash';
   static const welcome = '/welcome';
-  static const create = '/create';
+
+  /// Under welcome, so `go` keeps a back button and redirects see the real location.
+  static const create = '/welcome/create';
   static const join = '/join';
   static const invite = '/invite';
   static const settings = '/settings';
@@ -82,8 +84,13 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/', redirect: (_, _) => Routes.todos),
       GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
-      GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomeScreen()),
-      GoRoute(path: Routes.create, builder: (_, _) => const CreateFlatScreen()),
+      GoRoute(
+        path: Routes.welcome,
+        builder: (_, _) => const WelcomeScreen(),
+        routes: [
+          GoRoute(path: 'create', builder: (_, _) => const CreateFlatScreen()),
+        ],
+      ),
       GoRoute(
         path: Routes.join,
         builder: (_, _) => const JoinFlatScreen(),

@@ -17,11 +17,21 @@ class FlatRepository {
 
   Future<FlatState?> cachedState() => _storage.readState();
 
-  /// Creates a flat; the server picks its 4-word code, which is also its name.
-  Future<FlatState> create({required String memberName}) async {
+  /// Asks the server for a fresh 4-word code, held for this device for a while.
+  /// The code is the flat's name; the user sees it before creating the flat.
+  Future<CodeReservation> reserveCode() =>
+      _guard(() => _api.flat.reserveFlatCode());
+
+  /// Creates a flat with a [code] from [reserveCode]. An expired reservation
+  /// throws a conflict with code `code_expired`.
+  Future<FlatState> create({
+    required String code,
+    required String memberName,
+  }) async {
     final session = await _guard(
-      () =>
-          _api.flat.createFlat(body: CreateFlatRequest(memberName: memberName)),
+      () => _api.flat.createFlat(
+        body: CreateFlatRequest(code: code, memberName: memberName),
+      ),
     );
     return _start(session);
   }

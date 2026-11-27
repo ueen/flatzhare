@@ -32,8 +32,11 @@ class SessionController extends AsyncNotifier<FlatState?> {
 
   FlatState? get _current => state.value;
 
-  Future<void> create({required String memberName}) async {
-    final next = await _repo.create(memberName: memberName);
+  Future<void> create({
+    required String code,
+    required String memberName,
+  }) async {
+    final next = await _repo.create(code: code, memberName: memberName);
     state = AsyncData(next);
   }
 

@@ -13,6 +13,7 @@ class OnboardingForm extends StatelessWidget {
     required this.action,
     required this.busy,
     required this.onSubmit,
+    this.enabled = true,
   });
 
   final GlobalKey<FormState> formKey;
@@ -22,6 +23,9 @@ class OnboardingForm extends StatelessWidget {
   final String action;
   final bool busy;
   final VoidCallback onSubmit;
+
+  /// False keeps the button disabled (without a spinner), e.g. while data loads.
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +46,7 @@ class OnboardingForm extends StatelessWidget {
                 ],
                 const SizedBox(height: 8),
                 FilledButton(
-                  onPressed: busy ? null : onSubmit,
+                  onPressed: busy || !enabled ? null : onSubmit,
                   child: busy
                       ? const SizedBox.square(
                           dimension: 22,

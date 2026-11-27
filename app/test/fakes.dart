@@ -32,3 +32,6 @@ FlatState flatState({
   ),
   members: [member('me', 'Anna'), member('jonas', 'Jonas')],
 );
+
+CodeReservation reservation(String code) =>
+    CodeReservation(code: code, expiresAt: _t.add(const Duration(hours: 1)));

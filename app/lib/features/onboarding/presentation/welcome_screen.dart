@@ -40,7 +40,8 @@ class WelcomeScreen extends StatelessWidget {
                 ),
                 const Spacer(),
                 FilledButton(
-                  onPressed: () => context.push(Routes.create),
+                  // `go`, not `push`: the router must see /welcome/create to show the invite after.
+                  onPressed: () => context.go(Routes.create),
                   child: Text(l.welcomeCreate),
                 ),
                 const SizedBox(height: 12),

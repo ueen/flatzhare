@@ -40,6 +40,7 @@ final readonly class Config
         public int $joinLimitIp,
         public int $joinLimitFlat,
         public int $createLimitIp,
+        public int $reserveLimitIp,
     ) {}
 
     /**
@@ -80,6 +81,7 @@ final readonly class Config
             joinLimitIp: as_int($get('join_limit_ip', 20)),
             joinLimitFlat: as_int($get('join_limit_flat', 10)),
             createLimitIp: as_int($get('create_limit_ip', 10)),
+            reserveLimitIp: as_int($get('reserve_limit_ip', 60)),
         );
     }
 }
@@ -363,6 +365,13 @@ function migrations(): array
             ) {opts}',
             'CREATE INDEX audit_flat ON audit_log (flat_id, created_at)',
         ],
+        2 => [
+            // Codes the server picked for flats that are being created (shown before the flat exists).
+            'CREATE TABLE code_reservations (
+                code VARCHAR(40) NOT NULL PRIMARY KEY,
+                expires_at INTEGER NOT NULL
+            ) {opts}',
+        ],
     ];
 }
 
@@ -465,7 +474,9 @@ function unique_code(Db $db): string
 {
     for ($i = 0; $i < 10; $i++) {
         $code = new_code();
-        if ($db->one('SELECT 1 AS x FROM flats WHERE code = ?', [$code]) === null) {
+        $taken = $db->one('SELECT 1 AS x FROM flats WHERE code = ?', [$code]) !== null
+            || $db->one('SELECT 1 AS x FROM code_reservations WHERE code = ? AND expires_at >= ?', [$code, time()]) !== null;
+        if (!$taken) {
             return $code;
         }
     }
@@ -732,21 +743,55 @@ function health(Ctx $ctx): Response
     return new Response(200, ['status' => 'ok', 'api_version' => API_VERSION, 'min_app_version' => $ctx->config->minAppVersion]);
 }
 
+const CODE_RESERVATION_SECONDS = 3600;
+
+function reserve_code(Ctx $ctx): Response
+{
+    if (!rate_limit($ctx->db, 'reserve-ip:' . $ctx->req->ip, $ctx->config->reserveLimitIp, 3600)) {
+        throw too_many();
+    }
+    $db = $ctx->db;
+    if (random_int(1, 20) === 1) {
+        $db->run('DELETE FROM code_reservations WHERE expires_at < ?', [time()]);
+    }
+    $expires = time() + CODE_RESERVATION_SECONDS;
+    $code = $db->tx(static function () use ($db, $expires): string {
+        $code = unique_code($db);
+        // An expired reservation of the same code may still be in the table.
+        $db->run('DELETE FROM code_reservations WHERE code = ?', [$code]);
+        $db->run('INSERT INTO code_reservations (code, expires_at) VALUES (?, ?)', [$code, $expires]);
+
+        return $code;
+    });
+
+    return new Response(201, ['code' => $code, 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', $expires)]);
+}
+
 function create_flat(Ctx $ctx): Response
 {
     $body = $ctx->req->json();
+    $rawCode = $body['code'] ?? null;
+    $code = is_string($rawCode) ? normalize_code($rawCode) : null;
+    if ($code === null) {
+        throw invalid('code', 'Reserve a flat code first (POST /v1/flats/code).');
+    }
     $memberName = (string) body_name($body, 'member_name', 40, true);
     if (!rate_limit($ctx->db, 'create-ip:' . $ctx->req->ip, $ctx->config->createLimitIp, 3600)) {
         throw too_many();
     }
 
     $token = new_token();
-    [$flatId, $memberId] = $ctx->db->tx(static function () use ($ctx, $memberName, $token): array {
+    [$flatId, $memberId] = $ctx->db->tx(static function () use ($ctx, $code, $memberName, $token): array {
         $db = $ctx->db;
+        // Only codes the server reserved are accepted, and each reservation works once.
+        $used = $db->run('DELETE FROM code_reservations WHERE code = ? AND expires_at >= ?', [$code, time()]);
+        if ($used === 0) {
+            throw new ApiError(409, 'code_expired', 'This flat code expired. Here is a new one.');
+        }
         $now = now_iso();
         $flatId = ulid();
         $memberId = ulid();
-        $db->run('INSERT INTO flats (id, code, created_at, updated_at) VALUES (?, ?, ?, ?)', [$flatId, unique_code($db), $now, $now]);
+        $db->run('INSERT INTO flats (id, code, created_at, updated_at) VALUES (?, ?, ?, ?)', [$flatId, $code, $now, $now]);
         $db->run(
             'INSERT INTO members (id, flat_id, name, token_hash, joined_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
             [$memberId, $flatId, $memberName, token_hash($token), $now, $now],
@@ -884,6 +929,7 @@ function routes(): array
 {
     return [
         ['GET', '#^/v1/health$#', health(...), false],
+        ['POST', '#^/v1/flats/code$#', reserve_code(...), true],
         ['POST', '#^/v1/flats$#', create_flat(...), true],
         ['POST', '#^/v1/flats/join$#', join_flat(...), true],
         ['GET', '#^/v1/flat$#', get_flat(...), true],

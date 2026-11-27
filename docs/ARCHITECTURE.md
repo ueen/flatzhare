@@ -25,6 +25,8 @@ Four words from the EFF short word list (1,295 words after dropping `yo-yo`, abo
 
 A flat has **no free-text name**: the server always picks the code, and the app shows it as the flat's name (`tulip · otter · maple · crane`). Nothing like an address is ever typed into a server field; the only address in the system is the vault's flat secret, which stays on devices.
 
+So the user sees the code before the flat exists, creating is two calls: `POST /v1/flats/code` reserves a fresh code for an hour (rate-limited per IP; a reserved code is never handed out twice), and `POST /v1/flats` with that code uses the reservation up. An expired or reused reservation answers 409 `code_expired`, and the app shows a new code. The code is read-only in the app ("Other words" asks for a new one).
+
 ## API (`api/`)
 
 A single `index.php`, see [ADR 0001](adr/0001-single-file-php-api.md). Config comes from `config.php` or `FLATZHARE_<KEY>` environment variables. Migrations run once each, automatically on the first request or via `php index.php migrate`.

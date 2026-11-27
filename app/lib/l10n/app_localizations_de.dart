@@ -57,6 +57,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get createAction => 'WG erstellen';
 
   @override
+  String get createCodeLabel => 'Euer WG-Code';
+
+  @override
+  String get createCodeNew => 'Andere Wörter';
+
+  @override
+  String get createCodeExpired =>
+      'Der Code ist abgelaufen. Hier ist ein neuer, tippe nochmal auf «WG erstellen».';
+
+  @override
   String get joinTitle => 'WG beitreten';
 
   @override

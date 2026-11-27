@@ -7,7 +7,13 @@ part of 'create_flat_request.dart';
 // **************************************************************************
 
 _CreateFlatRequest _$CreateFlatRequestFromJson(Map<String, dynamic> json) =>
-    _CreateFlatRequest(memberName: json['member_name'] as String);
+    _CreateFlatRequest(
+      code: json['code'] as String,
+      memberName: json['member_name'] as String,
+    );
 
 Map<String, dynamic> _$CreateFlatRequestToJson(_CreateFlatRequest instance) =>
-    <String, dynamic>{'member_name': instance.memberName};
+    <String, dynamic>{
+      'code': instance.code,
+      'member_name': instance.memberName,
+    };

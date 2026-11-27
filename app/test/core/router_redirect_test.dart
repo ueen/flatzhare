@@ -30,7 +30,7 @@ void main() {
   group('not in a flat', () {
     test('only onboarding routes are allowed', () {
       expect(go(outside, '/welcome'), isNull);
-      expect(go(outside, '/create'), isNull);
+      expect(go(outside, '/welcome/create'), isNull);
       expect(go(outside, '/join'), isNull);
       expect(go(outside, '/join/tulip-otter-maple-crane'), isNull);
       expect(go(outside, '/todos'), '/welcome');
@@ -56,7 +56,7 @@ void main() {
     });
 
     test('creating a flat shows the invite first', () {
-      expect(go(inside, '/create'), '/invite?welcome=1');
+      expect(go(inside, '/welcome/create'), '/invite?welcome=1');
     });
 
     test('app routes are allowed', () {

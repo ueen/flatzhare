@@ -13,12 +13,17 @@ To-dos, cleaning plan, money and a shared vault for a flat share. No accounts: a
 
 ```sh
 # API (SQLite in api/data, migrates itself on the first request)
-cd api && php -S localhost:8080 index.php
+cd api && php -S 127.0.0.1:8080 index.php
 
 # App (another terminal)
 cd app && flutter run -d chrome --dart-define-from-file=config/dev.json
 # Android emulator: --flavor dev --dart-define-from-file=config/dev-android.json
 ```
+
+Use `127.0.0.1`, not `localhost`: `php -S localhost` may listen on IPv6 only, and if another
+program holds the IPv4 port, the browser reaches that one instead (seen as a CORS error or
+"server not running"). Port 8080 taken? Run the API on another port and point the app at it
+with `--dart-define=API_BASE_URL=http://127.0.0.1:<port>/v1`.
 
 API tests and tools: `cd api && composer install && composer test && composer analyse`.
 App tests: `cd app && flutter test`.

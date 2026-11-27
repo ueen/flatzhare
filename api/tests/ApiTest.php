@@ -39,6 +39,7 @@ final class ApiTest extends TestCase
             'FLATZHARE_MIN_APP_VERSION' => '1.0.0',
             'FLATZHARE_JOIN_LIMIT_IP' => '1000',
             'FLATZHARE_CREATE_LIMIT_IP' => '1000',
+            'FLATZHARE_RESERVE_LIMIT_IP' => '1000',
             'FLATZHARE_JOIN_LIMIT_FLAT' => '5',
         ];
         foreach ($env as $key => $value) {
@@ -152,10 +153,20 @@ final class ApiTest extends TestCase
     /** @return array{token: string, state: array<string, mixed>} */
     private static function createFlat(string $member = 'Anna'): array
     {
-        $res = self::call('POST', '/v1/flats', ['member_name' => $member]);
+        $res = self::call('POST', '/v1/flats', ['code' => self::reserveCode(), 'member_name' => $member]);
         self::assertMatches('Session', $res, 201);
         /** @var array{token: string, state: array<string, mixed>} */
         return $res['body'];
+    }
+
+    private static function reserveCode(): string
+    {
+        $res = self::call('POST', '/v1/flats/code');
+        self::assertMatches('CodeReservation', $res, 201);
+        self::assertIsArray($res['body']);
+        self::assertIsString($res['body']['code']);
+
+        return $res['body']['code'];
     }
 
     /** @return array{token: string, state: array<string, mixed>} */
@@ -198,8 +209,13 @@ final class ApiTest extends TestCase
 
     public function testCreateFlat(): void
     {
-        $session = self::createFlat('  Anna   B. ');
-        $state = $session['state'];
+        $code = self::reserveCode();
+        $res = self::call('POST', '/v1/flats', ['code' => strtoupper(str_replace('-', ' ', $code)), 'member_name' => '  Anna   B. ']);
+        self::assertMatches('Session', $res, 201);
+        self::assertIsArray($res['body']);
+        $state = $res['body']['state'];
+        // The flat gets exactly the code the app showed.
+        self::assertSame($code, $state['flat']['code']);
         // A flat has no free-text name (it could leak the address); the code is its name.
         self::assertArrayNotHasKey('name', $state['flat']);
         self::assertSame('Anna B.', $state['members'][0]['name']);
@@ -212,12 +228,44 @@ final class ApiTest extends TestCase
 
     public function testCreateFlatValidation(): void
     {
+        $code = self::reserveCode();
         self::assertError(self::call('POST', '/v1/flats', []), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['member_name' => str_repeat('x', 41)]), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['member_name' => '   ']), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['member_name' => 42]), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['member_name' => 'Anna']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['code' => 'not a code', 'member_name' => 'Anna']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'member_name' => str_repeat('x', 41)]), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'member_name' => '   ']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'member_name' => 42]), 422, 'validation_failed');
         $res = self::call('POST', '/v1/flats', null, null, ['Content-Type' => 'application/json']);
         self::assertError($res, 422, 'validation_failed');
+    }
+
+    public function testOnlyReservedCodesCreateFlats(): void
+    {
+        // A client can't pick its own code: unreserved codes are refused.
+        self::assertError(self::call('POST', '/v1/flats', ['code' => 'acid-acid-acid-acid', 'member_name' => 'Anna']), 409, 'code_expired');
+
+        $code = self::reserveCode();
+        self::assertMatches('Session', self::call('POST', '/v1/flats', ['code' => $code, 'member_name' => 'Anna']), 201);
+        // Each reservation works once.
+        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'member_name' => 'Ben']), 409, 'code_expired');
+
+        $expired = self::reserveCode();
+        self::pdo()->prepare('UPDATE code_reservations SET expires_at = ? WHERE code = ?')->execute([time() - 1, $expired]);
+        $res = self::call('POST', '/v1/flats', ['code' => $expired, 'member_name' => 'Anna']);
+        self::assertMatches('ErrorBody', $res, 409);
+        self::assertError($res, 409, 'code_expired');
+    }
+
+    public function testReservedCodesAreNotHandedOutTwice(): void
+    {
+        $codes = [];
+        for ($i = 0; $i < 20; $i++) {
+            $codes[] = self::reserveCode();
+        }
+        self::assertCount(20, array_unique($codes));
+        $held = self::pdo()->prepare('SELECT COUNT(*) FROM code_reservations WHERE code IN (' . implode(',', array_fill(0, 20, '?')) . ') AND expires_at > ?');
+        $held->execute([...$codes, time()]);
+        self::assertSame(20, (int) $held->fetchColumn());
     }
 
     public function testJoinIsCaseAndSeparatorInsensitive(): void

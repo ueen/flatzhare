@@ -5,6 +5,7 @@
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
+import '../models/code_reservation.dart';
 import '../models/create_flat_request.dart';
 import '../models/flat_code.dart';
 import '../models/flat_state.dart';
@@ -17,9 +18,19 @@ part 'flat_client.g.dart';
 abstract class FlatClient {
   factory FlatClient(Dio dio, {String? baseUrl}) = _FlatClient;
 
+  /// Reserve a flat code for a new flat.
+  ///
+  /// The server picks a free 4-word code and holds it for one hour, so the app can show it.
+  /// before the flat exists. Codes are never chosen by the client: createFlat only accepts a.
+  /// code reserved here. Rate-limited per IP.
+  @POST('/flats/code')
+  Future<CodeReservation> reserveFlatCode();
+
   /// Create a flat.
   ///
-  /// Creates a flat with a new 4-word flat code and makes the caller its first member.
+  /// Creates a flat with a code from reserveFlatCode and makes the caller its first member.
+  /// The reservation is used up. An expired or unknown reservation answers 409 `code_expired`;.
+  /// reserve a new code and show it before retrying.
   @POST('/flats')
   Future<Session> createFlat({@Body() required CreateFlatRequest body});
 

@@ -188,6 +188,24 @@ abstract class AppLocalizations {
   /// **'Create flat'**
   String get createAction;
 
+  /// No description provided for @createCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Your flat code'**
+  String get createCodeLabel;
+
+  /// No description provided for @createCodeNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Other words'**
+  String get createCodeNew;
+
+  /// No description provided for @createCodeExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'That code ran out. Here is a new one, tap Create flat again.'**
+  String get createCodeExpired;
+
   /// No description provided for @joinTitle.
   ///
   /// In en, this message translates to:

@@ -57,6 +57,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get createAction => 'Create flat';
 
   @override
+  String get createCodeLabel => 'Your flat code';
+
+  @override
+  String get createCodeNew => 'Other words';
+
+  @override
+  String get createCodeExpired =>
+      'That code ran out. Here is a new one, tap Create flat again.';
+
+  @override
   String get joinTitle => 'Join a flat';
 
   @override

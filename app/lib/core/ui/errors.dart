@@ -10,6 +10,7 @@ String errorText(AppLocalizations l, Object error) {
     ApiErrorKind.network => l.errorNetwork,
     ApiErrorKind.unauthorized => l.errorUnauthorized,
     ApiErrorKind.notFound => l.errorNotFound,
+    ApiErrorKind.conflict when e.isCodeExpired => l.createCodeExpired,
     ApiErrorKind.conflict => l.errorConflict,
     ApiErrorKind.validation when e.field == 'code' => l.flatCodeInvalid,
     ApiErrorKind.validation => l.errorValidation,

@@ -16,6 +16,7 @@ export 'models/member.dart';
 export 'models/flat_state.dart';
 export 'models/session.dart';
 export 'models/flat_code.dart';
+export 'models/code_reservation.dart';
 export 'models/create_flat_request.dart';
 export 'models/join_flat_request.dart';
 export 'models/update_me_request.dart';

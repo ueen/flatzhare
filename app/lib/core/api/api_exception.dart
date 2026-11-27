@@ -67,6 +67,9 @@ class ApiException implements Exception {
 
   final int? status;
 
+  /// The reserved flat code ran out before the flat was created.
+  bool get isCodeExpired => code == 'code_expired';
+
   @override
   String toString() => 'ApiException($kind, $status, $code: $message)';
 }

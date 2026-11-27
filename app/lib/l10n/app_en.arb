@@ -18,6 +18,9 @@
   "yourNameLabel": "Your name",
   "yourNameHint": "How your flatmates know you",
   "createAction": "Create flat",
+  "createCodeLabel": "Your flat code",
+  "createCodeNew": "Other words",
+  "createCodeExpired": "That code ran out. Here is a new one, tap Create flat again.",
 
   "joinTitle": "Join a flat",
   "joinBody": "Ask a flatmate for the flat code: four words, like tulip-otter-maple-crane.",
