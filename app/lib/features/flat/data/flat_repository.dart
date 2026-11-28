@@ -20,19 +20,20 @@ class FlatRepository {
   Future<FlatState?> cachedState() => _storage.readState();
 
   /// Asks the server for a fresh 4-word code, held for this device for a while.
-  /// The code is the flat's name; the user sees it before creating the flat.
+  /// The code is the invite; the user sees it before creating the flat.
   Future<CodeReservation> reserveCode() =>
       _guard(() => _api.flat.reserveFlatCode());
 
-  /// Creates a flat with a [code] from [reserveCode]. An expired reservation
-  /// throws a conflict with code `code_expired`.
+  /// Creates a flat with a [code] from [reserveCode] and a display [name].
+  /// An expired reservation throws a conflict with code `code_expired`.
   Future<FlatState> create({
     required String code,
+    required String name,
     required String memberName,
   }) async {
     final session = await _guard(
       () => _api.flat.createFlat(
-        body: CreateFlatRequest(code: code, memberName: memberName),
+        body: CreateFlatRequest(code: code, name: name, memberName: memberName),
       ),
     );
     return _start(session);
@@ -55,6 +56,14 @@ class FlatRepository {
     await _storage.saveState(state);
     return state;
   }
+
+  /// Renames the flat (display only; the invite code stays).
+  Future<Flat> rename(String name, {required int version}) => _guard(
+    () => _api.flat.updateFlat(
+      body: UpdateFlatRequest(name: name),
+      ifMatch: '$version',
+    ),
+  );
 
   Future<FlatCode> rotateCode() => _guard(() => _api.flat.rotateFlatCode());
 

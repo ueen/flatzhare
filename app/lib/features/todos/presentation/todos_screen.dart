@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/api/generated/export.dart';
 import '../../../core/ui/errors.dart';
+import '../../../core/ui/message_view.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
 import '../../sync/application/sync_controller.dart';
@@ -96,7 +97,7 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
     final Widget body;
     if (cached == null) {
       body = list.hasError
-          ? _Message(
+          ? MessageView(
               icon: Icons.cloud_off_outlined,
               title: errorText(l, list.error!),
             )
@@ -106,7 +107,7 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
         cached.items.where((t) => !_dismissed.contains(t.id)),
       );
       body = sections.isEmpty
-          ? _Message(
+          ? MessageView(
               icon: Icons.checklist,
               title: l.todosEmptyTitle,
               body: l.todosEmptyBody,
@@ -259,53 +260,6 @@ class _TodoTile extends StatelessWidget {
                   onPressed: onTogglePriority,
                   icon: PriorityIcon(on: todo.priority),
                 ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Empty and error states; scrollable so pull-to-refresh still works.
-class _Message extends StatelessWidget {
-  const _Message({required this.icon, required this.title, this.body});
-
-  final IconData icon;
-  final String title;
-  final String? body;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 56, color: theme.colorScheme.outline),
-                  const SizedBox(height: 16),
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  if (body case final body?) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      body,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
         ),
       ),
     );

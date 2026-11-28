@@ -45,7 +45,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get createBody =>
-      'Flatzhare wählt einen Code aus 4 Wörtern für eure WG. Er ist ihr Name, und damit treten deine Mitbewohner bei.';
+      'Gib eurer WG einen Namen. Flatzhare wählt dazu einen Code aus 4 Wörtern: damit treten deine Mitbewohner bei.';
 
   @override
   String get yourNameLabel => 'Dein Name';
@@ -344,4 +344,344 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get cleaningPlanSoon =>
       'Der Putzplan selbst kommt in einer späteren Version.';
+
+  @override
+  String get flatNameLabel => 'WG-Name';
+
+  @override
+  String get flatNameHint => 'z. B. Sonnenseite';
+
+  @override
+  String get flatNameHelper =>
+      'Steht oben auf jedem Bildschirm. Nimm nicht eure Adresse: sie schützt eure WG-Infos.';
+
+  @override
+  String inviteFlatName(String name) {
+    return 'Einladen in $name';
+  }
+
+  @override
+  String get moneyFormerMember => 'Ehemaliges Mitglied';
+
+  @override
+  String get moneyLeftFlat => 'ausgezogen';
+
+  @override
+  String get intervalMonthly => 'Monatlich';
+
+  @override
+  String get intervalQuarterly => 'Quartal';
+
+  @override
+  String get intervalYearly => 'Jährlich';
+
+  @override
+  String get amountInvalid => 'Gib einen Betrag wie 12,50 ein (bis 1.000.000).';
+
+  @override
+  String get delete => 'Löschen';
+
+  @override
+  String get expenseNew => 'Ausgabe erfassen';
+
+  @override
+  String get expenseEdit => 'Ausgabe bearbeiten';
+
+  @override
+  String get expenseTitleLabel => 'Wofür?';
+
+  @override
+  String get expenseTitleHint => 'Einkauf, WC-Papier …';
+
+  @override
+  String get amountLabel => 'Betrag';
+
+  @override
+  String get expensePaidBy => 'Bezahlt von';
+
+  @override
+  String get expenseSplitBetween => 'Aufteilen auf';
+
+  @override
+  String get expenseSplitNobody => 'Wähle mindestens eine Person.';
+
+  @override
+  String expenseSplitCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Personen',
+      one: '1 Person',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String expenseSplitEach(String amount) {
+    return '$amount pro Person';
+  }
+
+  @override
+  String expenseSplitAbout(String amount) {
+    return 'Etwa $amount pro Person (ganze Rappen/Cents)';
+  }
+
+  @override
+  String get expenseDate => 'Datum';
+
+  @override
+  String get expenseBookedHint =>
+      'Automatisch aus Fixkosten gebucht. Änderungen hier gelten nur für diese Periode.';
+
+  @override
+  String get expenseDeleted => 'Ausgabe gelöscht';
+
+  @override
+  String expensePaidByName(String name) {
+    return 'bezahlt von $name';
+  }
+
+  @override
+  String expenseYourShare(String amount) {
+    return 'dein Anteil $amount';
+  }
+
+  @override
+  String get paymentDeleted => 'Zahlung gelöscht';
+
+  @override
+  String paymentText(String from, String to) {
+    return '$from hat $to bezahlt';
+  }
+
+  @override
+  String get moneyEmptyTitle => 'Noch keine Ausgaben';
+
+  @override
+  String get moneyEmptyBody =>
+      'Erfasse, was du für die WG bezahlt hast, und Flatzhare rechnet aus, wer wem etwas schuldet.';
+
+  @override
+  String get moneyBalances => 'Kontostand';
+
+  @override
+  String get moneySettleUp => 'Ausgleichen';
+
+  @override
+  String get moneyAllSquare => 'Alles ausgeglichen, niemand schuldet etwas.';
+
+  @override
+  String get moneyExpensesAndPayments => 'Ausgaben und Zahlungen';
+
+  @override
+  String get moneyHistoryTitle => 'Verlauf';
+
+  @override
+  String get moneyHistoryHint => 'Wer was erfasst, geändert oder gelöscht hat';
+
+  @override
+  String get moneyHistoryEmpty => 'Noch keine Änderungen.';
+
+  @override
+  String balanceGetsBack(String amount) {
+    return 'bekommt $amount';
+  }
+
+  @override
+  String balanceOwes(String amount) {
+    return 'schuldet $amount';
+  }
+
+  @override
+  String get balanceSettled => 'ausgeglichen';
+
+  @override
+  String transferYouPay(String name, String amount) {
+    return 'Du zahlst $name $amount';
+  }
+
+  @override
+  String transferPaysYou(String name, String amount) {
+    return '$name zahlt dir $amount';
+  }
+
+  @override
+  String transferPays(String from, String to, String amount) {
+    return '$from zahlt $to $amount';
+  }
+
+  @override
+  String get settleMarkPaid => 'Als bezahlt markieren';
+
+  @override
+  String get settleConfirmTitle => 'Als bezahlt markieren?';
+
+  @override
+  String settleConfirmBody(String from, String to, String amount) {
+    return '$from hat $to $amount ausserhalb der App bezahlt (bar, Überweisung …). Das wird im Verlauf festgehalten.';
+  }
+
+  @override
+  String get settleDone => 'Zahlung erfasst';
+
+  @override
+  String get fixedCostsTitle => 'Fixkosten';
+
+  @override
+  String get fixedCostsIntro =>
+      'Miete, Internet, Strom …: werden jede Periode automatisch als Ausgabe gebucht. Alle teilen sie, auch wer weg ist.';
+
+  @override
+  String get fixedCostsNone => 'Noch keine Fixkosten';
+
+  @override
+  String get fixedCostsNoneHint =>
+      'Tippe auf +, um Miete oder Internet zu erfassen.';
+
+  @override
+  String fixedCostsActiveCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count aktiv',
+      one: '1 aktiv',
+      zero: 'Alle pausiert',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fixedCostNew => 'Fixkosten erfassen';
+
+  @override
+  String get fixedCostEdit => 'Fixkosten bearbeiten';
+
+  @override
+  String get fixedCostTitleHint => 'Miete, Internet …';
+
+  @override
+  String get fixedCostAmountLabel => 'Betrag pro Periode';
+
+  @override
+  String get fixedCostStartMonth => 'Erste Periode';
+
+  @override
+  String get fixedCostStartMonthHint =>
+      'Wähle einen vergangenen Monat, um bereits bezahlte Perioden nachzubuchen (bis 24).';
+
+  @override
+  String get fixedCostPaidBy => 'Wer zahlt Vermieter / Anbieter';
+
+  @override
+  String get fixedCostPaidByHint =>
+      'Diese Person bekommt die Anteile der anderen zurück.';
+
+  @override
+  String get fixedCostEveryone => 'Alle teilen';
+
+  @override
+  String get fixedCostEveryoneHint => 'Auch wer später einzieht.';
+
+  @override
+  String get fixedCostActive => 'Aktiv';
+
+  @override
+  String get fixedCostActiveHint => 'Wird jede Periode gebucht.';
+
+  @override
+  String get fixedCostPausedHint =>
+      'Pausiert: nichts wird gebucht. Beim Fortsetzen werden die pausierten Perioden nicht nachgebucht.';
+
+  @override
+  String get fixedCostPaused => 'pausiert';
+
+  @override
+  String fixedCostNext(String month) {
+    return 'nächste: $month';
+  }
+
+  @override
+  String fixedCostDeleteTitle(String title) {
+    return '„$title“ löschen?';
+  }
+
+  @override
+  String get fixedCostDeleteBody =>
+      'Es werden keine Perioden mehr gebucht. Bereits gebuchte Ausgaben bleiben.';
+
+  @override
+  String get historyServer => 'Automatisch';
+
+  @override
+  String get historyYou => 'Du';
+
+  @override
+  String historyExpenseCreated(String who, String title, String amount) {
+    return '$who: „$title“ erfasst ($amount)';
+  }
+
+  @override
+  String historyExpenseAmountChanged(
+    String who,
+    String title,
+    String from,
+    String to,
+  ) {
+    return '$who: „$title“ von $from auf $to geändert';
+  }
+
+  @override
+  String historyExpenseUpdated(String who, String title) {
+    return '$who: „$title“ bearbeitet';
+  }
+
+  @override
+  String historyExpenseDeleted(String who, String title, String amount) {
+    return '$who: „$title“ gelöscht ($amount)';
+  }
+
+  @override
+  String historyExpenseBooked(String title, String amount) {
+    return '„$title“ gebucht ($amount)';
+  }
+
+  @override
+  String historyFixedCostCreated(String who, String title, String amount) {
+    return '$who: Fixkosten „$title“ erfasst ($amount)';
+  }
+
+  @override
+  String historyFixedCostUpdated(String who, String title) {
+    return '$who: Fixkosten „$title“ bearbeitet';
+  }
+
+  @override
+  String historyFixedCostDeleted(String who, String title) {
+    return '$who: Fixkosten „$title“ gelöscht';
+  }
+
+  @override
+  String historySettlementCreated(
+    String who,
+    String from,
+    String to,
+    String amount,
+  ) {
+    return '$who: Zahlung erfasst, $from an $to $amount';
+  }
+
+  @override
+  String historySettlementDeleted(
+    String who,
+    String from,
+    String to,
+    String amount,
+  ) {
+    return '$who: Zahlung $from → $to entfernt ($amount)';
+  }
+
+  @override
+  String historyUnknown(String who) {
+    return '$who: etwas geändert (App aktualisieren, um Details zu sehen)';
+  }
 }

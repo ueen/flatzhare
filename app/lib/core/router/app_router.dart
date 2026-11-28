@@ -6,6 +6,9 @@ import '../../features/cleaning/presentation/cleaning_screen.dart';
 import '../../features/flat/application/session_controller.dart';
 import '../../features/flat/presentation/invite_screen.dart';
 import '../../features/flat/presentation/settings_screen.dart';
+import '../../features/money/presentation/fixed_costs_screen.dart';
+import '../../features/money/presentation/money_history_screen.dart';
+import '../../features/money/presentation/money_screen.dart';
 import '../../features/onboarding/presentation/create_flat_screen.dart';
 import '../../features/onboarding/presentation/join_flat_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
@@ -23,6 +26,8 @@ abstract final class Routes {
   static const join = '/join';
   static const invite = '/invite';
   static const settings = '/settings';
+  static const fixedCosts = '/fixed-costs';
+  static const moneyHistory = '/money-history';
   static const todos = '/todos';
   static const cleaning = '/cleaning';
   static const money = '/money';
@@ -111,6 +116,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen()),
+      GoRoute(
+        path: Routes.fixedCosts,
+        builder: (_, _) => const FixedCostsScreen(),
+      ),
+      GoRoute(
+        path: Routes.moneyHistory,
+        builder: (_, _) => const MoneyHistoryScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => HomeShell(shell: shell),
         branches: [
@@ -127,6 +140,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                   builder: (_, _) => switch (tab) {
                     HomeTab.todos => const TodosScreen(),
                     HomeTab.cleaning => const CleaningScreen(),
+                    HomeTab.money => const MoneyScreen(),
                     _ => PlaceholderTab(tab: tab),
                   },
                 ),

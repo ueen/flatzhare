@@ -4,6 +4,7 @@ import '../../../core/api/api_exception.dart';
 import '../../../core/api/api_providers.dart';
 import '../../../core/api/generated/export.dart';
 import '../../flat/application/session_controller.dart';
+import '../../money/data/money_repository.dart';
 import '../../todos/data/todo_repository.dart';
 
 /// Keeps the cache fresh: asks the cheap `GET /v1/flat/changes?since=<cursor>`
@@ -42,6 +43,8 @@ class SyncController {
           _ref.read(sessionControllerProvider.notifier).refresh(),
         if (changed.contains(ChangeScope.todos))
           _ref.read(todoRepositoryProvider).refresh(),
+        if (changed.contains(ChangeScope.money))
+          _ref.read(moneyRepositoryProvider).refresh(),
       ]);
       // Only move on once everything is in: a failed fetch is retried next time.
       _cursor = changes.cursor;

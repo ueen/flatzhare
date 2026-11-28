@@ -42,12 +42,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required String current,
     required int maxLength,
     required Future<void> Function(String) save,
+    String? hint,
   }) async {
     final l = AppLocalizations.of(context);
     final name = await showDialog<String>(
       context: context,
-      builder: (_) =>
-          _TextDialog(title: title, initial: current, maxLength: maxLength),
+      builder: (_) => _TextDialog(
+        title: title,
+        initial: current,
+        maxLength: maxLength,
+        hint: hint,
+      ),
     );
     if (name == null || name.isEmpty || name == current) return;
     await _do(() => save(name), success: l.saved);
@@ -121,6 +126,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _Header(l.settingsFlat),
                 ListTile(
                   leading: const Icon(Icons.home_outlined),
+                  title: Text(state.flat.name),
+                  subtitle: Text(l.flatNameLabel),
+                  trailing: const Icon(Icons.edit_outlined),
+                  onTap: () => _rename(
+                    title: l.flatNameLabel,
+                    current: state.flat.name,
+                    maxLength: 40,
+                    hint: l.flatNameHelper,
+                    save: _session.renameFlat,
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.key_outlined),
                   title: Text(FlatCodeFormat.pretty(state.flat.code)),
                   subtitle: Text(l.inviteAction),
                   trailing: const Icon(Icons.person_add_alt_outlined),
@@ -222,11 +240,13 @@ class _TextDialog extends StatefulWidget {
     required this.title,
     required this.initial,
     required this.maxLength,
+    this.hint,
   });
 
   final String title;
   final String initial;
   final int maxLength;
+  final String? hint;
 
   @override
   State<_TextDialog> createState() => _TextDialogState();
@@ -253,6 +273,7 @@ class _TextDialogState extends State<_TextDialog> {
         autofocus: true,
         maxLength: widget.maxLength,
         textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(helperText: widget.hint, helperMaxLines: 3),
         onSubmitted: (_) => _submit(),
       ),
       actions: [

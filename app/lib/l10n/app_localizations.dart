@@ -167,7 +167,7 @@ abstract class AppLocalizations {
   /// No description provided for @createBody.
   ///
   /// In en, this message translates to:
-  /// **'Flatzhare picks a 4-word code for your flat. It\'s the flat\'s name, and your flatmates join with it.'**
+  /// **'Give your flat a name. Flatzhare picks a 4-word code for it: your flatmates join with the code.'**
   String get createBody;
 
   /// No description provided for @yourNameLabel.
@@ -679,6 +679,519 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The cleaning plan itself arrives in a later build.'**
   String get cleaningPlanSoon;
+
+  /// No description provided for @flatNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat name'**
+  String get flatNameLabel;
+
+  /// No description provided for @flatNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Sunny Side'**
+  String get flatNameHint;
+
+  /// No description provided for @flatNameHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown on top of every screen. Don\'t use your address: it protects your flat info.'**
+  String get flatNameHelper;
+
+  /// No description provided for @inviteFlatName.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite to {name}'**
+  String inviteFlatName(String name);
+
+  /// No description provided for @moneyFormerMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Former member'**
+  String get moneyFormerMember;
+
+  /// No description provided for @moneyLeftFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'left'**
+  String get moneyLeftFlat;
+
+  /// No description provided for @intervalMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get intervalMonthly;
+
+  /// No description provided for @intervalQuarterly.
+  ///
+  /// In en, this message translates to:
+  /// **'Quarterly'**
+  String get intervalQuarterly;
+
+  /// No description provided for @intervalYearly.
+  ///
+  /// In en, this message translates to:
+  /// **'Yearly'**
+  String get intervalYearly;
+
+  /// No description provided for @amountInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount like 12.50 (up to 1,000,000).'**
+  String get amountInvalid;
+
+  /// No description provided for @delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// No description provided for @expenseNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Add expense'**
+  String get expenseNew;
+
+  /// No description provided for @expenseEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit expense'**
+  String get expenseEdit;
+
+  /// No description provided for @expenseTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'What for?'**
+  String get expenseTitleLabel;
+
+  /// No description provided for @expenseTitleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Groceries, toilet paper …'**
+  String get expenseTitleHint;
+
+  /// No description provided for @amountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get amountLabel;
+
+  /// No description provided for @expensePaidBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid by'**
+  String get expensePaidBy;
+
+  /// No description provided for @expenseSplitBetween.
+  ///
+  /// In en, this message translates to:
+  /// **'Split between'**
+  String get expenseSplitBetween;
+
+  /// No description provided for @expenseSplitNobody.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick at least one person.'**
+  String get expenseSplitNobody;
+
+  /// No description provided for @expenseSplitCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 person} other{{count} people}}'**
+  String expenseSplitCount(int count);
+
+  /// No description provided for @expenseSplitEach.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} each'**
+  String expenseSplitEach(String amount);
+
+  /// No description provided for @expenseSplitAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About {amount} each (whole cents)'**
+  String expenseSplitAbout(String amount);
+
+  /// No description provided for @expenseDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get expenseDate;
+
+  /// No description provided for @expenseBookedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked automatically from a fixed cost. Changes here only affect this period.'**
+  String get expenseBookedHint;
+
+  /// No description provided for @expenseDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense deleted'**
+  String get expenseDeleted;
+
+  /// No description provided for @expensePaidByName.
+  ///
+  /// In en, this message translates to:
+  /// **'paid by {name}'**
+  String expensePaidByName(String name);
+
+  /// No description provided for @expenseYourShare.
+  ///
+  /// In en, this message translates to:
+  /// **'your share {amount}'**
+  String expenseYourShare(String amount);
+
+  /// No description provided for @paymentDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment deleted'**
+  String get paymentDeleted;
+
+  /// No description provided for @paymentText.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} paid {to}'**
+  String paymentText(String from, String to);
+
+  /// No description provided for @moneyEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No expenses yet'**
+  String get moneyEmptyTitle;
+
+  /// No description provided for @moneyEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add what you paid for the flat, and Flatzhare works out who owes whom.'**
+  String get moneyEmptyBody;
+
+  /// No description provided for @moneyBalances.
+  ///
+  /// In en, this message translates to:
+  /// **'Balances'**
+  String get moneyBalances;
+
+  /// No description provided for @moneySettleUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Settle up'**
+  String get moneySettleUp;
+
+  /// No description provided for @moneyAllSquare.
+  ///
+  /// In en, this message translates to:
+  /// **'All square, nobody owes anything.'**
+  String get moneyAllSquare;
+
+  /// No description provided for @moneyExpensesAndPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses and payments'**
+  String get moneyExpensesAndPayments;
+
+  /// No description provided for @moneyHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get moneyHistoryTitle;
+
+  /// No description provided for @moneyHistoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Who added, changed or deleted what'**
+  String get moneyHistoryHint;
+
+  /// No description provided for @moneyHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No changes yet.'**
+  String get moneyHistoryEmpty;
+
+  /// No description provided for @balanceGetsBack.
+  ///
+  /// In en, this message translates to:
+  /// **'gets back {amount}'**
+  String balanceGetsBack(String amount);
+
+  /// No description provided for @balanceOwes.
+  ///
+  /// In en, this message translates to:
+  /// **'owes {amount}'**
+  String balanceOwes(String amount);
+
+  /// No description provided for @balanceSettled.
+  ///
+  /// In en, this message translates to:
+  /// **'settled up'**
+  String get balanceSettled;
+
+  /// No description provided for @transferYouPay.
+  ///
+  /// In en, this message translates to:
+  /// **'You pay {name} {amount}'**
+  String transferYouPay(String name, String amount);
+
+  /// No description provided for @transferPaysYou.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} pays you {amount}'**
+  String transferPaysYou(String name, String amount);
+
+  /// No description provided for @transferPays.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} pays {to} {amount}'**
+  String transferPays(String from, String to, String amount);
+
+  /// No description provided for @settleMarkPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as paid'**
+  String get settleMarkPaid;
+
+  /// No description provided for @settleConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as paid?'**
+  String get settleConfirmTitle;
+
+  /// No description provided for @settleConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} paid {to} {amount} outside the app (cash, bank transfer …). This is recorded in the history.'**
+  String settleConfirmBody(String from, String to, String amount);
+
+  /// No description provided for @settleDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment recorded'**
+  String get settleDone;
+
+  /// No description provided for @fixedCostsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed costs'**
+  String get fixedCostsTitle;
+
+  /// No description provided for @fixedCostsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Rent, internet, electricity …: booked as an expense automatically every period. Everyone shares them, also while away.'**
+  String get fixedCostsIntro;
+
+  /// No description provided for @fixedCostsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No fixed costs yet'**
+  String get fixedCostsNone;
+
+  /// No description provided for @fixedCostsNoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap + to add rent or internet.'**
+  String get fixedCostsNoneHint;
+
+  /// No description provided for @fixedCostsActiveCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{All paused} =1{1 active} other{{count} active}}'**
+  String fixedCostsActiveCount(int count);
+
+  /// No description provided for @fixedCostNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Add fixed cost'**
+  String get fixedCostNew;
+
+  /// No description provided for @fixedCostEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit fixed cost'**
+  String get fixedCostEdit;
+
+  /// No description provided for @fixedCostTitleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Rent, internet …'**
+  String get fixedCostTitleHint;
+
+  /// No description provided for @fixedCostAmountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount per period'**
+  String get fixedCostAmountLabel;
+
+  /// No description provided for @fixedCostStartMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'First period'**
+  String get fixedCostStartMonth;
+
+  /// No description provided for @fixedCostStartMonthHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a past month to book periods already paid (up to 24).'**
+  String get fixedCostStartMonthHint;
+
+  /// No description provided for @fixedCostPaidBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Who pays the landlord / provider'**
+  String get fixedCostPaidBy;
+
+  /// No description provided for @fixedCostPaidByHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This person gets the others\' shares back.'**
+  String get fixedCostPaidByHint;
+
+  /// No description provided for @fixedCostEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared by everyone'**
+  String get fixedCostEveryone;
+
+  /// No description provided for @fixedCostEveryoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Including people who join later.'**
+  String get fixedCostEveryoneHint;
+
+  /// No description provided for @fixedCostActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get fixedCostActive;
+
+  /// No description provided for @fixedCostActiveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked every period.'**
+  String get fixedCostActiveHint;
+
+  /// No description provided for @fixedCostPausedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused: nothing is booked. Resuming does not book the paused periods.'**
+  String get fixedCostPausedHint;
+
+  /// No description provided for @fixedCostPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'paused'**
+  String get fixedCostPaused;
+
+  /// No description provided for @fixedCostNext.
+  ///
+  /// In en, this message translates to:
+  /// **'next: {month}'**
+  String fixedCostNext(String month);
+
+  /// No description provided for @fixedCostDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{title}”?'**
+  String fixedCostDeleteTitle(String title);
+
+  /// No description provided for @fixedCostDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No more periods are booked. Expenses already booked stay.'**
+  String get fixedCostDeleteBody;
+
+  /// No description provided for @historyServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically'**
+  String get historyServer;
+
+  /// No description provided for @historyYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get historyYou;
+
+  /// No description provided for @historyExpenseCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} added “{title}” ({amount})'**
+  String historyExpenseCreated(String who, String title, String amount);
+
+  /// No description provided for @historyExpenseAmountChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} changed “{title}” from {from} to {to}'**
+  String historyExpenseAmountChanged(
+    String who,
+    String title,
+    String from,
+    String to,
+  );
+
+  /// No description provided for @historyExpenseUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} edited “{title}”'**
+  String historyExpenseUpdated(String who, String title);
+
+  /// No description provided for @historyExpenseDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} deleted “{title}” ({amount})'**
+  String historyExpenseDeleted(String who, String title, String amount);
+
+  /// No description provided for @historyExpenseBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked “{title}” ({amount})'**
+  String historyExpenseBooked(String title, String amount);
+
+  /// No description provided for @historyFixedCostCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} added fixed cost “{title}” ({amount})'**
+  String historyFixedCostCreated(String who, String title, String amount);
+
+  /// No description provided for @historyFixedCostUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} edited fixed cost “{title}”'**
+  String historyFixedCostUpdated(String who, String title);
+
+  /// No description provided for @historyFixedCostDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} deleted fixed cost “{title}”'**
+  String historyFixedCostDeleted(String who, String title);
+
+  /// No description provided for @historySettlementCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} recorded: {from} paid {to} {amount}'**
+  String historySettlementCreated(
+    String who,
+    String from,
+    String to,
+    String amount,
+  );
+
+  /// No description provided for @historySettlementDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} removed the payment {from} → {to} ({amount})'**
+  String historySettlementDeleted(
+    String who,
+    String from,
+    String to,
+    String amount,
+  );
+
+  /// No description provided for @historyUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} changed something (update the app to see what)'**
+  String historyUnknown(String who);
 }
 
 class _AppLocalizationsDelegate

@@ -151,9 +151,9 @@ final class ApiTest extends TestCase
     }
 
     /** @return array{token: string, state: array<string, mixed>} */
-    private static function createFlat(string $member = 'Anna'): array
+    private static function createFlat(string $member = 'Anna', string $name = 'Sunny Side'): array
     {
-        $res = self::call('POST', '/v1/flats', ['code' => self::reserveCode(), 'member_name' => $member]);
+        $res = self::call('POST', '/v1/flats', ['code' => self::reserveCode(), 'name' => $name, 'member_name' => $member]);
         self::assertMatches('Session', $res, 201);
         /** @var array{token: string, state: array<string, mixed>} */
         return $res['body'];
@@ -210,14 +210,14 @@ final class ApiTest extends TestCase
     public function testCreateFlat(): void
     {
         $code = self::reserveCode();
-        $res = self::call('POST', '/v1/flats', ['code' => strtoupper(str_replace('-', ' ', $code)), 'member_name' => '  Anna   B. ']);
+        $res = self::call('POST', '/v1/flats', ['code' => strtoupper(str_replace('-', ' ', $code)), 'name' => 'Home', 'member_name' => '  Anna   B. ']);
         self::assertMatches('Session', $res, 201);
         self::assertIsArray($res['body']);
         $state = $res['body']['state'];
         // The flat gets exactly the code the app showed.
         self::assertSame($code, $state['flat']['code']);
-        // A flat has no free-text name (it could leak the address); the code is its name.
-        self::assertArrayNotHasKey('name', $state['flat']);
+        // The name is only for display; the 4-word code stays the invite.
+        self::assertSame('Home', $state['flat']['name']);
         self::assertSame('Anna B.', $state['members'][0]['name']);
         self::assertMatchesRegularExpression('/^[a-z]+(-[a-z]+){3}$/', $state['flat']['code']);
         self::assertSame('https://flatzhare.test/join/' . $state['flat']['code'], $state['flat']['join_url']);
@@ -231,10 +231,13 @@ final class ApiTest extends TestCase
         $code = self::reserveCode();
         self::assertError(self::call('POST', '/v1/flats', []), 422, 'validation_failed');
         self::assertError(self::call('POST', '/v1/flats', ['member_name' => 'Anna']), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['code' => 'not a code', 'member_name' => 'Anna']), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'member_name' => str_repeat('x', 41)]), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'member_name' => '   ']), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'member_name' => 42]), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['code' => 'not a code', 'name' => 'Home', 'member_name' => 'Anna']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'name' => 'Home', 'member_name' => str_repeat('x', 41)]), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'name' => 'Home', 'member_name' => '   ']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'name' => 'Home', 'member_name' => 42]), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'member_name' => 'Anna']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'name' => ' ', 'member_name' => 'Anna']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'name' => str_repeat('x', 41), 'member_name' => 'Anna']), 422, 'validation_failed');
         $res = self::call('POST', '/v1/flats', null, null, ['Content-Type' => 'application/json']);
         self::assertError($res, 422, 'validation_failed');
     }
@@ -242,16 +245,16 @@ final class ApiTest extends TestCase
     public function testOnlyReservedCodesCreateFlats(): void
     {
         // A client can't pick its own code: unreserved codes are refused.
-        self::assertError(self::call('POST', '/v1/flats', ['code' => 'acid-acid-acid-acid', 'member_name' => 'Anna']), 409, 'code_expired');
+        self::assertError(self::call('POST', '/v1/flats', ['code' => 'acid-acid-acid-acid', 'name' => 'Home', 'member_name' => 'Anna']), 409, 'code_expired');
 
         $code = self::reserveCode();
-        self::assertMatches('Session', self::call('POST', '/v1/flats', ['code' => $code, 'member_name' => 'Anna']), 201);
+        self::assertMatches('Session', self::call('POST', '/v1/flats', ['code' => $code, 'name' => 'Home', 'member_name' => 'Anna']), 201);
         // Each reservation works once.
-        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'member_name' => 'Ben']), 409, 'code_expired');
+        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'name' => 'Home', 'member_name' => 'Ben']), 409, 'code_expired');
 
         $expired = self::reserveCode();
         self::pdo()->prepare('UPDATE code_reservations SET expires_at = ? WHERE code = ?')->execute([time() - 1, $expired]);
-        $res = self::call('POST', '/v1/flats', ['code' => $expired, 'member_name' => 'Anna']);
+        $res = self::call('POST', '/v1/flats', ['code' => $expired, 'name' => 'Home', 'member_name' => 'Anna']);
         self::assertMatches('ErrorBody', $res, 409);
         self::assertError($res, 409, 'code_expired');
     }
@@ -658,7 +661,7 @@ final class ApiTest extends TestCase
         $token = $owner['token'];
 
         $all = self::changes($token, null);
-        self::assertSame(['flat', 'todos'], $all['changed']);
+        self::assertSame(['flat', 'todos', 'money'], $all['changed']);
         $cursor = $all['cursor'];
         self::assertSame([], self::changes($token, $cursor)['changed']);
 
@@ -678,7 +681,7 @@ final class ApiTest extends TestCase
         self::assertSame(['flat'], self::changes($token, $cursor)['changed']);
 
         // A cursor from the future (e.g. after a restore) gets everything.
-        self::assertSame(['flat', 'todos'], self::changes($token, $cursor + 1000)['changed']);
+        self::assertSame(['flat', 'todos', 'money'], self::changes($token, $cursor + 1000)['changed']);
         self::assertError(self::call('GET', '/v1/flat/changes?since=abc', null, $token), 422, 'validation_failed');
     }
 
@@ -696,5 +699,373 @@ final class ApiTest extends TestCase
         $pdo->prepare('UPDATE todos SET done_at = ? WHERE id = ?')->execute([gmdate('Y-m-d\TH:i:s\Z', strtotime('-30 days')), $todo['id']]);
 
         self::assertSame(['flat', 'todos'], self::changes($token, $cursor)['changed']);
+    }
+
+    // ------------------------------------------------------------------ flat name
+
+    public function testRenameFlat(): void
+    {
+        $owner = self::createFlat();
+        $token = $owner['token'];
+        $flat = $owner['state']['flat'];
+        self::assertSame('Sunny Side', $flat['name']);
+        $code = $flat['code'];
+
+        $res = self::call('PATCH', '/v1/flat', ['name' => '  Top   floor '], $token, ['If-Match' => (string) $flat['version']]);
+        self::assertMatches('Flat', $res, 200);
+        self::assertIsArray($res['body']);
+        self::assertSame('Top floor', $res['body']['name']);
+        // Renaming never changes the invite.
+        self::assertSame($code, $res['body']['code']);
+        self::assertSame($flat['version'] + 1, $res['body']['version']);
+
+        // Stale version → 409; bad names → 422.
+        self::assertError(self::call('PATCH', '/v1/flat', ['name' => 'X'], $token, ['If-Match' => (string) $flat['version']]), 409, 'conflict');
+        self::assertError(self::call('PATCH', '/v1/flat', ['name' => ''], $token), 422, 'validation_failed');
+        self::assertError(self::call('PATCH', '/v1/flat', [], $token), 422, 'validation_failed');
+        self::assertError(self::call('PATCH', '/v1/flat', ['name' => 'X']), 401, 'unauthorized');
+
+        // Another member sees it, and joining still works with the code.
+        $jonas = self::join($code, 'Jonas');
+        self::assertSame('Top floor', $jonas['state']['flat']['name']);
+    }
+
+    // ------------------------------------------------------------------ money
+
+    /** @return array<string, mixed> */
+    private static function money(string $token): array
+    {
+        $res = self::call('GET', '/v1/money', null, $token);
+        self::assertMatches('MoneyOverview', $res, 200);
+        self::assertIsArray($res['body']);
+
+        return $res['body'];
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     * @return array<string, mixed>
+     */
+    private static function addExpense(string $token, array $body): array
+    {
+        $res = self::call('POST', '/v1/expenses', $body, $token);
+        self::assertMatches('Expense', $res, 201);
+        self::assertIsArray($res['body']);
+
+        return $res['body'];
+    }
+
+    /**
+     * @param array<string, mixed> $overview
+     * @return array<string, int>
+     */
+    private static function balances(array $overview): array
+    {
+        $out = [];
+        foreach ($overview['balances'] as $b) {
+            $out[$b['member_id']] = $b['balance_cents'];
+        }
+
+        return $out;
+    }
+
+    /** @return array{0: array{token: string, state: array<string, mixed>}, 1: string, 2: string, 3: string} */
+    private static function flatOfThree(): array
+    {
+        $anna = self::createFlat('Anna');
+        $code = $anna['state']['flat']['code'];
+        $ben = self::join($code, 'Ben');
+        $cleo = self::join($code, 'Cleo');
+
+        return [$anna, $anna['state']['me_id'], $ben['state']['me_id'], $cleo['state']['me_id']];
+    }
+
+    public function testExpensesAndBalances(): void
+    {
+        [$anna, $a, $b, $c] = self::flatOfThree();
+        $token = $anna['token'];
+
+        $empty = self::money($token);
+        self::assertSame([], $empty['expenses']);
+        self::assertSame([], $empty['transfers']);
+        self::assertSame([$a => 0, $b => 0, $c => 0], self::balances($empty));
+        self::assertCount(3, $empty['people']);
+
+        // 100.00 paid by Anna, split equally between all three (default: everyone present).
+        $e = self::addExpense($token, ['title' => 'Groceries', 'amount_cents' => 10000, 'paid_by' => $a]);
+        self::assertSame($a, $e['created_by']);
+        self::assertNull($e['fixed_cost_id']);
+        self::assertSame(date('Y-m-d'), $e['spent_on']);
+        self::assertSame(10000, array_sum(array_column($e['shares'], 'share_cents')));
+        self::assertCount(3, $e['shares']);
+
+        // 30.00 paid by Ben, only Ben and Cleo.
+        self::addExpense($token, ['title' => 'Wine', 'amount_cents' => 3000, 'paid_by' => $b, 'split_between' => [$b, $c], 'spent_on' => '2026-01-15']);
+
+        $m = self::money($token);
+        $bal = self::balances($m);
+        self::assertSame(0, array_sum($bal));
+        // Anna: +10000 - 3334 (she gets the leftover cent only if her id sorts first; check the sum).
+        $annaShare = 0;
+        foreach ($e['shares'] as $s) {
+            if ($s['member_id'] === $a) {
+                $annaShare = $s['share_cents'];
+            }
+        }
+        self::assertSame(10000 - $annaShare, $bal[$a]);
+        // Newest first by spent_on.
+        self::assertSame('Groceries', $m['expenses'][0]['title']);
+        self::assertSame('Wine', $m['expenses'][1]['title']);
+
+        // Transfers bring everyone to zero, at most n-1 of them.
+        self::assertLessThanOrEqual(2, count($m['transfers']));
+        foreach ($m['transfers'] as $t) {
+            $bal[$t['from_id']] += $t['amount_cents'];
+            $bal[$t['to_id']] -= $t['amount_cents'];
+        }
+        self::assertSame([0, 0, 0], array_values($bal));
+        self::assertSame('expense_created', $m['activity'][0]['action']);
+        self::assertSame('Wine', $m['activity'][0]['title']);
+    }
+
+    public function testAwayMembersAreLeftOutOfTheDefaultSplit(): void
+    {
+        [$anna, $a, $b, $c] = self::flatOfThree();
+        $token = $anna['token'];
+        self::assertSame(200, self::call('PATCH', "/v1/members/$c", ['status' => 'away'], $token)['status']);
+        // Away from next week counts as present today.
+        self::assertSame(200, self::call('PATCH', "/v1/members/$b", [
+            'status' => 'away', 'away_from' => date('Y-m-d', strtotime('+7 days')),
+        ], $token)['status']);
+
+        $e = self::addExpense($token, ['title' => 'Bread', 'amount_cents' => 500, 'paid_by' => $a]);
+        self::assertEqualsCanonicalizing([$a, $b], array_column($e['shares'], 'member_id'));
+        self::assertSame(500, array_sum(array_column($e['shares'], 'share_cents')));
+    }
+
+    public function testEditAndDeleteExpense(): void
+    {
+        [$anna, $a, $b] = self::flatOfThree();
+        $token = $anna['token'];
+        $e = self::addExpense($token, ['title' => 'Pizza', 'amount_cents' => 2000, 'paid_by' => $a, 'split_between' => [$a, $b]]);
+        $put = ['title' => 'Pizza night', 'amount_cents' => 2500, 'paid_by' => $b, 'split_between' => [$a, $b], 'spent_on' => '2026-02-01'];
+
+        $res = self::call('PUT', '/v1/expenses/' . $e['id'], $put, $token, ['If-Match' => (string) $e['version']]);
+        self::assertMatches('Expense', $res, 200);
+        self::assertIsArray($res['body']);
+        self::assertSame(2500, $res['body']['amount_cents']);
+        self::assertSame($b, $res['body']['paid_by']);
+        self::assertSame([1250, 1250], array_column($res['body']['shares'], 'share_cents'));
+        self::assertError(self::call('PUT', '/v1/expenses/' . $e['id'], $put, $token, ['If-Match' => (string) $e['version']]), 409, 'conflict');
+
+        $m = self::money($token);
+        self::assertSame('expense_updated', $m['activity'][0]['action']);
+        self::assertSame(2000, $m['activity'][0]['previous_amount_cents']);
+        self::assertSame(2500, $m['activity'][0]['amount_cents']);
+        self::assertSame($a, $m['activity'][0]['by']);
+
+        self::assertError(self::call('DELETE', '/v1/expenses/' . $e['id'], null, $token, ['If-Match' => '1']), 409, 'conflict');
+        self::assertSame(204, self::call('DELETE', '/v1/expenses/' . $e['id'], null, $token)['status']);
+        self::assertError(self::call('DELETE', '/v1/expenses/' . $e['id'], null, $token), 404, 'not_found');
+        $m = self::money($token);
+        self::assertSame([], $m['expenses']);
+        self::assertSame([0, 0, 0], array_values(self::balances($m)));
+        // Kept for the history.
+        self::assertSame('expense_deleted', $m['activity'][0]['action']);
+        self::assertSame('Pizza night', $m['activity'][0]['title']);
+    }
+
+    public function testExpenseValidation(): void
+    {
+        [$anna, $a, $b] = self::flatOfThree();
+        $token = $anna['token'];
+        $other = self::createFlat('Zoe');
+        $ok = ['title' => 'Milk', 'amount_cents' => 199, 'paid_by' => $a];
+        $bad = [
+            ['title' => ''],
+            ['amount_cents' => 0],
+            ['amount_cents' => 1.5],
+            ['amount_cents' => '100'],
+            ['amount_cents' => 100_000_001],
+            ['paid_by' => 'nobody'],
+            ['paid_by' => $other['state']['me_id']],
+            ['split_between' => []],
+            ['split_between' => [$a, $a]],
+            ['split_between' => [$other['state']['me_id']]],
+            ['split_between' => 'all'],
+            ['spent_on' => '2026-13-01'],
+        ];
+        foreach ($bad as $change) {
+            self::assertError(self::call('POST', '/v1/expenses', array_merge($ok, $change), $token), 422, 'validation_failed');
+        }
+        self::addExpense($token, $ok);
+        $e = self::addExpense($token, $ok + ['split_between' => [$b]]);
+        // PUT needs every field.
+        self::assertError(self::call('PUT', '/v1/expenses/' . $e['id'], $ok, $token), 422, 'validation_failed');
+        self::assertError(self::call('GET', '/v1/money'), 401, 'unauthorized');
+    }
+
+    public function testMoneyIsIsolatedPerFlat(): void
+    {
+        [$anna, $a] = self::flatOfThree();
+        $e = self::addExpense($anna['token'], ['title' => 'Secret', 'amount_cents' => 100, 'paid_by' => $a]);
+        $zoe = self::createFlat('Zoe');
+        self::assertSame([], self::money($zoe['token'])['expenses']);
+        $put = ['title' => 'x', 'amount_cents' => 1, 'paid_by' => $zoe['state']['me_id'], 'split_between' => [$zoe['state']['me_id']], 'spent_on' => '2026-01-01'];
+        self::assertError(self::call('PUT', '/v1/expenses/' . $e['id'], $put, $zoe['token']), 404, 'not_found');
+        self::assertError(self::call('DELETE', '/v1/expenses/' . $e['id'], null, $zoe['token']), 404, 'not_found');
+    }
+
+    public function testSettleUp(): void
+    {
+        [$anna, $a, $b, $c] = self::flatOfThree();
+        $token = $anna['token'];
+        self::addExpense($token, ['title' => 'Rent deposit', 'amount_cents' => 9000, 'paid_by' => $a]);
+        $m = self::money($token);
+        self::assertCount(2, $m['transfers']);
+        foreach ($m['transfers'] as $t) {
+            self::assertSame($a, $t['to_id']);
+            self::assertSame(3000, $t['amount_cents']);
+        }
+
+        // Ben marks his transfer as paid.
+        $res = self::call('POST', '/v1/settlements', ['from_id' => $b, 'to_id' => $a, 'amount_cents' => 3000], $token);
+        self::assertMatches('Settlement', $res, 201);
+        self::assertIsArray($res['body']);
+        $settlement = $res['body'];
+        $m = self::money($token);
+        self::assertSame([$a => 3000, $b => 0, $c => -3000], self::balances($m));
+        self::assertSame([['from_id' => $c, 'to_id' => $a, 'amount_cents' => 3000]], $m['transfers']);
+        self::assertSame('settlement_created', $m['activity'][0]['action']);
+        self::assertSame($b, $m['activity'][0]['from_id']);
+        self::assertCount(1, $m['settlements']);
+
+        // Undo.
+        self::assertSame(204, self::call('DELETE', '/v1/settlements/' . $settlement['id'], null, $token)['status']);
+        self::assertSame(-3000, self::balances(self::money($token))[$b]);
+
+        self::assertError(self::call('POST', '/v1/settlements', ['from_id' => $b, 'to_id' => $b, 'amount_cents' => 1], $token), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/settlements', ['from_id' => $b, 'to_id' => $a, 'amount_cents' => -5], $token), 422, 'validation_failed');
+    }
+
+    public function testRemovedMemberKeepsOpenBalance(): void
+    {
+        [$anna, $a, $b, $c] = self::flatOfThree();
+        $token = $anna['token'];
+        self::addExpense($token, ['title' => 'Couch', 'amount_cents' => 6000, 'paid_by' => $a]);
+        self::assertSame(204, self::call('DELETE', "/v1/members/$c", null, $token)['status']);
+
+        $m = self::money($token);
+        self::assertSame(-2000, self::balances($m)[$c]);
+        $people = array_column($m['people'], 'removed', 'id');
+        self::assertTrue($people[$c]);
+        self::assertFalse($people[$a]);
+
+        // A member who left can still settle; after that they drop out of the balances.
+        self::assertSame(201, self::call('POST', '/v1/settlements', ['from_id' => $c, 'to_id' => $a, 'amount_cents' => 2000], $token)['status']);
+        self::assertArrayNotHasKey($c, self::balances(self::money($token)));
+        // But they can't be in new expenses.
+        self::assertError(self::call('POST', '/v1/expenses', ['title' => 'x', 'amount_cents' => 1, 'paid_by' => $c], $token), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/expenses', ['title' => 'x', 'amount_cents' => 1, 'paid_by' => $a, 'split_between' => [$c]], $token), 422, 'validation_failed');
+        unset($b);
+    }
+
+    public function testFixedCostsAreBookedPerPeriod(): void
+    {
+        [$anna, $a, $b, $c] = self::flatOfThree();
+        $token = $anna['token'];
+        $month = date('Y-m');
+        $threeAgo = date('Y-m', strtotime('first day of -3 months'));
+
+        // Rent since three months ago: four periods are booked at once (backfill), split by all three.
+        $res = self::call('POST', '/v1/fixed-costs', ['title' => 'Rent', 'amount_cents' => 150000, 'paid_by' => $a, 'start_month' => $threeAgo], $token);
+        self::assertMatches('FixedCost', $res, 201);
+        self::assertIsArray($res['body']);
+        $rent = $res['body'];
+        self::assertSame('monthly', $rent['interval']);
+        self::assertTrue($rent['active']);
+        self::assertNull($rent['split_between']);
+        self::assertSame(date('Y-m', strtotime('first day of +1 month')), $rent['next_period']);
+
+        $m = self::money($token);
+        $booked = array_values(array_filter($m['expenses'], static fn(array $e): bool => $e['fixed_cost_id'] === $rent['id']));
+        self::assertCount(4, $booked);
+        self::assertSame($month, $booked[0]['period']);
+        self::assertSame($month . '-01', $booked[0]['spent_on']);
+        self::assertNull($booked[0]['created_by']);
+        self::assertSame(4 * 150000, self::balances($m)[$a] + 4 * 50000);
+        self::assertSame('expense_booked', $m['activity'][0]['action']);
+        self::assertNull($m['activity'][0]['by']);
+
+        // Fetching again books nothing new.
+        self::assertCount(4, self::money($token)['expenses']);
+
+        // Internet just for Ben and Cleo, quarterly, starting this month.
+        $res = self::call('POST', '/v1/fixed-costs', [
+            'title' => 'Internet', 'amount_cents' => 9001, 'paid_by' => $b, 'split_between' => [$b, $c], 'interval' => 'quarterly',
+        ], $token);
+        self::assertMatches('FixedCost', $res, 201);
+        self::assertIsArray($res['body']);
+        $net = $res['body'];
+        self::assertSame($month, $net['start_month']);
+        self::assertSame(date('Y-m', strtotime('first day of +3 months')), $net['next_period']);
+        $m = self::money($token);
+        $netExpense = array_values(array_filter($m['expenses'], static fn(array $e): bool => $e['fixed_cost_id'] === $net['id']));
+        self::assertCount(1, $netExpense);
+        self::assertEqualsCanonicalizing([4500, 4501], array_column($netExpense[0]['shares'], 'share_cents'));
+        self::assertCount(2, $m['fixed_costs']);
+
+        // Pause, then delete: booked expenses stay.
+        $put = ['title' => 'Rent', 'amount_cents' => 160000, 'paid_by' => $a, 'start_month' => $threeAgo, 'active' => false];
+        $res = self::call('PUT', '/v1/fixed-costs/' . $rent['id'], $put, $token, ['If-Match' => (string) $rent['version']]);
+        self::assertMatches('FixedCost', $res, 200);
+        self::assertIsArray($res['body']);
+        self::assertFalse($res['body']['active']);
+        self::assertSame(160000, $res['body']['amount_cents']);
+        self::assertError(self::call('PUT', '/v1/fixed-costs/' . $rent['id'], $put, $token, ['If-Match' => (string) $rent['version']]), 409, 'conflict');
+        self::assertSame(204, self::call('DELETE', '/v1/fixed-costs/' . $rent['id'], null, $token)['status']);
+        $m = self::money($token);
+        self::assertCount(1, $m['fixed_costs']);
+        self::assertCount(5, $m['expenses']);
+        self::assertSame('fixed_cost_deleted', $m['activity'][0]['action']);
+    }
+
+    public function testResumedFixedCostSkipsPausedPeriods(): void
+    {
+        [$anna, $a] = self::flatOfThree();
+        $token = $anna['token'];
+        $res = self::call('POST', '/v1/fixed-costs', [
+            'title' => 'Gym', 'amount_cents' => 3000, 'paid_by' => $a, 'active' => false,
+            'start_month' => date('Y-m', strtotime('first day of -2 months')),
+        ], $token);
+        self::assertMatches('FixedCost', $res, 201);
+        self::assertIsArray($res['body']);
+        self::assertSame([], self::money($token)['expenses']);
+
+        $put = ['title' => 'Gym', 'amount_cents' => 3000, 'paid_by' => $a, 'start_month' => $res['body']['start_month'], 'active' => true];
+        self::assertSame(200, self::call('PUT', '/v1/fixed-costs/' . $res['body']['id'], $put, $token)['status']);
+        $expenses = self::money($token)['expenses'];
+        // Only the current period, not the two it was paused for.
+        self::assertCount(1, $expenses);
+        self::assertSame(date('Y-m'), $expenses[0]['period']);
+    }
+
+    public function testFixedCostValidation(): void
+    {
+        [$anna, $a] = self::flatOfThree();
+        $token = $anna['token'];
+        $ok = ['title' => 'Power', 'amount_cents' => 5000, 'paid_by' => $a];
+        foreach ([['interval' => 'weekly'], ['start_month' => '2026-13'], ['start_month' => '2026-1'], ['active' => 'yes'], ['split_between' => []], ['amount_cents' => 0]] as $change) {
+            self::assertError(self::call('POST', '/v1/fixed-costs', array_merge($ok, $change), $token), 422, 'validation_failed');
+        }
+    }
+
+    public function testMoneyChangesScope(): void
+    {
+        [$anna, $a] = self::flatOfThree();
+        $token = $anna['token'];
+        $cursor = self::changes($token, null)['cursor'];
+        self::addExpense($token, ['title' => 'Soap', 'amount_cents' => 300, 'paid_by' => $a]);
+        self::assertSame(['money'], self::changes($token, $cursor)['changed']);
     }
 }

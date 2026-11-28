@@ -45,7 +45,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get createBody =>
-      'Flatzhare picks a 4-word code for your flat. It\'s the flat\'s name, and your flatmates join with it.';
+      'Give your flat a name. Flatzhare picks a 4-word code for it: your flatmates join with the code.';
 
   @override
   String get yourNameLabel => 'Your name';
@@ -343,4 +343,343 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cleaningPlanSoon =>
       'The cleaning plan itself arrives in a later build.';
+
+  @override
+  String get flatNameLabel => 'Flat name';
+
+  @override
+  String get flatNameHint => 'e.g. Sunny Side';
+
+  @override
+  String get flatNameHelper =>
+      'Shown on top of every screen. Don\'t use your address: it protects your flat info.';
+
+  @override
+  String inviteFlatName(String name) {
+    return 'Invite to $name';
+  }
+
+  @override
+  String get moneyFormerMember => 'Former member';
+
+  @override
+  String get moneyLeftFlat => 'left';
+
+  @override
+  String get intervalMonthly => 'Monthly';
+
+  @override
+  String get intervalQuarterly => 'Quarterly';
+
+  @override
+  String get intervalYearly => 'Yearly';
+
+  @override
+  String get amountInvalid => 'Enter an amount like 12.50 (up to 1,000,000).';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get expenseNew => 'Add expense';
+
+  @override
+  String get expenseEdit => 'Edit expense';
+
+  @override
+  String get expenseTitleLabel => 'What for?';
+
+  @override
+  String get expenseTitleHint => 'Groceries, toilet paper …';
+
+  @override
+  String get amountLabel => 'Amount';
+
+  @override
+  String get expensePaidBy => 'Paid by';
+
+  @override
+  String get expenseSplitBetween => 'Split between';
+
+  @override
+  String get expenseSplitNobody => 'Pick at least one person.';
+
+  @override
+  String expenseSplitCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people',
+      one: '1 person',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String expenseSplitEach(String amount) {
+    return '$amount each';
+  }
+
+  @override
+  String expenseSplitAbout(String amount) {
+    return 'About $amount each (whole cents)';
+  }
+
+  @override
+  String get expenseDate => 'Date';
+
+  @override
+  String get expenseBookedHint =>
+      'Booked automatically from a fixed cost. Changes here only affect this period.';
+
+  @override
+  String get expenseDeleted => 'Expense deleted';
+
+  @override
+  String expensePaidByName(String name) {
+    return 'paid by $name';
+  }
+
+  @override
+  String expenseYourShare(String amount) {
+    return 'your share $amount';
+  }
+
+  @override
+  String get paymentDeleted => 'Payment deleted';
+
+  @override
+  String paymentText(String from, String to) {
+    return '$from paid $to';
+  }
+
+  @override
+  String get moneyEmptyTitle => 'No expenses yet';
+
+  @override
+  String get moneyEmptyBody =>
+      'Add what you paid for the flat, and Flatzhare works out who owes whom.';
+
+  @override
+  String get moneyBalances => 'Balances';
+
+  @override
+  String get moneySettleUp => 'Settle up';
+
+  @override
+  String get moneyAllSquare => 'All square, nobody owes anything.';
+
+  @override
+  String get moneyExpensesAndPayments => 'Expenses and payments';
+
+  @override
+  String get moneyHistoryTitle => 'History';
+
+  @override
+  String get moneyHistoryHint => 'Who added, changed or deleted what';
+
+  @override
+  String get moneyHistoryEmpty => 'No changes yet.';
+
+  @override
+  String balanceGetsBack(String amount) {
+    return 'gets back $amount';
+  }
+
+  @override
+  String balanceOwes(String amount) {
+    return 'owes $amount';
+  }
+
+  @override
+  String get balanceSettled => 'settled up';
+
+  @override
+  String transferYouPay(String name, String amount) {
+    return 'You pay $name $amount';
+  }
+
+  @override
+  String transferPaysYou(String name, String amount) {
+    return '$name pays you $amount';
+  }
+
+  @override
+  String transferPays(String from, String to, String amount) {
+    return '$from pays $to $amount';
+  }
+
+  @override
+  String get settleMarkPaid => 'Mark as paid';
+
+  @override
+  String get settleConfirmTitle => 'Mark as paid?';
+
+  @override
+  String settleConfirmBody(String from, String to, String amount) {
+    return '$from paid $to $amount outside the app (cash, bank transfer …). This is recorded in the history.';
+  }
+
+  @override
+  String get settleDone => 'Payment recorded';
+
+  @override
+  String get fixedCostsTitle => 'Fixed costs';
+
+  @override
+  String get fixedCostsIntro =>
+      'Rent, internet, electricity …: booked as an expense automatically every period. Everyone shares them, also while away.';
+
+  @override
+  String get fixedCostsNone => 'No fixed costs yet';
+
+  @override
+  String get fixedCostsNoneHint => 'Tap + to add rent or internet.';
+
+  @override
+  String fixedCostsActiveCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active',
+      one: '1 active',
+      zero: 'All paused',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fixedCostNew => 'Add fixed cost';
+
+  @override
+  String get fixedCostEdit => 'Edit fixed cost';
+
+  @override
+  String get fixedCostTitleHint => 'Rent, internet …';
+
+  @override
+  String get fixedCostAmountLabel => 'Amount per period';
+
+  @override
+  String get fixedCostStartMonth => 'First period';
+
+  @override
+  String get fixedCostStartMonthHint =>
+      'Pick a past month to book periods already paid (up to 24).';
+
+  @override
+  String get fixedCostPaidBy => 'Who pays the landlord / provider';
+
+  @override
+  String get fixedCostPaidByHint =>
+      'This person gets the others\' shares back.';
+
+  @override
+  String get fixedCostEveryone => 'Shared by everyone';
+
+  @override
+  String get fixedCostEveryoneHint => 'Including people who join later.';
+
+  @override
+  String get fixedCostActive => 'Active';
+
+  @override
+  String get fixedCostActiveHint => 'Booked every period.';
+
+  @override
+  String get fixedCostPausedHint =>
+      'Paused: nothing is booked. Resuming does not book the paused periods.';
+
+  @override
+  String get fixedCostPaused => 'paused';
+
+  @override
+  String fixedCostNext(String month) {
+    return 'next: $month';
+  }
+
+  @override
+  String fixedCostDeleteTitle(String title) {
+    return 'Delete “$title”?';
+  }
+
+  @override
+  String get fixedCostDeleteBody =>
+      'No more periods are booked. Expenses already booked stay.';
+
+  @override
+  String get historyServer => 'Automatically';
+
+  @override
+  String get historyYou => 'You';
+
+  @override
+  String historyExpenseCreated(String who, String title, String amount) {
+    return '$who added “$title” ($amount)';
+  }
+
+  @override
+  String historyExpenseAmountChanged(
+    String who,
+    String title,
+    String from,
+    String to,
+  ) {
+    return '$who changed “$title” from $from to $to';
+  }
+
+  @override
+  String historyExpenseUpdated(String who, String title) {
+    return '$who edited “$title”';
+  }
+
+  @override
+  String historyExpenseDeleted(String who, String title, String amount) {
+    return '$who deleted “$title” ($amount)';
+  }
+
+  @override
+  String historyExpenseBooked(String title, String amount) {
+    return 'Booked “$title” ($amount)';
+  }
+
+  @override
+  String historyFixedCostCreated(String who, String title, String amount) {
+    return '$who added fixed cost “$title” ($amount)';
+  }
+
+  @override
+  String historyFixedCostUpdated(String who, String title) {
+    return '$who edited fixed cost “$title”';
+  }
+
+  @override
+  String historyFixedCostDeleted(String who, String title) {
+    return '$who deleted fixed cost “$title”';
+  }
+
+  @override
+  String historySettlementCreated(
+    String who,
+    String from,
+    String to,
+    String amount,
+  ) {
+    return '$who recorded: $from paid $to $amount';
+  }
+
+  @override
+  String historySettlementDeleted(
+    String who,
+    String from,
+    String to,
+    String amount,
+  ) {
+    return '$who removed the payment $from → $to ($amount)';
+  }
+
+  @override
+  String historyUnknown(String who) {
+    return '$who changed something (update the app to see what)';
+  }
 }

@@ -11,7 +11,7 @@
   "welcomeCreate": "Create a flat",
   "welcomeJoin": "Join with a flat code",
   "createTitle": "Create a flat",
-  "createBody": "Flatzhare picks a 4-word code for your flat. It's the flat's name, and your flatmates join with it.",
+  "createBody": "Give your flat a name. Flatzhare picks a 4-word code for it: your flatmates join with the code.",
   "yourNameLabel": "Your name",
   "yourNameHint": "How your flatmates know you",
   "createAction": "Create flat",
@@ -179,5 +179,355 @@
   "cleaningWhoIsHomeHint": "Away members get no cleaning tasks. Anyone can set this for anyone, e.g. when a flatmate forgot.",
   "cleaningPresent": "In the flat",
   "cleaningAwayToggle": "Away",
-  "cleaningPlanSoon": "The cleaning plan itself arrives in a later build."
+  "cleaningPlanSoon": "The cleaning plan itself arrives in a later build.",
+  "flatNameLabel": "Flat name",
+  "flatNameHint": "e.g. Sunny Side",
+  "flatNameHelper": "Shown on top of every screen. Don't use your address: it protects your flat info.",
+  "inviteFlatName": "Invite to {name}",
+  "@inviteFlatName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "moneyFormerMember": "Former member",
+  "moneyLeftFlat": "left",
+  "intervalMonthly": "Monthly",
+  "intervalQuarterly": "Quarterly",
+  "intervalYearly": "Yearly",
+  "amountInvalid": "Enter an amount like 12.50 (up to 1,000,000).",
+  "delete": "Delete",
+  "expenseNew": "Add expense",
+  "expenseEdit": "Edit expense",
+  "expenseTitleLabel": "What for?",
+  "expenseTitleHint": "Groceries, toilet paper …",
+  "amountLabel": "Amount",
+  "expensePaidBy": "Paid by",
+  "expenseSplitBetween": "Split between",
+  "expenseSplitNobody": "Pick at least one person.",
+  "expenseSplitCount": "{count, plural, =1{1 person} other{{count} people}}",
+  "@expenseSplitCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "expenseSplitEach": "{amount} each",
+  "@expenseSplitEach": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "expenseSplitAbout": "About {amount} each (whole cents)",
+  "@expenseSplitAbout": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "expenseDate": "Date",
+  "expenseBookedHint": "Booked automatically from a fixed cost. Changes here only affect this period.",
+  "expenseDeleted": "Expense deleted",
+  "expensePaidByName": "paid by {name}",
+  "@expensePaidByName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "expenseYourShare": "your share {amount}",
+  "@expenseYourShare": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentDeleted": "Payment deleted",
+  "paymentText": "{from} paid {to}",
+  "@paymentText": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "moneyEmptyTitle": "No expenses yet",
+  "moneyEmptyBody": "Add what you paid for the flat, and Flatzhare works out who owes whom.",
+  "moneyBalances": "Balances",
+  "moneySettleUp": "Settle up",
+  "moneyAllSquare": "All square, nobody owes anything.",
+  "moneyExpensesAndPayments": "Expenses and payments",
+  "moneyHistoryTitle": "History",
+  "moneyHistoryHint": "Who added, changed or deleted what",
+  "moneyHistoryEmpty": "No changes yet.",
+  "balanceGetsBack": "gets back {amount}",
+  "@balanceGetsBack": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceOwes": "owes {amount}",
+  "@balanceOwes": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceSettled": "settled up",
+  "transferYouPay": "You pay {name} {amount}",
+  "@transferYouPay": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "transferPaysYou": "{name} pays you {amount}",
+  "@transferPaysYou": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "transferPays": "{from} pays {to} {amount}",
+  "@transferPays": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "settleMarkPaid": "Mark as paid",
+  "settleConfirmTitle": "Mark as paid?",
+  "settleConfirmBody": "{from} paid {to} {amount} outside the app (cash, bank transfer …). This is recorded in the history.",
+  "@settleConfirmBody": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "settleDone": "Payment recorded",
+  "fixedCostsTitle": "Fixed costs",
+  "fixedCostsIntro": "Rent, internet, electricity …: booked as an expense automatically every period. Everyone shares them, also while away.",
+  "fixedCostsNone": "No fixed costs yet",
+  "fixedCostsNoneHint": "Tap + to add rent or internet.",
+  "fixedCostsActiveCount": "{count, plural, =0{All paused} =1{1 active} other{{count} active}}",
+  "@fixedCostsActiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fixedCostNew": "Add fixed cost",
+  "fixedCostEdit": "Edit fixed cost",
+  "fixedCostTitleHint": "Rent, internet …",
+  "fixedCostAmountLabel": "Amount per period",
+  "fixedCostStartMonth": "First period",
+  "fixedCostStartMonthHint": "Pick a past month to book periods already paid (up to 24).",
+  "fixedCostPaidBy": "Who pays the landlord / provider",
+  "fixedCostPaidByHint": "This person gets the others' shares back.",
+  "fixedCostEveryone": "Shared by everyone",
+  "fixedCostEveryoneHint": "Including people who join later.",
+  "fixedCostActive": "Active",
+  "fixedCostActiveHint": "Booked every period.",
+  "fixedCostPausedHint": "Paused: nothing is booked. Resuming does not book the paused periods.",
+  "fixedCostPaused": "paused",
+  "fixedCostNext": "next: {month}",
+  "@fixedCostNext": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "fixedCostDeleteTitle": "Delete “{title}”?",
+  "@fixedCostDeleteTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "fixedCostDeleteBody": "No more periods are booked. Expenses already booked stay.",
+  "historyServer": "Automatically",
+  "historyYou": "You",
+  "historyExpenseCreated": "{who} added “{title}” ({amount})",
+  "@historyExpenseCreated": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "historyExpenseAmountChanged": "{who} changed “{title}” from {from} to {to}",
+  "@historyExpenseAmountChanged": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "historyExpenseUpdated": "{who} edited “{title}”",
+  "@historyExpenseUpdated": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "historyExpenseDeleted": "{who} deleted “{title}” ({amount})",
+  "@historyExpenseDeleted": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "historyExpenseBooked": "Booked “{title}” ({amount})",
+  "@historyExpenseBooked": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "historyFixedCostCreated": "{who} added fixed cost “{title}” ({amount})",
+  "@historyFixedCostCreated": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "historyFixedCostUpdated": "{who} edited fixed cost “{title}”",
+  "@historyFixedCostUpdated": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "historyFixedCostDeleted": "{who} deleted fixed cost “{title}”",
+  "@historyFixedCostDeleted": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "historySettlementCreated": "{who} recorded: {from} paid {to} {amount}",
+  "@historySettlementCreated": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "historySettlementDeleted": "{who} removed the payment {from} → {to} ({amount})",
+  "@historySettlementDeleted": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "historyUnknown": "{who} changed something (update the app to see what)",
+  "@historyUnknown": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  }
 }

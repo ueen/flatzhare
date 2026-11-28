@@ -42,6 +42,11 @@ class InviteScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.all(24),
             children: [
+              Text(
+                l.inviteFlatName(flat.name),
+                style: theme.textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
               Text(l.inviteBody, style: theme.textTheme.bodyLarge),
               const SizedBox(height: 24),
               Card.filled(

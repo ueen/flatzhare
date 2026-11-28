@@ -1,0 +1,173 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/api/api_exception.dart';
+import '../../../core/api/api_providers.dart';
+import '../../../core/api/generated/export.dart';
+import '../../../core/db/app_database.dart';
+
+/// Money: the server owns the numbers (shares, balances, the settle-up
+/// suggestion, booked fixed costs), so the app keeps the whole overview it
+/// returns as one cached JSON blob and refetches it after every change.
+/// Every error comes out as an [ApiException].
+class MoneyRepository {
+  MoneyRepository(this._api, this._db);
+
+  final FlatzhareApi _api;
+  final AppDatabase _db;
+
+  static const _key = 'money.overview';
+
+  /// The cached overview, updated on every change. `null` until the first fetch.
+  Stream<MoneyOverview?> watch() => _db
+      .customSelect('SELECT 1', readsFrom: {_db.cacheMeta})
+      .watch()
+      .asyncMap((_) => _load());
+
+  Future<void> refresh() async {
+    final overview = await guardApi(() => _api.money.getMoney());
+    await _db.setMeta(_key, jsonEncode(overview.toJson()));
+  }
+
+  Future<Expense> addExpense({
+    required String title,
+    required int amountCents,
+    required String paidBy,
+    required List<String> splitBetween,
+    required Date spentOn,
+  }) => _change(
+    () => _api.money.createExpense(
+      body: CreateExpenseRequest(
+        title: title,
+        amountCents: amountCents,
+        paidBy: paidBy,
+        splitBetween: splitBetween,
+        spentOn: spentOn,
+      ),
+    ),
+  );
+
+  Future<Expense> updateExpense(
+    Expense before, {
+    required String title,
+    required int amountCents,
+    required String paidBy,
+    required List<String> splitBetween,
+    required Date spentOn,
+  }) => _change(
+    () => _api.money.updateExpense(
+      expenseId: before.id,
+      ifMatch: '${before.version}',
+      body: UpdateExpenseRequest(
+        title: title,
+        amountCents: amountCents,
+        paidBy: paidBy,
+        splitBetween: splitBetween,
+        spentOn: spentOn,
+      ),
+    ),
+  );
+
+  Future<void> deleteExpense(Expense expense) => _change(
+    () => _api.money.deleteExpense(
+      expenseId: expense.id,
+      ifMatch: '${expense.version}',
+    ),
+  );
+
+  /// Undo for [deleteExpense]: books the same expense again (with a new id).
+  Future<Expense> restoreExpense(Expense e) => addExpense(
+    title: e.title,
+    amountCents: e.amountCents,
+    paidBy: e.paidBy,
+    splitBetween: [for (final s in e.shares) s.memberId],
+    spentOn: e.spentOn,
+  );
+
+  /// Adds a fixed cost, or saves [before] with the fields of [request].
+  Future<FixedCost> saveFixedCost(
+    FixedCost? before,
+    FixedCostRequest request,
+  ) => _change(
+    () => before == null
+        ? _api.money.createFixedCost(body: request)
+        : _api.money.updateFixedCost(
+            fixedCostId: before.id,
+            ifMatch: '${before.version}',
+            body: request,
+          ),
+  );
+
+  Future<void> deleteFixedCost(FixedCost cost) => _change(
+    () => _api.money.deleteFixedCost(
+      fixedCostId: cost.id,
+      ifMatch: '${cost.version}',
+    ),
+  );
+
+  /// Records that [transfer] was paid ("Mark as paid").
+  Future<Settlement> settle(Transfer transfer) => _change(
+    () => _api.money.createSettlement(
+      body: SettlementRequest(
+        fromId: transfer.fromId,
+        toId: transfer.toId,
+        amountCents: transfer.amountCents,
+      ),
+    ),
+  );
+
+  Future<void> deleteSettlement(Settlement settlement) => _change(
+    () => _api.money.deleteSettlement(
+      settlementId: settlement.id,
+      ifMatch: '${settlement.version}',
+    ),
+  );
+
+  /// Runs a change, then refetches the overview: any change moves balances.
+  /// A conflict or a "gone" still refetches, so the screen shows the truth.
+  Future<T> _change<T>(Future<T> Function() call) async {
+    try {
+      final result = await guardApi(call);
+      await _tryRefresh();
+      return result;
+    } on ApiException catch (e) {
+      if (e.kind == ApiErrorKind.conflict || e.kind == ApiErrorKind.notFound) {
+        await _tryRefresh();
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _tryRefresh() async {
+    try {
+      await refresh();
+    } on ApiException {
+      // Offline: the next sync catches up.
+    }
+  }
+
+  Future<MoneyOverview?> _load() async {
+    final row = await (_db.select(
+      _db.cacheMeta,
+    )..where((m) => m.key.equals(_key))).getSingleOrNull();
+    if (row == null) return null;
+    try {
+      return MoneyOverview.fromJson(
+        jsonDecode(row.value) as Map<String, Object?>,
+      );
+    } on Object {
+      return null; // An older app version's cache: wait for the next fetch.
+    }
+  }
+}
+
+final moneyRepositoryProvider = Provider<MoneyRepository>(
+  (ref) =>
+      MoneyRepository(ref.watch(apiProvider), ref.watch(appDatabaseProvider)),
+);
+
+/// The money overview for the tab, from the local cache.
+final moneyOverviewProvider = StreamProvider<MoneyOverview?>(
+  (ref) => ref.watch(moneyRepositoryProvider).watch(),
+);

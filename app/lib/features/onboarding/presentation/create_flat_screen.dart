@@ -9,7 +9,8 @@ import '../../flat/data/flat_repository.dart';
 import '../../flat/domain/flat_code.dart';
 import 'onboarding_form.dart';
 
-/// Shows the 4-word code the server picked (read-only) and asks for the user's name.
+/// Shows the 4-word code the server picked (read-only, it is the invite) and
+/// asks for a display name for the flat and the user's name.
 class CreateFlatScreen extends ConsumerStatefulWidget {
   const CreateFlatScreen({super.key});
 
@@ -19,6 +20,7 @@ class CreateFlatScreen extends ConsumerStatefulWidget {
 
 class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
   final _form = GlobalKey<FormState>();
+  final _name = TextEditingController();
   final _memberName = TextEditingController();
   bool _busy = false;
 
@@ -34,6 +36,7 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
 
   @override
   void dispose() {
+    _name.dispose();
     _memberName.dispose();
     super.dispose();
   }
@@ -59,7 +62,11 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
       // On success the router moves on to the invite screen.
       await ref
           .read(sessionControllerProvider.notifier)
-          .create(code: code, memberName: _memberName.text.trim());
+          .create(
+            code: code,
+            name: _name.text.trim(),
+            memberName: _memberName.text.trim(),
+          );
     } on Object catch (e) {
       if (!mounted) return;
       showError(context, e);
@@ -87,8 +94,21 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
           onNew: _busy ? null : _reserve,
         ),
         TextFormField(
-          controller: _memberName,
+          controller: _name,
           autofocus: true,
+          maxLength: 40,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+          decoration: InputDecoration(
+            labelText: l.flatNameLabel,
+            hintText: l.flatNameHint,
+            helperText: l.flatNameHelper,
+            helperMaxLines: 3,
+          ),
+          validator: (v) => requiredText(v, l.fieldRequired),
+        ),
+        TextFormField(
+          controller: _memberName,
           maxLength: 40,
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.done,

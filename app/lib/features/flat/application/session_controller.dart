@@ -34,9 +34,14 @@ class SessionController extends AsyncNotifier<FlatState?> {
 
   Future<void> create({
     required String code,
+    required String name,
     required String memberName,
   }) async {
-    final next = await _repo.create(code: code, memberName: memberName);
+    final next = await _repo.create(
+      code: code,
+      name: name,
+      memberName: memberName,
+    );
     state = AsyncData(next);
   }
 
@@ -58,6 +63,13 @@ class SessionController extends AsyncNotifier<FlatState?> {
     });
     return code;
   }
+
+  /// Renames the flat; the 4-word invite code does not change.
+  Future<void> renameFlat(String name) => _run(() async {
+    final current = _current!;
+    final flat = await _repo.rename(name, version: current.flat.version);
+    await _apply(current.copyWith(flat: flat));
+  });
 
   Future<void> renameMe(String name) =>
       _updateMember(_current!.meId, UpdateMemberRequest(name: name));

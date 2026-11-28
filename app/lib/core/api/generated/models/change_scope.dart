@@ -11,6 +11,8 @@ enum ChangeScope {
   flat('flat'),
   @JsonValue('todos')
   todos('todos'),
+  @JsonValue('money')
+  money('money'),
 
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);

@@ -12,6 +12,9 @@ abstract class CreateFlatRequest with _$CreateFlatRequest {
   const factory CreateFlatRequest({
     /// A code from reserveFlatCode.
     required String code,
+
+    /// The flat's display name.
+    required String name,
     @JsonKey(name: 'member_name') required String memberName,
   }) = _CreateFlatRequest;
 

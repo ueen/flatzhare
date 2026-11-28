@@ -7,13 +7,19 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'flat.freezed.dart';
 part 'flat.g.dart';
 
-/// A flat has no free-text name; the app shows its 4-word code as its name.
+/// The flat's display name is free text; its 4-word code is only the invite.
 @Freezed()
 abstract class Flat with _$Flat {
   const factory Flat({
     required String id,
 
-    /// The 4-word flat code, lowercase and hyphen-separated. Also the flat's display name.
+    /// Display name chosen by the members (shown on top of every screen). The server stores it.
+    /// in plain text, so it should not be the street address: the address is the secret that.
+    /// protects the flat info (vault).
+    ///
+    required String name,
+
+    /// The 4-word flat code (the invite), lowercase and hyphen-separated.
     required String code,
 
     /// Invite link, if the server knows its public web URL.

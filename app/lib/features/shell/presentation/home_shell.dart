@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
-import '../../flat/domain/flat_code.dart';
 import '../../sync/application/sync_controller.dart';
 
 enum HomeTab { todos, cleaning, money, info }
@@ -97,13 +96,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    // A flat has no free-text name: its 4-word code is its name.
-    final code = ref.watch(
-      sessionControllerProvider.select((s) => s.value?.flat.code),
+    // The display name; the 4-word code is only for inviting.
+    final name = ref.watch(
+      sessionControllerProvider.select((s) => s.value?.flat.name),
     );
     return Scaffold(
       appBar: AppBar(
-        title: Text(code == null ? l.appTitle : FlatCodeFormat.pretty(code)),
+        title: Text(name ?? l.appTitle),
         actions: [
           IconButton(
             tooltip: l.settingsTitle,

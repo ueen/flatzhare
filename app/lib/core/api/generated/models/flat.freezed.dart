@@ -15,7 +15,11 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Flat {
 
- String get id;/// The 4-word flat code, lowercase and hyphen-separated. Also the flat's display name.
+ String get id;/// Display name chosen by the members (shown on top of every screen). The server stores it.
+/// in plain text, so it should not be the street address: the address is the secret that.
+/// protects the flat info (vault).
+///
+ String get name;/// The 4-word flat code (the invite), lowercase and hyphen-separated.
  String get code;/// Invite link, if the server knows its public web URL.
 @JsonKey(name: 'join_url') String? get joinUrl;@JsonKey(name: 'created_at') DateTime get createdAt;@JsonKey(name: 'updated_at') DateTime get updatedAt; int get version;
 /// Create a copy of Flat
@@ -30,16 +34,16 @@ $FlatCopyWith<Flat> get copyWith => _$FlatCopyWithImpl<Flat>(this as Flat, _$ide
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Flat&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.joinUrl, joinUrl) || other.joinUrl == joinUrl)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.version, version) || other.version == version));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Flat&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.code, code) || other.code == code)&&(identical(other.joinUrl, joinUrl) || other.joinUrl == joinUrl)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.version, version) || other.version == version));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,code,joinUrl,createdAt,updatedAt,version);
+int get hashCode => Object.hash(runtimeType,id,name,code,joinUrl,createdAt,updatedAt,version);
 
 @override
 String toString() {
-  return 'Flat(id: $id, code: $code, joinUrl: $joinUrl, createdAt: $createdAt, updatedAt: $updatedAt, version: $version)';
+  return 'Flat(id: $id, name: $name, code: $code, joinUrl: $joinUrl, createdAt: $createdAt, updatedAt: $updatedAt, version: $version)';
 }
 
 
@@ -50,7 +54,7 @@ abstract mixin class $FlatCopyWith<$Res>  {
   factory $FlatCopyWith(Flat value, $Res Function(Flat) _then) = _$FlatCopyWithImpl;
 @useResult
 $Res call({
- String id, String code,@JsonKey(name: 'join_url') String? joinUrl,@JsonKey(name: 'created_at') DateTime createdAt,@JsonKey(name: 'updated_at') DateTime updatedAt, int version
+ String id, String name, String code,@JsonKey(name: 'join_url') String? joinUrl,@JsonKey(name: 'created_at') DateTime createdAt,@JsonKey(name: 'updated_at') DateTime updatedAt, int version
 });
 
 
@@ -67,9 +71,10 @@ class _$FlatCopyWithImpl<$Res>
 
 /// Create a copy of Flat
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? code = null,Object? joinUrl = freezed,Object? createdAt = null,Object? updatedAt = null,Object? version = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? code = null,Object? joinUrl = freezed,Object? createdAt = null,Object? updatedAt = null,Object? version = null,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
 as String,joinUrl: freezed == joinUrl ? _self.joinUrl : joinUrl // ignore: cast_nullable_to_non_nullable
 as String?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
@@ -160,10 +165,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String code, @JsonKey(name: 'join_url')  String? joinUrl, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String code, @JsonKey(name: 'join_url')  String? joinUrl, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Flat() when $default != null:
-return $default(_that.id,_that.code,_that.joinUrl,_that.createdAt,_that.updatedAt,_that.version);case _:
+return $default(_that.id,_that.name,_that.code,_that.joinUrl,_that.createdAt,_that.updatedAt,_that.version);case _:
   return orElse();
 
 }
@@ -181,10 +186,10 @@ return $default(_that.id,_that.code,_that.joinUrl,_that.createdAt,_that.updatedA
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String code, @JsonKey(name: 'join_url')  String? joinUrl, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String code, @JsonKey(name: 'join_url')  String? joinUrl, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)  $default,) {final _that = this;
 switch (_that) {
 case _Flat():
-return $default(_that.id,_that.code,_that.joinUrl,_that.createdAt,_that.updatedAt,_that.version);case _:
+return $default(_that.id,_that.name,_that.code,_that.joinUrl,_that.createdAt,_that.updatedAt,_that.version);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -201,10 +206,10 @@ return $default(_that.id,_that.code,_that.joinUrl,_that.createdAt,_that.updatedA
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String code, @JsonKey(name: 'join_url')  String? joinUrl, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String code, @JsonKey(name: 'join_url')  String? joinUrl, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)?  $default,) {final _that = this;
 switch (_that) {
 case _Flat() when $default != null:
-return $default(_that.id,_that.code,_that.joinUrl,_that.createdAt,_that.updatedAt,_that.version);case _:
+return $default(_that.id,_that.name,_that.code,_that.joinUrl,_that.createdAt,_that.updatedAt,_that.version);case _:
   return null;
 
 }
@@ -216,11 +221,16 @@ return $default(_that.id,_that.code,_that.joinUrl,_that.createdAt,_that.updatedA
 @JsonSerializable()
 
 class _Flat implements Flat {
-  const _Flat({required this.id, required this.code, @JsonKey(name: 'join_url') required this.joinUrl, @JsonKey(name: 'created_at') required this.createdAt, @JsonKey(name: 'updated_at') required this.updatedAt, required this.version});
+  const _Flat({required this.id, required this.name, required this.code, @JsonKey(name: 'join_url') required this.joinUrl, @JsonKey(name: 'created_at') required this.createdAt, @JsonKey(name: 'updated_at') required this.updatedAt, required this.version});
   factory _Flat.fromJson(Map<String, dynamic> json) => _$FlatFromJson(json);
 
 @override final  String id;
-/// The 4-word flat code, lowercase and hyphen-separated. Also the flat's display name.
+/// Display name chosen by the members (shown on top of every screen). The server stores it.
+/// in plain text, so it should not be the street address: the address is the secret that.
+/// protects the flat info (vault).
+///
+@override final  String name;
+/// The 4-word flat code (the invite), lowercase and hyphen-separated.
 @override final  String code;
 /// Invite link, if the server knows its public web URL.
 @override@JsonKey(name: 'join_url') final  String? joinUrl;
@@ -241,16 +251,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Flat&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.joinUrl, joinUrl) || other.joinUrl == joinUrl)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.version, version) || other.version == version));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Flat&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.code, code) || other.code == code)&&(identical(other.joinUrl, joinUrl) || other.joinUrl == joinUrl)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.version, version) || other.version == version));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,code,joinUrl,createdAt,updatedAt,version);
+int get hashCode => Object.hash(runtimeType,id,name,code,joinUrl,createdAt,updatedAt,version);
 
 @override
 String toString() {
-  return 'Flat(id: $id, code: $code, joinUrl: $joinUrl, createdAt: $createdAt, updatedAt: $updatedAt, version: $version)';
+  return 'Flat(id: $id, name: $name, code: $code, joinUrl: $joinUrl, createdAt: $createdAt, updatedAt: $updatedAt, version: $version)';
 }
 
 
@@ -261,7 +271,7 @@ abstract mixin class _$FlatCopyWith<$Res> implements $FlatCopyWith<$Res> {
   factory _$FlatCopyWith(_Flat value, $Res Function(_Flat) _then) = __$FlatCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String code,@JsonKey(name: 'join_url') String? joinUrl,@JsonKey(name: 'created_at') DateTime createdAt,@JsonKey(name: 'updated_at') DateTime updatedAt, int version
+ String id, String name, String code,@JsonKey(name: 'join_url') String? joinUrl,@JsonKey(name: 'created_at') DateTime createdAt,@JsonKey(name: 'updated_at') DateTime updatedAt, int version
 });
 
 
@@ -278,9 +288,10 @@ class __$FlatCopyWithImpl<$Res>
 
 /// Create a copy of Flat
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? code = null,Object? joinUrl = freezed,Object? createdAt = null,Object? updatedAt = null,Object? version = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? code = null,Object? joinUrl = freezed,Object? createdAt = null,Object? updatedAt = null,Object? version = null,}) {
   return _then(_Flat(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
 as String,joinUrl: freezed == joinUrl ? _self.joinUrl : joinUrl // ignore: cast_nullable_to_non_nullable
 as String?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable

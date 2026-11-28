@@ -28,6 +28,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The button sits below the fields; scroll to it first.
+  Future<void> tapCreate(WidgetTester tester) async {
+    final button = find.widgetWithText(FilledButton, 'Create flat');
+    await tester.scrollUntilVisible(
+      button,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('shows the reserved code read-only and creates with it', (
     tester,
   ) async {
@@ -35,22 +47,35 @@ void main() {
       () => repo.reserveCode(),
     ).thenAnswer((_) async => reservation('tulip-otter-maple-crane'));
     when(
-      () => repo.create(code: 'tulip-otter-maple-crane', memberName: 'Anna'),
+      () => repo.create(
+        code: 'tulip-otter-maple-crane',
+        name: 'Sunny Side',
+        memberName: 'Anna',
+      ),
     ).thenAnswer((_) async => flatState());
 
     await openCreate(tester);
     expect(find.text('tulip · otter · maple · crane'), findsOneWidget);
-    // Only the name can be typed.
-    expect(find.byType(TextFormField), findsOneWidget);
+    // The code can't be typed; only the flat's display name and the user's name.
+    expect(find.byType(TextFormField), findsNWidgets(2));
 
-    await tester.enterText(find.byType(TextFormField), ' Anna ');
-    await tester.tap(find.text('Create flat'));
-    await tester.pumpAndSettle();
+    // Both are required.
+    await tapCreate(tester);
+    expect(find.text('Please fill this in.'), findsNWidgets(2));
+
+    await tester.enterText(find.byType(TextFormField).at(0), ' Sunny Side ');
+    await tester.enterText(find.byType(TextFormField).at(1), ' Anna ');
+    await tapCreate(tester);
 
     verify(
-      () => repo.create(code: 'tulip-otter-maple-crane', memberName: 'Anna'),
+      () => repo.create(
+        code: 'tulip-otter-maple-crane',
+        name: 'Sunny Side',
+        memberName: 'Anna',
+      ),
     ).called(1);
     expect(find.text('Your flat is ready'), findsOneWidget);
+    expect(find.text('Invite to Sunny Side'), findsOneWidget);
   });
 
   testWidgets('"Other words" reserves a new code', (tester) async {
@@ -75,6 +100,7 @@ void main() {
     when(
       () => repo.create(
         code: 'tulip-otter-maple-crane',
+        name: any(named: 'name'),
         memberName: any(named: 'memberName'),
       ),
     ).thenThrow(
@@ -82,9 +108,9 @@ void main() {
     );
 
     await openCreate(tester);
-    await tester.enterText(find.byType(TextFormField), 'Anna');
-    await tester.tap(find.text('Create flat'));
-    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'Home');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Anna');
+    await tapCreate(tester);
 
     expect(find.textContaining('That code ran out'), findsOneWidget);
     expect(find.text('acorn · bagel · cider · dodge'), findsOneWidget);
@@ -104,7 +130,13 @@ void main() {
       find.text("Can't reach the server. Check your connection."),
       findsOneWidget,
     );
-    final button = tester.widget<FilledButton>(find.byType(FilledButton));
+    final create = find.widgetWithText(FilledButton, 'Create flat');
+    await tester.scrollUntilVisible(
+      create,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    final button = tester.widget<FilledButton>(create);
     expect(button.onPressed, isNull);
 
     fail = false;

@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CodeReservation {
 
-/// 4 words, e.g. tulip-otter-maple-crane. Shown read-only; it becomes the flat's name.
+/// 4 words, e.g. tulip-otter-maple-crane. Shown read-only; it becomes the flat's invite code.
  String get code;@JsonKey(name: 'expires_at') DateTime get expiresAt;
 /// Create a copy of CodeReservation
 /// with the given fields replaced by the non-null parameter values.
@@ -214,7 +214,7 @@ class _CodeReservation implements CodeReservation {
   const _CodeReservation({required this.code, @JsonKey(name: 'expires_at') required this.expiresAt});
   factory _CodeReservation.fromJson(Map<String, dynamic> json) => _$CodeReservationFromJson(json);
 
-/// 4 words, e.g. tulip-otter-maple-crane. Shown read-only; it becomes the flat's name.
+/// 4 words, e.g. tulip-otter-maple-crane. Shown read-only; it becomes the flat's invite code.
 @override final  String code;
 @override@JsonKey(name: 'expires_at') final  DateTime expiresAt;
 

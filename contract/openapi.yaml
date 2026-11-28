@@ -47,6 +47,8 @@ tags:
     description: Cheap polling for what changed.
   - name: todos
     description: The shared to-do list.
+  - name: money
+    description: Shared expenses, fixed costs, balances and settling up.
 
 paths:
   /health:
@@ -164,6 +166,35 @@ paths:
                 $ref: '#/components/schemas/FlatState'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+    patch:
+      tags: [flat]
+      operationId: updateFlat
+      summary: Rename the flat
+      description: Changes the flat's display name. Any member may do this; it is logged.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFlatRequest'
+      responses:
+        '200':
+          description: The renamed flat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flat'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/UpdateRequired'
 
@@ -374,6 +405,242 @@ paths:
         '426':
           $ref: '#/components/responses/UpdateRequired'
 
+  /money:
+    get:
+      tags: [money]
+      operationId: getMoney
+      summary: Expenses, fixed costs, balances and how to settle up
+      description: |
+        Everything the Money tab shows, in one call. Before answering, the server books the
+        expenses of fixed costs whose period has started (so they also appear without anyone
+        opening the app on the 1st). Deleted expenses, fixed costs and settlements are left out
+        but stay in `activity`.
+
+        Balances: positive = the member gets money back, negative = the member owes. They always
+        add up to zero. `transfers` is the fewest-transfers suggestion that brings everyone to zero
+        (largest debtor pays largest creditor, repeat).
+      responses:
+        '200':
+          description: The money overview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MoneyOverview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /expenses:
+    post:
+      tags: [money]
+      operationId: createExpense
+      summary: Add an expense
+      description: |
+        Split equally between `split_between` (default: everyone present). Leftover cents go to
+        the first members by id, so the shares always add up to the amount.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExpenseRequest'
+      responses:
+        '201':
+          description: The new expense.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /expenses/{expenseId}:
+    put:
+      tags: [money]
+      operationId: updateExpense
+      summary: Edit an expense
+      description: |
+        Replaces the expense (send all fields). Members who have left may stay in it if they were
+        already in it. Every edit is logged with the old amount.
+      parameters:
+        - $ref: '#/components/parameters/ExpenseId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExpenseRequest'
+      responses:
+        '200':
+          description: The updated expense.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+    delete:
+      tags: [money]
+      operationId: deleteExpense
+      summary: Delete an expense
+      description: The expense stops counting; it is kept (and logged) for the history.
+      parameters:
+        - $ref: '#/components/parameters/ExpenseId'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /fixed-costs:
+    post:
+      tags: [money]
+      operationId: createFixedCost
+      summary: Add a fixed cost (rent, internet, …)
+      description: |
+        The server books one expense per period, from `start_month` (at most 24 periods back)
+        up to the current period. Fixed costs are shared by everyone in the flat, away or not,
+        unless `split_between` names the members.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FixedCostRequest'
+      responses:
+        '201':
+          description: The new fixed cost.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FixedCost'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /fixed-costs/{fixedCostId}:
+    put:
+      tags: [money]
+      operationId: updateFixedCost
+      summary: Edit, pause or resume a fixed cost
+      description: Replaces the fixed cost. Changes apply to periods that are not booked yet.
+      parameters:
+        - $ref: '#/components/parameters/FixedCostId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FixedCostRequest'
+      responses:
+        '200':
+          description: The updated fixed cost.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FixedCost'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+    delete:
+      tags: [money]
+      operationId: deleteFixedCost
+      summary: Delete a fixed cost
+      description: No more periods are booked. Expenses booked so far stay.
+      parameters:
+        - $ref: '#/components/parameters/FixedCostId'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /settlements:
+    post:
+      tags: [money]
+      operationId: createSettlement
+      summary: Record a payment between two members ("mark as paid")
+      description: Members who have left can still pay or be paid, so old debts can be settled.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettlementRequest'
+      responses:
+        '201':
+          description: The recorded settlement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settlement'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /settlements/{settlementId}:
+    delete:
+      tags: [money]
+      operationId: deleteSettlement
+      summary: Undo a settlement
+      description: The settlement stops counting; it is kept (and logged) for the history.
+      parameters:
+        - $ref: '#/components/parameters/SettlementId'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -384,6 +651,24 @@ components:
   parameters:
     TodoId:
       name: todoId
+      in: path
+      required: true
+      schema:
+        type: string
+    ExpenseId:
+      name: expenseId
+      in: path
+      required: true
+      schema:
+        type: string
+    FixedCostId:
+      name: fixedCostId
+      in: path
+      required: true
+      schema:
+        type: string
+    SettlementId:
+      name: settlementId
       in: path
       required: true
       schema:
@@ -483,14 +768,21 @@ components:
 
     Flat:
       type: object
-      required: [id, code, join_url, created_at, updated_at, version]
-      description: A flat has no free-text name; the app shows its 4-word code as its name.
+      required: [id, name, code, join_url, created_at, updated_at, version]
+      description: The flat's display name is free text; its 4-word code is only the invite.
       properties:
         id:
           type: string
+        name:
+          type: string
+          description: |
+            Display name chosen by the members (shown on top of every screen). The server stores it
+            in plain text, so it should not be the street address: the address is the secret that
+            protects the flat info (vault).
+          example: Sunny Side
         code:
           type: string
-          description: The 4-word flat code, lowercase and hyphen-separated. Also the flat's display name.
+          description: The 4-word flat code (the invite), lowercase and hyphen-separated.
           example: tulip-otter-maple-crane
         join_url:
           type: [string, 'null']
@@ -570,19 +862,33 @@ components:
       properties:
         code:
           type: string
-          description: 4 words, e.g. tulip-otter-maple-crane. Shown read-only; it becomes the flat's name.
+          description: 4 words, e.g. tulip-otter-maple-crane. Shown read-only; it becomes the flat's invite code.
         expires_at:
           type: string
           format: date-time
 
     CreateFlatRequest:
       type: object
-      required: [code, member_name]
+      required: [code, name, member_name]
       properties:
         code:
           type: string
           description: A code from reserveFlatCode.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: The flat's display name.
         member_name:
+          type: string
+          minLength: 1
+          maxLength: 40
+
+    UpdateFlatRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
           type: string
           minLength: 1
           maxLength: 40
@@ -613,6 +919,12 @@ components:
         away_until:
           $ref: '#/components/schemas/NullableDate'
 
+    Date:
+      type: string
+      description: Calendar date `YYYY-MM-DD` in the flat's time zone.
+      pattern: '^\d{4}-\d{2}-\d{2}$'
+      example: '2026-12-24'
+
     NullableDate:
       type: [string, 'null']
       description: Calendar date `YYYY-MM-DD` in the flat's time zone, or null.
@@ -622,7 +934,7 @@ components:
     ChangeScope:
       type: string
       description: A part of the flat's data that can change. New scopes are added over time.
-      enum: [flat, todos]
+      enum: [flat, todos, money]
 
     Changes:
       type: object
@@ -701,3 +1013,326 @@ components:
           type: boolean
         done:
           type: boolean
+
+    Cents:
+      type: integer
+      description: An amount in cents (no currency). Shown with 2 decimals.
+      example: 4250
+
+    Expense:
+      type: object
+      required: [id, title, amount_cents, paid_by, shares, spent_on, fixed_cost_id, period, created_by, created_at, updated_at, version]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        amount_cents:
+          $ref: '#/components/schemas/Cents'
+        paid_by:
+          type: string
+          description: The member who paid (may have left the flat since; see `people`).
+        shares:
+          type: array
+          description: Who carries how much; adds up to `amount_cents`.
+          items:
+            $ref: '#/components/schemas/ExpenseShare'
+        spent_on:
+          $ref: '#/components/schemas/Date'
+        fixed_cost_id:
+          type: [string, 'null']
+          description: Set when the server booked this for a fixed cost.
+        period:
+          type: [string, 'null']
+          description: For fixed costs, the month the period starts (`YYYY-MM`).
+          example: 2026-11
+        created_by:
+          type: [string, 'null']
+          description: Null when the server booked it for a fixed cost.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+
+    ExpenseShare:
+      type: object
+      required: [member_id, share_cents]
+      properties:
+        member_id:
+          type: string
+        share_cents:
+          $ref: '#/components/schemas/Cents'
+
+    CreateExpenseRequest:
+      type: object
+      required: [title, amount_cents, paid_by]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        amount_cents:
+          type: integer
+          minimum: 1
+          maximum: 100000000
+        paid_by:
+          type: string
+        split_between:
+          type: array
+          description: "Member ids. Default: everyone present."
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+        spent_on:
+          $ref: '#/components/schemas/Date'
+          description: Default today.
+
+    UpdateExpenseRequest:
+      type: object
+      required: [title, amount_cents, paid_by, split_between, spent_on]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        amount_cents:
+          type: integer
+          minimum: 1
+          maximum: 100000000
+        paid_by:
+          type: string
+        split_between:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+        spent_on:
+          $ref: '#/components/schemas/Date'
+
+    FixedCostInterval:
+      type: string
+      enum: [monthly, quarterly, yearly]
+
+    FixedCost:
+      type: object
+      required: [id, title, amount_cents, paid_by, split_between, interval, start_month, active, next_period, created_at, updated_at, version]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        amount_cents:
+          $ref: '#/components/schemas/Cents'
+        paid_by:
+          type: string
+          description: The member who pays the landlord / provider.
+        split_between:
+          type: [array, 'null']
+          description: Member ids, or null for everyone in the flat (away or not) when the period starts.
+          items:
+            type: string
+        interval:
+          $ref: '#/components/schemas/FixedCostInterval'
+        start_month:
+          type: string
+          description: The first period (`YYYY-MM`).
+          example: 2026-11
+        active:
+          type: boolean
+          description: Paused fixed costs book nothing.
+        next_period:
+          type: string
+          description: The next period that will be booked (`YYYY-MM`).
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+
+    FixedCostRequest:
+      type: object
+      required: [title, amount_cents, paid_by]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        amount_cents:
+          type: integer
+          minimum: 1
+          maximum: 100000000
+        paid_by:
+          type: string
+        split_between:
+          type: [array, 'null']
+          description: Member ids; null or missing = everyone.
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+        interval:
+          $ref: '#/components/schemas/FixedCostInterval'
+        start_month:
+          type: string
+          description: Default the current month.
+          pattern: '^\d{4}-\d{2}$'
+        active:
+          type: boolean
+          default: true
+
+    Settlement:
+      type: object
+      required: [id, from_id, to_id, amount_cents, created_by, created_at, version]
+      properties:
+        id:
+          type: string
+        from_id:
+          type: string
+          description: Who paid.
+        to_id:
+          type: string
+          description: Who got the money.
+        amount_cents:
+          $ref: '#/components/schemas/Cents'
+        created_by:
+          type: [string, 'null']
+        created_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+
+    SettlementRequest:
+      type: object
+      required: [from_id, to_id, amount_cents]
+      properties:
+        from_id:
+          type: string
+        to_id:
+          type: string
+        amount_cents:
+          type: integer
+          minimum: 1
+          maximum: 100000000
+
+    Person:
+      type: object
+      description: Everyone who was ever in the flat, so old expenses can show names.
+      required: [id, name, removed]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        removed:
+          type: boolean
+          description: Left or was removed from the flat.
+
+    Balance:
+      type: object
+      required: [member_id, balance_cents]
+      properties:
+        member_id:
+          type: string
+        balance_cents:
+          type: integer
+          description: Positive = gets money back; negative = owes.
+
+    Transfer:
+      type: object
+      required: [from_id, to_id, amount_cents]
+      properties:
+        from_id:
+          type: string
+        to_id:
+          type: string
+        amount_cents:
+          $ref: '#/components/schemas/Cents'
+
+    MoneyAction:
+      type: string
+      enum:
+        - expense_created
+        - expense_updated
+        - expense_deleted
+        - expense_booked
+        - fixed_cost_created
+        - fixed_cost_updated
+        - fixed_cost_deleted
+        - settlement_created
+        - settlement_deleted
+
+    MoneyEvent:
+      type: object
+      description: One line of the money history (who changed what).
+      required: [id, at, by, action, title, amount_cents, previous_amount_cents, from_id, to_id]
+      properties:
+        id:
+          type: string
+        at:
+          type: string
+          format: date-time
+        by:
+          type: [string, 'null']
+          description: The member, or null when the server booked a fixed cost.
+        action:
+          $ref: '#/components/schemas/MoneyAction'
+        title:
+          type: [string, 'null']
+        amount_cents:
+          type: [integer, 'null']
+        previous_amount_cents:
+          type: [integer, 'null']
+          description: For edits, the amount before.
+        from_id:
+          type: [string, 'null']
+          description: For settlements.
+        to_id:
+          type: [string, 'null']
+          description: For settlements.
+
+    MoneyOverview:
+      type: object
+      required: [people, balances, transfers, expenses, fixed_costs, settlements, activity]
+      properties:
+        people:
+          type: array
+          items:
+            $ref: '#/components/schemas/Person'
+        balances:
+          type: array
+          description: Everyone in the flat, plus those who left with an open balance.
+          items:
+            $ref: '#/components/schemas/Balance'
+        transfers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transfer'
+        expenses:
+          type: array
+          description: Newest first (spent_on, then created_at).
+          items:
+            $ref: '#/components/schemas/Expense'
+        fixed_costs:
+          type: array
+          items:
+            $ref: '#/components/schemas/FixedCost'
+        settlements:
+          type: array
+          description: Newest first.
+          items:
+            $ref: '#/components/schemas/Settlement'
+        activity:
+          type: array
+          description: The latest 100 money changes, newest first.
+          items:
+            $ref: '#/components/schemas/MoneyEvent'

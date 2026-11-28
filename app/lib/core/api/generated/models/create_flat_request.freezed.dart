@@ -16,7 +16,8 @@ T _$identity<T>(T value) => value;
 mixin _$CreateFlatRequest {
 
 /// A code from reserveFlatCode.
- String get code;@JsonKey(name: 'member_name') String get memberName;
+ String get code;/// The flat's display name.
+ String get name;@JsonKey(name: 'member_name') String get memberName;
 /// Create a copy of CreateFlatRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -29,16 +30,16 @@ $CreateFlatRequestCopyWith<CreateFlatRequest> get copyWith => _$CreateFlatReques
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreateFlatRequest&&(identical(other.code, code) || other.code == code)&&(identical(other.memberName, memberName) || other.memberName == memberName));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreateFlatRequest&&(identical(other.code, code) || other.code == code)&&(identical(other.name, name) || other.name == name)&&(identical(other.memberName, memberName) || other.memberName == memberName));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,code,memberName);
+int get hashCode => Object.hash(runtimeType,code,name,memberName);
 
 @override
 String toString() {
-  return 'CreateFlatRequest(code: $code, memberName: $memberName)';
+  return 'CreateFlatRequest(code: $code, name: $name, memberName: $memberName)';
 }
 
 
@@ -49,7 +50,7 @@ abstract mixin class $CreateFlatRequestCopyWith<$Res>  {
   factory $CreateFlatRequestCopyWith(CreateFlatRequest value, $Res Function(CreateFlatRequest) _then) = _$CreateFlatRequestCopyWithImpl;
 @useResult
 $Res call({
- String code,@JsonKey(name: 'member_name') String memberName
+ String code, String name,@JsonKey(name: 'member_name') String memberName
 });
 
 
@@ -66,9 +67,10 @@ class _$CreateFlatRequestCopyWithImpl<$Res>
 
 /// Create a copy of CreateFlatRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? code = null,Object? memberName = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? code = null,Object? name = null,Object? memberName = null,}) {
   return _then(_self.copyWith(
 code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,memberName: null == memberName ? _self.memberName : memberName // ignore: cast_nullable_to_non_nullable
 as String,
   ));
@@ -155,10 +157,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String code, @JsonKey(name: 'member_name')  String memberName)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String code,  String name, @JsonKey(name: 'member_name')  String memberName)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CreateFlatRequest() when $default != null:
-return $default(_that.code,_that.memberName);case _:
+return $default(_that.code,_that.name,_that.memberName);case _:
   return orElse();
 
 }
@@ -176,10 +178,10 @@ return $default(_that.code,_that.memberName);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String code, @JsonKey(name: 'member_name')  String memberName)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String code,  String name, @JsonKey(name: 'member_name')  String memberName)  $default,) {final _that = this;
 switch (_that) {
 case _CreateFlatRequest():
-return $default(_that.code,_that.memberName);case _:
+return $default(_that.code,_that.name,_that.memberName);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -196,10 +198,10 @@ return $default(_that.code,_that.memberName);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String code, @JsonKey(name: 'member_name')  String memberName)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String code,  String name, @JsonKey(name: 'member_name')  String memberName)?  $default,) {final _that = this;
 switch (_that) {
 case _CreateFlatRequest() when $default != null:
-return $default(_that.code,_that.memberName);case _:
+return $default(_that.code,_that.name,_that.memberName);case _:
   return null;
 
 }
@@ -211,11 +213,13 @@ return $default(_that.code,_that.memberName);case _:
 @JsonSerializable()
 
 class _CreateFlatRequest implements CreateFlatRequest {
-  const _CreateFlatRequest({required this.code, @JsonKey(name: 'member_name') required this.memberName});
+  const _CreateFlatRequest({required this.code, required this.name, @JsonKey(name: 'member_name') required this.memberName});
   factory _CreateFlatRequest.fromJson(Map<String, dynamic> json) => _$CreateFlatRequestFromJson(json);
 
 /// A code from reserveFlatCode.
 @override final  String code;
+/// The flat's display name.
+@override final  String name;
 @override@JsonKey(name: 'member_name') final  String memberName;
 
 /// Create a copy of CreateFlatRequest
@@ -231,16 +235,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CreateFlatRequest&&(identical(other.code, code) || other.code == code)&&(identical(other.memberName, memberName) || other.memberName == memberName));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CreateFlatRequest&&(identical(other.code, code) || other.code == code)&&(identical(other.name, name) || other.name == name)&&(identical(other.memberName, memberName) || other.memberName == memberName));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,code,memberName);
+int get hashCode => Object.hash(runtimeType,code,name,memberName);
 
 @override
 String toString() {
-  return 'CreateFlatRequest(code: $code, memberName: $memberName)';
+  return 'CreateFlatRequest(code: $code, name: $name, memberName: $memberName)';
 }
 
 
@@ -251,7 +255,7 @@ abstract mixin class _$CreateFlatRequestCopyWith<$Res> implements $CreateFlatReq
   factory _$CreateFlatRequestCopyWith(_CreateFlatRequest value, $Res Function(_CreateFlatRequest) _then) = __$CreateFlatRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String code,@JsonKey(name: 'member_name') String memberName
+ String code, String name,@JsonKey(name: 'member_name') String memberName
 });
 
 
@@ -268,9 +272,10 @@ class __$CreateFlatRequestCopyWithImpl<$Res>
 
 /// Create a copy of CreateFlatRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? code = null,Object? memberName = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? code = null,Object? name = null,Object? memberName = null,}) {
   return _then(_CreateFlatRequest(
 code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,memberName: null == memberName ? _self.memberName : memberName // ignore: cast_nullable_to_non_nullable
 as String,
   ));

@@ -409,6 +409,70 @@ function migrations(): array
             ) {opts}',
             'CREATE INDEX todos_flat ON todos (flat_id, done_at)',
         ],
+        4 => [
+            // Flats get a free-text display name; the 4-word code is only the invite.
+            "ALTER TABLE flats ADD COLUMN name VARCHAR(40) NOT NULL DEFAULT 'Our flat'",
+            // Money: nothing is ever deleted (deleted_at), so the history stays complete.
+            'CREATE TABLE expenses (
+                id VARCHAR(26) NOT NULL PRIMARY KEY,
+                flat_id VARCHAR(26) NOT NULL,
+                title VARCHAR(120) NOT NULL,
+                amount_cents INTEGER NOT NULL,
+                paid_by VARCHAR(26) NOT NULL,
+                spent_on VARCHAR(10) NOT NULL,
+                fixed_cost_id VARCHAR(26) NULL,
+                period VARCHAR(7) NULL,
+                created_by VARCHAR(26) NULL,
+                created_at VARCHAR(20) NOT NULL,
+                updated_at VARCHAR(20) NOT NULL,
+                deleted_at VARCHAR(20) NULL,
+                version INTEGER NOT NULL DEFAULT 1,
+                FOREIGN KEY (flat_id) REFERENCES flats (id)
+            ) {opts}',
+            'CREATE INDEX expenses_flat ON expenses (flat_id, deleted_at)',
+            // One booking per fixed cost and period, even if two requests book at the same time.
+            'CREATE UNIQUE INDEX expenses_period ON expenses (fixed_cost_id, period)',
+            'CREATE TABLE expense_shares (
+                expense_id VARCHAR(26) NOT NULL,
+                member_id VARCHAR(26) NOT NULL,
+                share_cents INTEGER NOT NULL,
+                PRIMARY KEY (expense_id, member_id),
+                FOREIGN KEY (expense_id) REFERENCES expenses (id)
+            ) {opts}',
+            'CREATE TABLE fixed_costs (
+                id VARCHAR(26) NOT NULL PRIMARY KEY,
+                flat_id VARCHAR(26) NOT NULL,
+                title VARCHAR(120) NOT NULL,
+                amount_cents INTEGER NOT NULL,
+                paid_by VARCHAR(26) NOT NULL,
+                split_between TEXT NULL,
+                interval_months INTEGER NOT NULL,
+                start_month VARCHAR(7) NOT NULL,
+                active INTEGER NOT NULL DEFAULT 1,
+                resume_from VARCHAR(7) NULL,
+                created_by VARCHAR(26) NULL,
+                created_at VARCHAR(20) NOT NULL,
+                updated_at VARCHAR(20) NOT NULL,
+                deleted_at VARCHAR(20) NULL,
+                version INTEGER NOT NULL DEFAULT 1,
+                FOREIGN KEY (flat_id) REFERENCES flats (id)
+            ) {opts}',
+            'CREATE INDEX fixed_costs_flat ON fixed_costs (flat_id)',
+            'CREATE TABLE settlements (
+                id VARCHAR(26) NOT NULL PRIMARY KEY,
+                flat_id VARCHAR(26) NOT NULL,
+                from_id VARCHAR(26) NOT NULL,
+                to_id VARCHAR(26) NOT NULL,
+                amount_cents INTEGER NOT NULL,
+                created_by VARCHAR(26) NULL,
+                created_at VARCHAR(20) NOT NULL,
+                updated_at VARCHAR(20) NOT NULL,
+                deleted_at VARCHAR(20) NULL,
+                version INTEGER NOT NULL DEFAULT 1,
+                FOREIGN KEY (flat_id) REFERENCES flats (id)
+            ) {opts}',
+            'CREATE INDEX settlements_flat ON settlements (flat_id)',
+        ],
     ];
 }
 
@@ -529,7 +593,7 @@ function away_expired(?string $awayUntil, string $today): bool
 // ============================================================================ sync
 
 /** The parts of a flat's data that GET /v1/flat/changes reports (ChangeScope in the contract). */
-const SCOPES = ['flat', 'todos'];
+const SCOPES = ['flat', 'todos', 'money'];
 
 /** Records a write to $scope, so other devices see it in GET /v1/flat/changes. */
 function touch(Db $db, string $flatId, string $scope): void
@@ -727,6 +791,7 @@ function flat_json(array $row, Config $config): array
 
     return [
         'id' => as_string($row['id']),
+        'name' => as_string($row['name']),
         'code' => $code,
         'join_url' => join_url($code, $config),
         'created_at' => as_string($row['created_at']),
@@ -858,13 +923,14 @@ function create_flat(Ctx $ctx): Response
     if ($code === null) {
         throw invalid('code', 'Reserve a flat code first (POST /v1/flats/code).');
     }
+    $flatName = (string) body_name($body, 'name', 40, true);
     $memberName = (string) body_name($body, 'member_name', 40, true);
     if (!rate_limit($ctx->db, 'create-ip:' . $ctx->req->ip, $ctx->config->createLimitIp, 3600)) {
         throw too_many();
     }
 
     $token = new_token();
-    [$flatId, $memberId] = $ctx->db->tx(static function () use ($ctx, $code, $memberName, $token): array {
+    [$flatId, $memberId] = $ctx->db->tx(static function () use ($ctx, $code, $flatName, $memberName, $token): array {
         $db = $ctx->db;
         // Only codes the server reserved are accepted, and each reservation works once.
         $used = $db->run('DELETE FROM code_reservations WHERE code = ? AND expires_at >= ?', [$code, time()]);
@@ -874,12 +940,12 @@ function create_flat(Ctx $ctx): Response
         $now = now_iso();
         $flatId = ulid();
         $memberId = ulid();
-        $db->run('INSERT INTO flats (id, code, created_at, updated_at) VALUES (?, ?, ?, ?)', [$flatId, $code, $now, $now]);
+        $db->run('INSERT INTO flats (id, name, code, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', [$flatId, $flatName, $code, $now, $now]);
         $db->run(
             'INSERT INTO members (id, flat_id, name, token_hash, joined_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
             [$memberId, $flatId, $memberName, token_hash($token), $now, $now],
         );
-        audit($db, $flatId, $memberId, 'flat.create', 'flat', $flatId);
+        audit($db, $flatId, $memberId, 'flat.create', 'flat', $flatId, ['name' => $flatName]);
 
         return [$flatId, $memberId];
     });
@@ -927,6 +993,32 @@ function join_flat(Ctx $ctx): Response
 function get_flat(Ctx $ctx): Response
 {
     return new Response(200, flat_state($ctx, $ctx->flatId(), $ctx->memberId()));
+}
+
+/** Renames the flat. The name is only for display; the 4-word code stays the invite. */
+function update_flat(Ctx $ctx): Response
+{
+    $flatId = $ctx->flatId();
+    $flat = $ctx->db->one('SELECT * FROM flats WHERE id = ?', [$flatId]);
+    if ($flat === null) {
+        throw new ApiError(404, 'not_found', 'Flat not found.');
+    }
+    check_if_match($ctx->req, $flat['version']);
+    $name = (string) body_name($ctx->req->json(), 'name', 40, true);
+    $ctx->db->tx(static function () use ($ctx, $flatId, $flat, $name): void {
+        $changed = $ctx->db->run(
+            'UPDATE flats SET name = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?',
+            [$name, now_iso(), $flatId, as_int($flat['version'])],
+        );
+        if ($changed === 0) {
+            throw conflict();
+        }
+        audit($ctx->db, $flatId, $ctx->memberId(), 'flat.rename', 'flat', $flatId, ['name' => $name, 'previous' => $flat['name']]);
+        touch($ctx->db, $flatId, 'flat');
+    });
+    $row = $ctx->db->one('SELECT * FROM flats WHERE id = ?', [$flatId]) ?? $flat;
+
+    return new Response(200, flat_json($row, $ctx->config));
 }
 
 function rotate_code(Ctx $ctx): Response
@@ -1030,6 +1122,8 @@ function remove_member(Ctx $ctx, array $params): Response
         if ($todos > 0) {
             touch($db, $flatId, 'todos');
         }
+        // Their expenses and open balance stay (see MoneyOverview.people).
+        touch($db, $flatId, 'money');
     });
 
     return new Response(204);
@@ -1044,6 +1138,7 @@ function get_changes(Ctx $ctx): Response
     }
     expire_away($ctx, $flatId);
     purge_done_todos($ctx, $flatId);
+    book_fixed_costs($ctx, $flatId);
 
     $cursor = as_int($ctx->db->one('SELECT rev FROM flats WHERE id = ?', [$flatId])['rev'] ?? 0);
     // No cursor, or one from the future (e.g. the server was restored from a backup): everything.
@@ -1228,6 +1323,775 @@ function delete_todo(Ctx $ctx, array $params): Response
     return new Response(204);
 }
 
+// ---------------------------------------------------------------------------- money: pure rules
+
+const MAX_CENTS = 100_000_000;
+const FIXED_COST_BACKFILL = 24;
+const MONEY_ACTIVITY = 100;
+/** @var array<string, int> */
+const INTERVAL_MONTHS = ['monthly' => 1, 'quarterly' => 3, 'yearly' => 12];
+
+/**
+ * Splits $amount equally between $ids. Leftover cents go to the first ids (sorted), so the
+ * shares always add up to $amount and the result does not depend on the order given.
+ *
+ * @param list<string> $ids
+ * @return array<string, int>
+ */
+function equal_split(int $amount, array $ids): array
+{
+    $ids = array_values(array_unique($ids));
+    sort($ids, SORT_STRING);
+    $count = count($ids);
+    if ($count === 0) {
+        return [];
+    }
+    $base = intdiv($amount, $count);
+    $rest = $amount - $base * $count;
+    $shares = [];
+    foreach ($ids as $i => $id) {
+        $shares[(string) $id] = $base + ($i < $rest ? 1 : 0);
+    }
+
+    return $shares;
+}
+
+/**
+ * The fewest-transfers suggestion: the largest debtor pays the largest creditor, repeat.
+ * Ties go to the smaller id, so the answer is stable.
+ *
+ * @param array<string, int> $balances positive = gets money back, negative = owes
+ * @return list<array{from_id: string, to_id: string, amount_cents: int}>
+ */
+function settle_up(array $balances): array
+{
+    $debtors = [];
+    $creditors = [];
+    foreach ($balances as $id => $cents) {
+        if ($cents < 0) {
+            $debtors[(string) $id] = -$cents;
+        } elseif ($cents > 0) {
+            $creditors[(string) $id] = $cents;
+        }
+    }
+    $largest = static function (array $side): string {
+        $best = null;
+        foreach ($side as $id => $cents) {
+            if ($best === null || $cents > $side[$best] || ($cents === $side[$best] && strcmp((string) $id, $best) < 0)) {
+                $best = (string) $id;
+            }
+        }
+
+        return (string) $best;
+    };
+    $transfers = [];
+    while ($debtors !== [] && $creditors !== []) {
+        $from = $largest($debtors);
+        $to = $largest($creditors);
+        $amount = min($debtors[$from], $creditors[$to]);
+        $transfers[] = ['from_id' => $from, 'to_id' => $to, 'amount_cents' => $amount];
+        $debtors[$from] -= $amount;
+        $creditors[$to] -= $amount;
+        if ($debtors[$from] === 0) {
+            unset($debtors[$from]);
+        }
+        if ($creditors[$to] === 0) {
+            unset($creditors[$to]);
+        }
+    }
+
+    return $transfers;
+}
+
+function month_index(string $month): int
+{
+    return (int) substr($month, 0, 4) * 12 + (int) substr($month, 5, 2) - 1;
+}
+
+function month_key(int $index): string
+{
+    return sprintf('%04d-%02d', intdiv($index, 12), $index % 12 + 1);
+}
+
+/**
+ * The periods of a fixed cost that have started by $currentMonth (at most the last $max).
+ *
+ * @return list<string>
+ */
+function period_keys(string $startMonth, int $intervalMonths, string $currentMonth, int $max = FIXED_COST_BACKFILL): array
+{
+    $start = month_index($startMonth);
+    $current = month_index($currentMonth);
+    if ($intervalMonths < 1 || $current < $start) {
+        return [];
+    }
+    $last = $start + intdiv($current - $start, $intervalMonths) * $intervalMonths;
+    $keys = [];
+    for ($i = $last; $i >= $start && count($keys) < $max; $i -= $intervalMonths) {
+        $keys[] = month_key($i);
+    }
+
+    return array_reverse($keys);
+}
+
+/** The first period of a fixed cost that starts after $currentMonth. */
+function next_period(string $startMonth, int $intervalMonths, string $currentMonth): string
+{
+    $start = month_index($startMonth);
+    $current = month_index($currentMonth);
+    if ($current < $start) {
+        return $startMonth;
+    }
+
+    return month_key($start + (intdiv($current - $start, $intervalMonths) + 1) * $intervalMonths);
+}
+
+// ---------------------------------------------------------------------------- money: validation
+
+/** @param array<string, mixed> $body */
+function body_cents(array $body, string $field): int
+{
+    $value = $body[$field] ?? null;
+    if (!is_int($value) || $value < 1 || $value > MAX_CENTS) {
+        throw invalid($field, "$field must be a whole number of cents from 1 to " . MAX_CENTS . '.');
+    }
+
+    return $value;
+}
+
+/** @param array<string, mixed> $body */
+function body_month(array $body, string $field, string $default): string
+{
+    $value = $body[$field] ?? null;
+    if ($value === null) {
+        return $default;
+    }
+    if (!is_string($value) || preg_match('/^(\d{4})-(\d{2})$/', $value, $m) !== 1 || (int) $m[2] < 1 || (int) $m[2] > 12 || (int) $m[1] < 2000) {
+        throw invalid($field, "$field must be a month (YYYY-MM).");
+    }
+
+    return $value;
+}
+
+/** @param array<string, mixed> $body */
+function body_interval(array $body, string $field): string
+{
+    $value = $body[$field] ?? 'monthly';
+    if (!is_string($value) || !isset(INTERVAL_MONTHS[$value])) {
+        throw invalid($field, "$field must be one of " . implode(', ', array_keys(INTERVAL_MONTHS)) . '.');
+    }
+
+    return $value;
+}
+
+/**
+ * Ids of the flat's members. Without $removedToo only current members, plus $alsoAllowed
+ * (e.g. those already on the record being edited).
+ *
+ * @param list<string> $alsoAllowed
+ * @return array<string, true>
+ */
+function flat_member_ids(Ctx $ctx, bool $removedToo = false, array $alsoAllowed = []): array
+{
+    $sql = 'SELECT id FROM members WHERE flat_id = ?' . ($removedToo ? '' : ' AND removed_at IS NULL');
+    $ids = [];
+    foreach ($ctx->db->all($sql, [$ctx->flatId()]) as $row) {
+        $ids[as_string($row['id'])] = true;
+    }
+    if ($alsoAllowed !== []) {
+        $known = $removedToo ? $ids : flat_member_ids($ctx, true);
+        foreach ($alsoAllowed as $id) {
+            if (isset($known[$id])) {
+                $ids[$id] = true;
+            }
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * @param array<string, mixed> $body
+ * @param list<string> $alsoAllowed
+ */
+function body_payer(Ctx $ctx, array $body, string $field, array $alsoAllowed = [], bool $removedToo = false): string
+{
+    $value = $body[$field] ?? null;
+    if (!is_string($value) || !isset(flat_member_ids($ctx, $removedToo, $alsoAllowed)[$value])) {
+        throw invalid($field, "$field must be a member of this flat.");
+    }
+
+    return $value;
+}
+
+/**
+ * A non-empty list of distinct members, or null when the field is missing or null.
+ *
+ * @param array<string, mixed> $body
+ * @param list<string> $alsoAllowed
+ * @return list<string>|null
+ */
+function body_members(Ctx $ctx, array $body, string $field, array $alsoAllowed = []): ?array
+{
+    $value = $body[$field] ?? null;
+    if ($value === null) {
+        return null;
+    }
+    if (!is_array($value) || !array_is_list($value) || $value === []) {
+        throw invalid($field, "$field must be a non-empty list of member ids.");
+    }
+    $allowed = flat_member_ids($ctx, false, $alsoAllowed);
+    $ids = [];
+    foreach ($value as $id) {
+        if (!is_string($id) || !isset($allowed[$id])) {
+            throw invalid($field, "$field must only contain members of this flat.");
+        }
+        if (in_array($id, $ids, true)) {
+            throw invalid($field, "$field must not contain a member twice.");
+        }
+        $ids[] = $id;
+    }
+
+    return $ids;
+}
+
+/**
+ * Members who are in the flat today (not away): the default split of a new expense.
+ *
+ * @return list<string>
+ */
+function present_member_ids(Ctx $ctx): array
+{
+    $today = $ctx->today();
+    $ids = [];
+    foreach ($ctx->db->all('SELECT * FROM members WHERE flat_id = ? AND removed_at IS NULL', [$ctx->flatId()]) as $m) {
+        $away = $m['status'] === 'away'
+            && ($m['away_from'] === null || as_string($m['away_from']) <= $today)
+            && ($m['away_until'] === null || as_string($m['away_until']) >= $today);
+        if (!$away) {
+            $ids[] = as_string($m['id']);
+        }
+    }
+
+    return $ids;
+}
+
+// ---------------------------------------------------------------------------- money: serialisation
+
+/**
+ * @param array<string, mixed> $row
+ * @param list<array<string, mixed>> $shares
+ * @return array<string, mixed>
+ */
+function expense_json(array $row, array $shares): array
+{
+    usort($shares, static fn(array $a, array $b): int => strcmp(as_string($a['member_id']), as_string($b['member_id'])));
+
+    return [
+        'id' => as_string($row['id']),
+        'title' => as_string($row['title']),
+        'amount_cents' => as_int($row['amount_cents']),
+        'paid_by' => as_string($row['paid_by']),
+        'shares' => array_map(static fn(array $s): array => [
+            'member_id' => as_string($s['member_id']),
+            'share_cents' => as_int($s['share_cents']),
+        ], $shares),
+        'spent_on' => as_string($row['spent_on']),
+        'fixed_cost_id' => $row['fixed_cost_id'] === null ? null : as_string($row['fixed_cost_id']),
+        'period' => $row['period'] === null ? null : as_string($row['period']),
+        'created_by' => $row['created_by'] === null ? null : as_string($row['created_by']),
+        'created_at' => as_string($row['created_at']),
+        'updated_at' => as_string($row['updated_at']),
+        'version' => as_int($row['version']),
+    ];
+}
+
+/** @return list<string>|null */
+function decode_ids(mixed $json): ?array
+{
+    if ($json === null) {
+        return null;
+    }
+    $ids = json_decode(as_string($json), true);
+    if (!is_array($ids)) {
+        return null;
+    }
+
+    return array_values(array_map(as_string(...), $ids));
+}
+
+/**
+ * @param array<string, mixed> $row
+ * @return array<string, mixed>
+ */
+function fixed_cost_json(array $row, string $currentMonth): array
+{
+    $interval = as_int($row['interval_months']);
+
+    return [
+        'id' => as_string($row['id']),
+        'title' => as_string($row['title']),
+        'amount_cents' => as_int($row['amount_cents']),
+        'paid_by' => as_string($row['paid_by']),
+        'split_between' => decode_ids($row['split_between']),
+        'interval' => (string) array_search($interval, INTERVAL_MONTHS, true),
+        'start_month' => as_string($row['start_month']),
+        'active' => as_bool($row['active']),
+        'next_period' => next_period(as_string($row['start_month']), $interval, $currentMonth),
+        'created_at' => as_string($row['created_at']),
+        'updated_at' => as_string($row['updated_at']),
+        'version' => as_int($row['version']),
+    ];
+}
+
+/**
+ * @param array<string, mixed> $row
+ * @return array<string, mixed>
+ */
+function settlement_json(array $row): array
+{
+    return [
+        'id' => as_string($row['id']),
+        'from_id' => as_string($row['from_id']),
+        'to_id' => as_string($row['to_id']),
+        'amount_cents' => as_int($row['amount_cents']),
+        'created_by' => $row['created_by'] === null ? null : as_string($row['created_by']),
+        'created_at' => as_string($row['created_at']),
+        'version' => as_int($row['version']),
+    ];
+}
+
+/**
+ * @param array<string, mixed> $row an audit_log row
+ * @return array<string, mixed>
+ */
+function money_event_json(array $row): array
+{
+    $data = $row['data'] === null ? [] : json_decode(as_string($row['data']), true);
+    $data = is_array($data) ? $data : [];
+    $int = static fn(string $k): ?int => is_int($data[$k] ?? null) ? $data[$k] : null;
+    $str = static fn(string $k): ?string => is_string($data[$k] ?? null) ? $data[$k] : null;
+    [$entity, $verb] = explode('.', as_string($row['action']), 2) + [1 => ''];
+
+    return [
+        'id' => as_string($row['id']),
+        'at' => as_string($row['created_at']),
+        'by' => $row['member_id'] === null ? null : as_string($row['member_id']),
+        'action' => $entity . '_' . $verb . ($verb === 'book' ? 'ed' : 'd'),
+        'title' => $str('title'),
+        'amount_cents' => $int('amount_cents'),
+        'previous_amount_cents' => $int('previous_amount_cents'),
+        'from_id' => $str('from_id'),
+        'to_id' => $str('to_id'),
+    ];
+}
+
+// ---------------------------------------------------------------------------- money: storage
+
+/**
+ * @param array<string, int> $shares
+ */
+function insert_shares(Db $db, string $expenseId, array $shares): void
+{
+    foreach ($shares as $memberId => $cents) {
+        $db->run('INSERT INTO expense_shares (expense_id, member_id, share_cents) VALUES (?, ?, ?)', [$expenseId, (string) $memberId, $cents]);
+    }
+}
+
+/**
+ * A money row of this flat that is not deleted, or 404.
+ *
+ * @param 'expenses'|'fixed_costs'|'settlements' $table
+ * @return array<string, mixed>
+ */
+function find_money_row(Ctx $ctx, string $table, string $id, string $label): array
+{
+    $row = $ctx->db->one("SELECT * FROM $table WHERE id = ? AND flat_id = ? AND deleted_at IS NULL", [$id, $ctx->flatId()]);
+    if ($row === null) {
+        throw new ApiError(404, 'not_found', "$label not found.");
+    }
+
+    return $row;
+}
+
+/** @return array<string, mixed> */
+function load_expense(Ctx $ctx, string $id): array
+{
+    $row = find_money_row($ctx, 'expenses', $id, 'Expense');
+
+    return expense_json($row, $ctx->db->all('SELECT * FROM expense_shares WHERE expense_id = ?', [$id]));
+}
+
+/**
+ * Soft-deletes a money row (it stays for the history) with optimistic concurrency.
+ *
+ * @param 'expenses'|'fixed_costs'|'settlements' $table
+ * @param array<string, mixed> $row
+ * @param array<string, mixed> $auditData
+ */
+function soft_delete(Ctx $ctx, string $table, array $row, string $action, string $entity, array $auditData): void
+{
+    check_if_match($ctx->req, $row['version']);
+    $ctx->db->tx(static function () use ($ctx, $table, $row, $action, $entity, $auditData): void {
+        $now = now_iso();
+        $changed = $ctx->db->run(
+            "UPDATE $table SET deleted_at = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ? AND deleted_at IS NULL",
+            [$now, $now, as_string($row['id']), as_int($row['version'])],
+        );
+        if ($changed === 0) {
+            throw conflict();
+        }
+        audit($ctx->db, $ctx->flatId(), $ctx->memberId(), $action, $entity, as_string($row['id']), $auditData);
+        touch($ctx->db, $ctx->flatId(), 'money');
+    });
+}
+
+/**
+ * Books one expense per started period of every active fixed cost (up to FIXED_COST_BACKFILL
+ * back, and never periods skipped while it was paused). A unique index makes concurrent
+ * bookings of the same period harmless.
+ */
+function book_fixed_costs(Ctx $ctx, string $flatId): void
+{
+    $currentMonth = substr($ctx->today(), 0, 7);
+    $costs = $ctx->db->all('SELECT * FROM fixed_costs WHERE flat_id = ? AND active = 1 AND deleted_at IS NULL', [$flatId]);
+    $booked = 0;
+    foreach ($costs as $cost) {
+        $costId = as_string($cost['id']);
+        $periods = period_keys(as_string($cost['start_month']), as_int($cost['interval_months']), $currentMonth);
+        $resumeFrom = $cost['resume_from'] === null ? null : as_string($cost['resume_from']);
+        $done = array_map(
+            static fn(array $r): string => as_string($r['period']),
+            $ctx->db->all('SELECT period FROM expenses WHERE fixed_cost_id = ?', [$costId]),
+        );
+        foreach ($periods as $period) {
+            if (in_array($period, $done, true) || ($resumeFrom !== null && $period < $resumeFrom)) {
+                continue;
+            }
+            $current = array_keys(flat_member_ids($ctx));
+            $split = array_values(array_intersect(decode_ids($cost['split_between']) ?? $current, $current));
+            if ($split === []) {
+                $split = $current;
+            }
+            $amount = as_int($cost['amount_cents']);
+            try {
+                $ctx->db->tx(static function () use ($ctx, $flatId, $cost, $costId, $period, $split, $amount): void {
+                    $id = ulid();
+                    $now = now_iso();
+                    $ctx->db->run(
+                        'INSERT INTO expenses (id, flat_id, title, amount_cents, paid_by, spent_on, fixed_cost_id, period, created_by, created_at, updated_at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)',
+                        [$id, $flatId, as_string($cost['title']), $amount, as_string($cost['paid_by']), $period . '-01', $costId, $period, $now, $now],
+                    );
+                    insert_shares($ctx->db, $id, equal_split($amount, $split));
+                    audit($ctx->db, $flatId, null, 'expense.book', 'expense', $id, ['title' => $cost['title'], 'amount_cents' => $amount]);
+                });
+                ++$booked;
+            } catch (PDOException $e) {
+                if ((string) $e->getCode() !== '23000') {
+                    throw $e;
+                }
+                // Someone else booked this period at the same moment.
+            }
+        }
+    }
+    if ($booked > 0) {
+        $ctx->db->tx(static fn() => touch($ctx->db, $flatId, 'money'));
+    }
+}
+
+// ---------------------------------------------------------------------------- money: handlers
+
+function get_money(Ctx $ctx): Response
+{
+    $flatId = $ctx->flatId();
+    book_fixed_costs($ctx, $flatId);
+    $db = $ctx->db;
+    $currentMonth = substr($ctx->today(), 0, 7);
+
+    $members = $db->all('SELECT * FROM members WHERE flat_id = ? ORDER BY joined_at, id', [$flatId]);
+    $expenses = $db->all('SELECT * FROM expenses WHERE flat_id = ? AND deleted_at IS NULL ORDER BY spent_on DESC, created_at DESC, id DESC', [$flatId]);
+    $shareRows = $db->all(
+        'SELECT s.* FROM expense_shares s JOIN expenses e ON e.id = s.expense_id WHERE e.flat_id = ? AND e.deleted_at IS NULL',
+        [$flatId],
+    );
+    $settlements = $db->all('SELECT * FROM settlements WHERE flat_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC', [$flatId]);
+    $fixedCosts = $db->all('SELECT * FROM fixed_costs WHERE flat_id = ? AND deleted_at IS NULL ORDER BY created_at, id', [$flatId]);
+    $activity = $db->all(
+        "SELECT * FROM audit_log WHERE flat_id = ? AND entity IN ('expense', 'fixed_cost', 'settlement') ORDER BY created_at DESC, id DESC LIMIT " . MONEY_ACTIVITY,
+        [$flatId],
+    );
+
+    $sharesByExpense = [];
+    $balances = [];
+    foreach ($members as $m) {
+        if ($m['removed_at'] === null) {
+            $balances[as_string($m['id'])] = 0;
+        }
+    }
+    foreach ($shareRows as $s) {
+        $sharesByExpense[as_string($s['expense_id'])][] = $s;
+        $memberId = as_string($s['member_id']);
+        $balances[$memberId] = ($balances[$memberId] ?? 0) - as_int($s['share_cents']);
+    }
+    foreach ($expenses as $e) {
+        $payer = as_string($e['paid_by']);
+        $balances[$payer] = ($balances[$payer] ?? 0) + as_int($e['amount_cents']);
+    }
+    foreach ($settlements as $s) {
+        $from = as_string($s['from_id']);
+        $to = as_string($s['to_id']);
+        $balances[$from] = ($balances[$from] ?? 0) + as_int($s['amount_cents']);
+        $balances[$to] = ($balances[$to] ?? 0) - as_int($s['amount_cents']);
+    }
+    $current = [];
+    foreach ($members as $m) {
+        if ($m['removed_at'] === null) {
+            $current[as_string($m['id'])] = true;
+        }
+    }
+    $balanceList = [];
+    foreach ($members as $m) {
+        $id = as_string($m['id']);
+        if (isset($current[$id]) || ($balances[$id] ?? 0) !== 0) {
+            $balanceList[] = ['member_id' => $id, 'balance_cents' => $balances[$id] ?? 0];
+        }
+    }
+
+    return new Response(200, [
+        'people' => array_map(static fn(array $m): array => [
+            'id' => as_string($m['id']),
+            'name' => as_string($m['name']),
+            'removed' => $m['removed_at'] !== null,
+        ], $members),
+        'balances' => $balanceList,
+        'transfers' => settle_up($balances),
+        'expenses' => array_map(
+            static fn(array $e): array => expense_json($e, $sharesByExpense[as_string($e['id'])] ?? []),
+            $expenses,
+        ),
+        'fixed_costs' => array_map(static fn(array $f): array => fixed_cost_json($f, $currentMonth), $fixedCosts),
+        'settlements' => array_map(settlement_json(...), $settlements),
+        'activity' => array_map(money_event_json(...), $activity),
+    ]);
+}
+
+function create_expense(Ctx $ctx): Response
+{
+    $body = $ctx->req->json();
+    $title = (string) body_name($body, 'title', 120, true);
+    $amount = body_cents($body, 'amount_cents');
+    $paidBy = body_payer($ctx, $body, 'paid_by');
+    $split = body_members($ctx, $body, 'split_between') ?? present_member_ids($ctx);
+    if ($split === []) {
+        throw invalid('split_between', 'Nobody is present; choose who shares this expense.');
+    }
+    $spentOn = body_date($body, 'spent_on') ?? $ctx->today();
+
+    $id = ulid();
+    $ctx->db->tx(static function () use ($ctx, $id, $title, $amount, $paidBy, $split, $spentOn): void {
+        $now = now_iso();
+        $ctx->db->run(
+            'INSERT INTO expenses (id, flat_id, title, amount_cents, paid_by, spent_on, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$id, $ctx->flatId(), $title, $amount, $paidBy, $spentOn, $ctx->memberId(), $now, $now],
+        );
+        insert_shares($ctx->db, $id, equal_split($amount, $split));
+        audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'expense.create', 'expense', $id, ['title' => $title, 'amount_cents' => $amount]);
+        touch($ctx->db, $ctx->flatId(), 'money');
+    });
+
+    return new Response(201, load_expense($ctx, $id));
+}
+
+/** @param array<string, string> $params */
+function update_expense(Ctx $ctx, array $params): Response
+{
+    $expense = find_money_row($ctx, 'expenses', $params['expenseId'] ?? '', 'Expense');
+    check_if_match($ctx->req, $expense['version']);
+    $id = as_string($expense['id']);
+    $onRecord = array_map(
+        static fn(array $r): string => as_string($r['member_id']),
+        $ctx->db->all('SELECT member_id FROM expense_shares WHERE expense_id = ?', [$id]),
+    );
+    $body = $ctx->req->json();
+    $title = (string) body_name($body, 'title', 120, true);
+    $amount = body_cents($body, 'amount_cents');
+    $paidBy = body_payer($ctx, $body, 'paid_by', [as_string($expense['paid_by'])]);
+    $split = body_members($ctx, $body, 'split_between', $onRecord);
+    if ($split === null) {
+        throw invalid('split_between', 'split_between is required.');
+    }
+    $spentOn = body_date($body, 'spent_on');
+    if ($spentOn === null) {
+        throw invalid('spent_on', 'spent_on is required.');
+    }
+
+    $ctx->db->tx(static function () use ($ctx, $expense, $id, $title, $amount, $paidBy, $split, $spentOn): void {
+        $changed = $ctx->db->run(
+            'UPDATE expenses SET title = ?, amount_cents = ?, paid_by = ?, spent_on = ?, updated_at = ?, version = version + 1
+             WHERE id = ? AND version = ? AND deleted_at IS NULL',
+            [$title, $amount, $paidBy, $spentOn, now_iso(), $id, as_int($expense['version'])],
+        );
+        if ($changed === 0) {
+            throw conflict();
+        }
+        $ctx->db->run('DELETE FROM expense_shares WHERE expense_id = ?', [$id]);
+        insert_shares($ctx->db, $id, equal_split($amount, $split));
+        audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'expense.update', 'expense', $id, [
+            'title' => $title, 'amount_cents' => $amount, 'previous_amount_cents' => as_int($expense['amount_cents']),
+        ]);
+        touch($ctx->db, $ctx->flatId(), 'money');
+    });
+
+    return new Response(200, load_expense($ctx, $id));
+}
+
+/** @param array<string, string> $params */
+function delete_expense(Ctx $ctx, array $params): Response
+{
+    $expense = find_money_row($ctx, 'expenses', $params['expenseId'] ?? '', 'Expense');
+    soft_delete($ctx, 'expenses', $expense, 'expense.delete', 'expense', [
+        'title' => $expense['title'], 'amount_cents' => as_int($expense['amount_cents']),
+    ]);
+
+    return new Response(204);
+}
+
+/**
+ * The validated fields of a FixedCostRequest.
+ *
+ * @param array<string, mixed>|null $existing
+ * @return array{title: string, amount: int, paid_by: string, split: list<string>|null, interval: int, start_month: string, active: bool}
+ */
+function fixed_cost_input(Ctx $ctx, ?array $existing): array
+{
+    $body = $ctx->req->json();
+    $onRecord = $existing === null ? [] : (decode_ids($existing['split_between']) ?? []);
+
+    return [
+        'title' => (string) body_name($body, 'title', 120, true),
+        'amount' => body_cents($body, 'amount_cents'),
+        'paid_by' => body_payer($ctx, $body, 'paid_by', $existing === null ? [] : [as_string($existing['paid_by'])]),
+        'split' => body_members($ctx, $body, 'split_between', $onRecord),
+        'interval' => INTERVAL_MONTHS[body_interval($body, 'interval')],
+        'start_month' => body_month($body, 'start_month', substr($ctx->today(), 0, 7)),
+        'active' => body_bool($body, 'active', true),
+    ];
+}
+
+/** @return array<string, mixed> */
+function load_fixed_cost(Ctx $ctx, string $id): array
+{
+    return fixed_cost_json(find_money_row($ctx, 'fixed_costs', $id, 'Fixed cost'), substr($ctx->today(), 0, 7));
+}
+
+function create_fixed_cost(Ctx $ctx): Response
+{
+    $in = fixed_cost_input($ctx, null);
+    $id = ulid();
+    $ctx->db->tx(static function () use ($ctx, $id, $in): void {
+        $now = now_iso();
+        $ctx->db->run(
+            'INSERT INTO fixed_costs (id, flat_id, title, amount_cents, paid_by, split_between, interval_months, start_month, active, created_by, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [
+                $id, $ctx->flatId(), $in['title'], $in['amount'], $in['paid_by'],
+                $in['split'] === null ? null : json_encode($in['split'], JSON_THROW_ON_ERROR),
+                $in['interval'], $in['start_month'], $in['active'] ? 1 : 0, $ctx->memberId(), $now, $now,
+            ],
+        );
+        audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'fixed_cost.create', 'fixed_cost', $id, ['title' => $in['title'], 'amount_cents' => $in['amount']]);
+        touch($ctx->db, $ctx->flatId(), 'money');
+    });
+    book_fixed_costs($ctx, $ctx->flatId());
+
+    return new Response(201, load_fixed_cost($ctx, $id));
+}
+
+/** @param array<string, string> $params */
+function update_fixed_cost(Ctx $ctx, array $params): Response
+{
+    $cost = find_money_row($ctx, 'fixed_costs', $params['fixedCostId'] ?? '', 'Fixed cost');
+    check_if_match($ctx->req, $cost['version']);
+    $in = fixed_cost_input($ctx, $cost);
+    $id = as_string($cost['id']);
+    // Resuming a paused fixed cost does not book the periods it was paused for.
+    $resumeFrom = !as_bool($cost['active']) && $in['active'] ? substr($ctx->today(), 0, 7) : $cost['resume_from'];
+
+    $ctx->db->tx(static function () use ($ctx, $cost, $id, $in, $resumeFrom): void {
+        $changed = $ctx->db->run(
+            'UPDATE fixed_costs SET title = ?, amount_cents = ?, paid_by = ?, split_between = ?, interval_months = ?, start_month = ?,
+                active = ?, resume_from = ?, updated_at = ?, version = version + 1
+             WHERE id = ? AND version = ? AND deleted_at IS NULL',
+            [
+                $in['title'], $in['amount'], $in['paid_by'],
+                $in['split'] === null ? null : json_encode($in['split'], JSON_THROW_ON_ERROR),
+                $in['interval'], $in['start_month'], $in['active'] ? 1 : 0,
+                $resumeFrom === null ? null : as_string($resumeFrom), now_iso(), $id, as_int($cost['version']),
+            ],
+        );
+        if ($changed === 0) {
+            throw conflict();
+        }
+        audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'fixed_cost.update', 'fixed_cost', $id, [
+            'title' => $in['title'], 'amount_cents' => $in['amount'], 'previous_amount_cents' => as_int($cost['amount_cents']),
+        ]);
+        touch($ctx->db, $ctx->flatId(), 'money');
+    });
+    book_fixed_costs($ctx, $ctx->flatId());
+
+    return new Response(200, load_fixed_cost($ctx, $id));
+}
+
+/** @param array<string, string> $params */
+function delete_fixed_cost(Ctx $ctx, array $params): Response
+{
+    $cost = find_money_row($ctx, 'fixed_costs', $params['fixedCostId'] ?? '', 'Fixed cost');
+    soft_delete($ctx, 'fixed_costs', $cost, 'fixed_cost.delete', 'fixed_cost', [
+        'title' => $cost['title'], 'amount_cents' => as_int($cost['amount_cents']),
+    ]);
+
+    return new Response(204);
+}
+
+function create_settlement(Ctx $ctx): Response
+{
+    $body = $ctx->req->json();
+    // Members who have left can still pay or be paid, so old debts can be settled.
+    $from = body_payer($ctx, $body, 'from_id', [], true);
+    $to = body_payer($ctx, $body, 'to_id', [], true);
+    if ($from === $to) {
+        throw invalid('to_id', 'A member cannot pay themselves.');
+    }
+    $amount = body_cents($body, 'amount_cents');
+
+    $id = ulid();
+    $ctx->db->tx(static function () use ($ctx, $id, $from, $to, $amount): void {
+        $now = now_iso();
+        $ctx->db->run(
+            'INSERT INTO settlements (id, flat_id, from_id, to_id, amount_cents, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [$id, $ctx->flatId(), $from, $to, $amount, $ctx->memberId(), $now, $now],
+        );
+        audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'settlement.create', 'settlement', $id, [
+            'amount_cents' => $amount, 'from_id' => $from, 'to_id' => $to,
+        ]);
+        touch($ctx->db, $ctx->flatId(), 'money');
+    });
+
+    return new Response(201, settlement_json(find_money_row($ctx, 'settlements', $id, 'Settlement')));
+}
+
+/** @param array<string, string> $params */
+function delete_settlement(Ctx $ctx, array $params): Response
+{
+    $s = find_money_row($ctx, 'settlements', $params['settlementId'] ?? '', 'Settlement');
+    soft_delete($ctx, 'settlements', $s, 'settlement.delete', 'settlement', [
+        'amount_cents' => as_int($s['amount_cents']), 'from_id' => $s['from_id'], 'to_id' => $s['to_id'],
+    ]);
+
+    return new Response(204);
+}
+
 // ============================================================================ routing + main
 
 /**
@@ -1243,6 +2107,7 @@ function routes(): array
         ['POST', '#^/v1/flats$#', create_flat(...), true],
         ['POST', '#^/v1/flats/join$#', join_flat(...), true],
         ['GET', '#^/v1/flat$#', get_flat(...), true],
+        ['PATCH', '#^/v1/flat$#', update_flat(...), true],
         ['POST', '#^/v1/flat/code$#', rotate_code(...), true],
         ['PATCH', '#^/v1/members/(?<memberId>[0-9A-Za-z]{26})$#', update_member(...), true],
         ['DELETE', '#^/v1/members/(?<memberId>[0-9A-Za-z]{26})$#', remove_member(...), true],
@@ -1251,6 +2116,15 @@ function routes(): array
         ['POST', '#^/v1/todos$#', create_todo(...), true],
         ['PUT', '#^/v1/todos/(?<todoId>[0-9A-Za-z]{26})$#', update_todo(...), true],
         ['DELETE', '#^/v1/todos/(?<todoId>[0-9A-Za-z]{26})$#', delete_todo(...), true],
+        ['GET', '#^/v1/money$#', get_money(...), true],
+        ['POST', '#^/v1/expenses$#', create_expense(...), true],
+        ['PUT', '#^/v1/expenses/(?<expenseId>[0-9A-Za-z]{26})$#', update_expense(...), true],
+        ['DELETE', '#^/v1/expenses/(?<expenseId>[0-9A-Za-z]{26})$#', delete_expense(...), true],
+        ['POST', '#^/v1/fixed-costs$#', create_fixed_cost(...), true],
+        ['PUT', '#^/v1/fixed-costs/(?<fixedCostId>[0-9A-Za-z]{26})$#', update_fixed_cost(...), true],
+        ['DELETE', '#^/v1/fixed-costs/(?<fixedCostId>[0-9A-Za-z]{26})$#', delete_fixed_cost(...), true],
+        ['POST', '#^/v1/settlements$#', create_settlement(...), true],
+        ['DELETE', '#^/v1/settlements/(?<settlementId>[0-9A-Za-z]{26})$#', delete_settlement(...), true],
     ];
 }
 

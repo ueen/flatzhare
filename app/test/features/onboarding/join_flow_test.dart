@@ -54,7 +54,8 @@ void main() {
     verify(
       () => repo.join(code: 'tulip-otter-maple-crane', memberName: 'Jonas'),
     ).called(1);
-    expect(find.text('tulip · otter · maple · crane'), findsOneWidget);
+    // The app bar shows the flat's display name.
+    expect(find.text('Sunny Side'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
   });
 
