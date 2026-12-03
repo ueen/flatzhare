@@ -38,14 +38,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get welcomeCreate => 'WG erstellen';
 
   @override
-  String get welcomeJoin => 'Mit WG-Code beitreten';
+  String get welcomeJoin => 'Mit Einladungscode beitreten';
 
   @override
   String get createTitle => 'WG erstellen';
-
-  @override
-  String get createBody =>
-      'Gib eurer WG einen Namen. Flatzhare wählt dazu einen Code aus 4 Wörtern: damit treten deine Mitbewohner bei.';
 
   @override
   String get yourNameLabel => 'Dein Name';
@@ -57,7 +53,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get createAction => 'WG erstellen';
 
   @override
-  String get createCodeLabel => 'Euer WG-Code';
+  String get createCodeLabel => 'Euer Einladungscode';
 
   @override
   String get createCodeNew => 'Andere Wörter';
@@ -71,16 +67,16 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get joinBody =>
-      'Frag eine Mitbewohnerin nach dem WG-Code: vier Wörter, z. B. tulip-otter-maple-crane.';
+      'Frag eine Mitbewohnerin nach dem Einladungscode: vier Wörter, z. B. tulip-otter-maple-crane.';
 
   @override
-  String get flatCodeLabel => 'WG-Code';
+  String get flatCodeLabel => 'Einladungscode';
 
   @override
   String get flatCodeHint => 'tulip-otter-maple-crane';
 
   @override
-  String get flatCodeInvalid => 'Ein WG-Code besteht aus vier Wörtern.';
+  String get flatCodeInvalid => 'Ein Einladungscode besteht aus vier Wörtern.';
 
   @override
   String get joinAction => 'Beitreten';
@@ -105,7 +101,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get inviteCopy => 'Code kopieren';
 
   @override
-  String get inviteCopied => 'WG-Code kopiert';
+  String get inviteCopied => 'Einladungscode kopiert';
 
   @override
   String inviteShareText(String code, String link) {
@@ -145,14 +141,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get inviteAction => 'Mitbewohner einladen';
 
   @override
-  String get rotateAction => 'Neuer WG-Code';
+  String get rotateAction => 'Neuer Einladungscode';
 
   @override
   String get rotateHint =>
       'Alte Einladungslinks funktionieren dann nicht mehr. Mitglieder bleiben in der WG.';
 
   @override
-  String get rotateConfirmTitle => 'Neuen WG-Code erstellen?';
+  String get rotateConfirmTitle => 'Neuen Einladungscode erstellen?';
 
   @override
   String get rotateConfirmBody =>
@@ -162,7 +158,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get rotateConfirm => 'Neuer Code';
 
   @override
-  String get rotated => 'Neuer WG-Code ist aktiv';
+  String get rotated => 'Neuer Einladungscode ist aktiv';
 
   @override
   String get memberYou => 'du';
@@ -195,7 +191,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get removeConfirmBody =>
-      'Das Gerät verliert den Zugang zur WG. Mit dem WG-Code ist ein erneuter Beitritt möglich, erstelle also bei Bedarf einen neuen Code.';
+      'Das Gerät verliert den Zugang zur WG. Mit dem Einladungscode ist ein erneuter Beitritt möglich, erstelle also bei Bedarf einen neuen Code.';
 
   @override
   String get removeConfirm => 'Entfernen';
@@ -221,7 +217,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get leaveConfirmBody =>
-      'Dieses Gerät verliert den Zugang. Mit dem WG-Code kannst du wieder beitreten.';
+      'Dieses Gerät verliert den Zugang. Mit dem Einladungscode kannst du wieder beitreten.';
 
   @override
   String get leaveConfirm => 'Verlassen';

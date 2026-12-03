@@ -22,3 +22,7 @@ To keep the "don't reinvent wheels" rule in spirit:
 
 - One file grows with each phase. **Revisit after Phase 4 (Cleaning)** or once the file passes about 3,000 lines: moving to Slim 4 + Composer autoloading is then a mechanical split, protected by the contract tests.
 - The router and migration runner are home-made and kept deliberately minimal. Anything more involved (middleware stacks, complex routing) is a signal to migrate rather than to grow them.
+
+## Review (2026-12-03)
+
+Revisited after Phase 4 (about 3,600 lines). The owner chose to **keep the single file** because it keeps hosting simple. Instead of a split, we make low-cost improvements inside the file: clear section headers, small shared helpers, and no duplicated validation. The contract tests still guard the behaviour. Revisit if hosting changes or the file becomes hard to work in.

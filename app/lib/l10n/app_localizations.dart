@@ -155,7 +155,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeJoin.
   ///
   /// In en, this message translates to:
-  /// **'Join with a flat code'**
+  /// **'Join with an invitation code'**
   String get welcomeJoin;
 
   /// No description provided for @createTitle.
@@ -163,12 +163,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Create a flat'**
   String get createTitle;
-
-  /// No description provided for @createBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Give your flat a name. Flatzhare picks a 4-word code for it: your flatmates join with the code.'**
-  String get createBody;
 
   /// No description provided for @yourNameLabel.
   ///
@@ -191,7 +185,7 @@ abstract class AppLocalizations {
   /// No description provided for @createCodeLabel.
   ///
   /// In en, this message translates to:
-  /// **'Your flat code'**
+  /// **'Your invitation code'**
   String get createCodeLabel;
 
   /// No description provided for @createCodeNew.
@@ -215,13 +209,13 @@ abstract class AppLocalizations {
   /// No description provided for @joinBody.
   ///
   /// In en, this message translates to:
-  /// **'Ask a flatmate for the flat code: four words, like tulip-otter-maple-crane.'**
+  /// **'Ask a flatmate for the invitation code: four words, like tulip-otter-maple-crane.'**
   String get joinBody;
 
   /// No description provided for @flatCodeLabel.
   ///
   /// In en, this message translates to:
-  /// **'Flat code'**
+  /// **'Invitation code'**
   String get flatCodeLabel;
 
   /// No description provided for @flatCodeHint.
@@ -233,7 +227,7 @@ abstract class AppLocalizations {
   /// No description provided for @flatCodeInvalid.
   ///
   /// In en, this message translates to:
-  /// **'A flat code is four words.'**
+  /// **'An invitation code is four words.'**
   String get flatCodeInvalid;
 
   /// No description provided for @joinAction.
@@ -281,7 +275,7 @@ abstract class AppLocalizations {
   /// No description provided for @inviteCopied.
   ///
   /// In en, this message translates to:
-  /// **'Flat code copied'**
+  /// **'Invitation code copied'**
   String get inviteCopied;
 
   /// No description provided for @inviteShareText.
@@ -353,7 +347,7 @@ abstract class AppLocalizations {
   /// No description provided for @rotateAction.
   ///
   /// In en, this message translates to:
-  /// **'New flat code'**
+  /// **'New invitation code'**
   String get rotateAction;
 
   /// No description provided for @rotateHint.
@@ -365,7 +359,7 @@ abstract class AppLocalizations {
   /// No description provided for @rotateConfirmTitle.
   ///
   /// In en, this message translates to:
-  /// **'Make a new flat code?'**
+  /// **'Make a new invitation code?'**
   String get rotateConfirmTitle;
 
   /// No description provided for @rotateConfirmBody.
@@ -383,7 +377,7 @@ abstract class AppLocalizations {
   /// No description provided for @rotated.
   ///
   /// In en, this message translates to:
-  /// **'New flat code is active'**
+  /// **'New invitation code is active'**
   String get rotated;
 
   /// No description provided for @memberYou.
@@ -431,7 +425,7 @@ abstract class AppLocalizations {
   /// No description provided for @removeConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'Their device loses access to the flat. They can rejoin with the flat code, so make a new code if needed.'**
+  /// **'Their device loses access to the flat. They can rejoin with the invitation code, so make a new code if needed.'**
   String get removeConfirmBody;
 
   /// No description provided for @removeConfirm.
@@ -479,7 +473,7 @@ abstract class AppLocalizations {
   /// No description provided for @leaveConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'This device loses access. You can join again with the flat code.'**
+  /// **'This device loses access. You can join again with the invitation code.'**
   String get leaveConfirmBody;
 
   /// No description provided for @leaveConfirm.

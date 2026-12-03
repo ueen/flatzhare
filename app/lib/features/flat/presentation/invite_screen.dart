@@ -12,7 +12,8 @@ import '../../../l10n/app_localizations.dart';
 import '../application/session_controller.dart';
 import '../domain/flat_code.dart';
 
-/// The flat code to share: words, QR of the join link, share + copy.
+/// The invitation code to share: words with share + copy, QR of the join
+/// link, and a pinned Done button.
 class InviteScreen extends ConsumerWidget {
   const InviteScreen({super.key, this.firstTime = false});
 
@@ -51,14 +52,44 @@ class InviteScreen extends ConsumerWidget {
               const SizedBox(height: 24),
               Card.filled(
                 child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: SelectableText(
-                    FlatCodeFormat.pretty(flat.code),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.5,
-                    ),
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                  child: Column(
+                    children: [
+                      SelectableText(
+                        FlatCodeFormat.pretty(flat.code),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton.filledTonal(
+                            tooltip: l.inviteShare,
+                            icon: const Icon(Icons.share),
+                            onPressed: () => SharePlus.instance.share(
+                              ShareParams(text: shareText, subject: l.appTitle),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          IconButton.filledTonal(
+                            tooltip: l.inviteCopy,
+                            icon: const Icon(Icons.copy),
+                            onPressed: () async {
+                              await Clipboard.setData(
+                                ClipboardData(text: flat.code),
+                              );
+                              if (context.mounted) {
+                                showSnack(context, l.inviteCopied);
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -79,26 +110,19 @@ class InviteScreen extends ConsumerWidget {
                   ),
                 ),
               ],
-              const SizedBox(height: 24),
-              FilledButton.icon(
-                icon: const Icon(Icons.share),
-                label: Text(l.inviteShare),
-                onPressed: () => SharePlus.instance.share(
-                  ShareParams(text: shareText, subject: l.appTitle),
-                ),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.copy),
-                label: Text(l.inviteCopy),
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: flat.code));
-                  if (context.mounted) showSnack(context, l.inviteCopied);
-                },
-              ),
-              const SizedBox(height: 12),
-              TextButton(onPressed: done, child: Text(l.done)),
             ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Align(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+              child: FilledButton(onPressed: done, child: Text(l.done)),
+            ),
           ),
         ),
       ),

@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../../core/widgets/content_width.dart';
 
-/// Shared layout for the create/join forms: title, intro, fields, one big button.
+/// Shared layout for the create/join forms: title, optional intro, fields, one big button.
 class OnboardingForm extends StatelessWidget {
   const OnboardingForm({
     super.key,
     required this.formKey,
     required this.title,
-    required this.intro,
+    this.intro,
     required this.fields,
     required this.action,
     required this.busy,
@@ -18,7 +18,7 @@ class OnboardingForm extends StatelessWidget {
 
   final GlobalKey<FormState> formKey;
   final String title;
-  final String intro;
+  final String? intro;
   final List<Widget> fields;
   final String action;
   final bool busy;
@@ -38,8 +38,10 @@ class OnboardingForm extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.all(24),
               children: [
-                Text(intro, style: Theme.of(context).textTheme.bodyLarge),
-                const SizedBox(height: 24),
+                if (intro case final intro?) ...[
+                  Text(intro, style: Theme.of(context).textTheme.bodyLarge),
+                  const SizedBox(height: 24),
+                ],
                 for (final field in fields) ...[
                   field,
                   const SizedBox(height: 16),

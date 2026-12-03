@@ -38,14 +38,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get welcomeCreate => 'Create a flat';
 
   @override
-  String get welcomeJoin => 'Join with a flat code';
+  String get welcomeJoin => 'Join with an invitation code';
 
   @override
   String get createTitle => 'Create a flat';
-
-  @override
-  String get createBody =>
-      'Give your flat a name. Flatzhare picks a 4-word code for it: your flatmates join with the code.';
 
   @override
   String get yourNameLabel => 'Your name';
@@ -57,7 +53,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get createAction => 'Create flat';
 
   @override
-  String get createCodeLabel => 'Your flat code';
+  String get createCodeLabel => 'Your invitation code';
 
   @override
   String get createCodeNew => 'Other words';
@@ -71,16 +67,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get joinBody =>
-      'Ask a flatmate for the flat code: four words, like tulip-otter-maple-crane.';
+      'Ask a flatmate for the invitation code: four words, like tulip-otter-maple-crane.';
 
   @override
-  String get flatCodeLabel => 'Flat code';
+  String get flatCodeLabel => 'Invitation code';
 
   @override
   String get flatCodeHint => 'tulip-otter-maple-crane';
 
   @override
-  String get flatCodeInvalid => 'A flat code is four words.';
+  String get flatCodeInvalid => 'An invitation code is four words.';
 
   @override
   String get joinAction => 'Join flat';
@@ -105,7 +101,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inviteCopy => 'Copy code';
 
   @override
-  String get inviteCopied => 'Flat code copied';
+  String get inviteCopied => 'Invitation code copied';
 
   @override
   String inviteShareText(String code, String link) {
@@ -145,14 +141,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inviteAction => 'Invite flatmates';
 
   @override
-  String get rotateAction => 'New flat code';
+  String get rotateAction => 'New invitation code';
 
   @override
   String get rotateHint =>
       'Old invite links stop working. Members stay in the flat.';
 
   @override
-  String get rotateConfirmTitle => 'Make a new flat code?';
+  String get rotateConfirmTitle => 'Make a new invitation code?';
 
   @override
   String get rotateConfirmBody =>
@@ -162,7 +158,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rotateConfirm => 'New code';
 
   @override
-  String get rotated => 'New flat code is active';
+  String get rotated => 'New invitation code is active';
 
   @override
   String get memberYou => 'you';
@@ -195,7 +191,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get removeConfirmBody =>
-      'Their device loses access to the flat. They can rejoin with the flat code, so make a new code if needed.';
+      'Their device loses access to the flat. They can rejoin with the invitation code, so make a new code if needed.';
 
   @override
   String get removeConfirm => 'Remove';
@@ -221,7 +217,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get leaveConfirmBody =>
-      'This device loses access. You can join again with the flat code.';
+      'This device loses access. You can join again with the invitation code.';
 
   @override
   String get leaveConfirm => 'Leave';

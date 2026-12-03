@@ -82,7 +82,6 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
     return OnboardingForm(
       formKey: _form,
       title: l.createTitle,
-      intro: l.createBody,
       action: l.createAction,
       busy: _busy,
       enabled: _code != null,
@@ -102,8 +101,6 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
           decoration: InputDecoration(
             labelText: l.flatNameLabel,
             hintText: l.flatNameHint,
-            helperText: l.flatNameHelper,
-            helperMaxLines: 3,
           ),
           validator: (v) => requiredText(v, l.fieldRequired),
         ),
