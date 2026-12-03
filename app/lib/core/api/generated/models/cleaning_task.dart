@@ -6,30 +6,27 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'date.dart';
 import 'nullable_date.dart';
-import 'task_schedule.dart';
 import 'task_state.dart';
 
 part 'cleaning_task.freezed.dart';
 part 'cleaning_task.g.dart';
 
+/// When it is due: with only `interval_days`, that many days after it was last done. With only.
+/// `weekday`, every week on that day. With both, on a fixed grid that starts on that weekday.
+/// and steps `interval_days` days (e.g. Sunday, then every 14 days).
+///
 @Freezed()
 abstract class CleaningTask with _$CleaningTask {
   const factory CleaningTask({
     required String id,
     required String name,
 
-    /// Effort (1 = quick, 5 = big job). Drives fairness; the app shows it only in the plan editor.
-    required int weight,
-    required TaskSchedule schedule,
+    /// A quick task; counts a third of a normal one for fairness.
+    required bool small,
 
-    /// For `interval`.
+    /// ISO weekday (1 = Monday … 7 = Sunday).
+    required int? weekday,
     @JsonKey(name: 'interval_days') required int? intervalDays,
-
-    /// For `weekdays`; ISO weekdays, ascending. Empty for `interval`.
-    required List<int> weekdays,
-
-    /// For `weekdays`.
-    @JsonKey(name: 'every_weeks') required int? everyWeeks,
     @JsonKey(name: 'due_on') required Date dueOn,
     required TaskState state,
 

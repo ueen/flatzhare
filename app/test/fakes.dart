@@ -233,8 +233,9 @@ CleaningOverview cleaningOverview({
 CleaningTask cleaningTask(
   String id,
   String name, {
-  int weight = 1,
-  int intervalDays = 7,
+  bool small = false,
+  int? weekday,
+  int? intervalDays = 7,
   String dueOn = '2026-11-27',
   TaskState state = TaskState.due,
   String? assigneeId = 'me',
@@ -245,11 +246,9 @@ CleaningTask cleaningTask(
 }) => CleaningTask(
   id: id,
   name: name,
-  weight: weight,
-  schedule: TaskSchedule.interval,
+  small: small,
+  weekday: weekday,
   intervalDays: intervalDays,
-  weekdays: const [],
-  everyWeeks: null,
   dueOn: dueOn,
   state: state,
   assigneeId: assigneeId,

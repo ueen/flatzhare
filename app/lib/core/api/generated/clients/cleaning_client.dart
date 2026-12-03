@@ -28,7 +28,8 @@ abstract class CleaningClient {
   ///
   /// **Rotation** plans: each task has an assignee, picked by the fairness rule: the member who.
   /// is home on the due date and has done the least effort compared with their fair share.
-  /// (weights of all tasks done in the flat while they were home, divided among who was home).
+  /// (all tasks done in the flat while they were home, divided among who was home; a small task.
+  /// counts a third).
   /// Ties go to the member who did this task longest ago. An overdue task stays with its.
   /// assignee; anyone can still do it, and the effort counts for whoever did it.
   ///

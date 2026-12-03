@@ -15,11 +15,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CleaningTask {
 
- String get id; String get name;/// Effort (1 = quick, 5 = big job). Drives fairness; the app shows it only in the plan editor.
- int get weight; TaskSchedule get schedule;/// For `interval`.
-@JsonKey(name: 'interval_days') int? get intervalDays;/// For `weekdays`; ISO weekdays, ascending. Empty for `interval`.
- List<int> get weekdays;/// For `weekdays`.
-@JsonKey(name: 'every_weeks') int? get everyWeeks;@JsonKey(name: 'due_on') Date get dueOn; TaskState get state;/// Rotation plans only; null when nobody is home.
+ String get id; String get name;/// A quick task; counts a third of a normal one for fairness.
+ bool get small;/// ISO weekday (1 = Monday … 7 = Sunday).
+ int? get weekday;@JsonKey(name: 'interval_days') int? get intervalDays;@JsonKey(name: 'due_on') Date get dueOn; TaskState get state;/// Rotation plans only; null when nobody is home.
 @JsonKey(name: 'assignee_id') String? get assigneeId;@JsonKey(name: 'last_done_on') NullableDate get lastDoneOn;/// May have left the flat since; see `people`.
 @JsonKey(name: 'last_done_by') String? get lastDoneBy;/// The latest "done", for undo.
 @JsonKey(name: 'last_completion_id') String? get lastCompletionId; int get version;
@@ -35,16 +33,16 @@ $CleaningTaskCopyWith<CleaningTask> get copyWith => _$CleaningTaskCopyWithImpl<C
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CleaningTask&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.weight, weight) || other.weight == weight)&&(identical(other.schedule, schedule) || other.schedule == schedule)&&(identical(other.intervalDays, intervalDays) || other.intervalDays == intervalDays)&&const DeepCollectionEquality().equals(other.weekdays, weekdays)&&(identical(other.everyWeeks, everyWeeks) || other.everyWeeks == everyWeeks)&&(identical(other.dueOn, dueOn) || other.dueOn == dueOn)&&(identical(other.state, state) || other.state == state)&&(identical(other.assigneeId, assigneeId) || other.assigneeId == assigneeId)&&(identical(other.lastDoneOn, lastDoneOn) || other.lastDoneOn == lastDoneOn)&&(identical(other.lastDoneBy, lastDoneBy) || other.lastDoneBy == lastDoneBy)&&(identical(other.lastCompletionId, lastCompletionId) || other.lastCompletionId == lastCompletionId)&&(identical(other.version, version) || other.version == version));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CleaningTask&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.small, small) || other.small == small)&&(identical(other.weekday, weekday) || other.weekday == weekday)&&(identical(other.intervalDays, intervalDays) || other.intervalDays == intervalDays)&&(identical(other.dueOn, dueOn) || other.dueOn == dueOn)&&(identical(other.state, state) || other.state == state)&&(identical(other.assigneeId, assigneeId) || other.assigneeId == assigneeId)&&(identical(other.lastDoneOn, lastDoneOn) || other.lastDoneOn == lastDoneOn)&&(identical(other.lastDoneBy, lastDoneBy) || other.lastDoneBy == lastDoneBy)&&(identical(other.lastCompletionId, lastCompletionId) || other.lastCompletionId == lastCompletionId)&&(identical(other.version, version) || other.version == version));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,weight,schedule,intervalDays,const DeepCollectionEquality().hash(weekdays),everyWeeks,dueOn,state,assigneeId,lastDoneOn,lastDoneBy,lastCompletionId,version);
+int get hashCode => Object.hash(runtimeType,id,name,small,weekday,intervalDays,dueOn,state,assigneeId,lastDoneOn,lastDoneBy,lastCompletionId,version);
 
 @override
 String toString() {
-  return 'CleaningTask(id: $id, name: $name, weight: $weight, schedule: $schedule, intervalDays: $intervalDays, weekdays: $weekdays, everyWeeks: $everyWeeks, dueOn: $dueOn, state: $state, assigneeId: $assigneeId, lastDoneOn: $lastDoneOn, lastDoneBy: $lastDoneBy, lastCompletionId: $lastCompletionId, version: $version)';
+  return 'CleaningTask(id: $id, name: $name, small: $small, weekday: $weekday, intervalDays: $intervalDays, dueOn: $dueOn, state: $state, assigneeId: $assigneeId, lastDoneOn: $lastDoneOn, lastDoneBy: $lastDoneBy, lastCompletionId: $lastCompletionId, version: $version)';
 }
 
 
@@ -55,7 +53,7 @@ abstract mixin class $CleaningTaskCopyWith<$Res>  {
   factory $CleaningTaskCopyWith(CleaningTask value, $Res Function(CleaningTask) _then) = _$CleaningTaskCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, int weight, TaskSchedule schedule,@JsonKey(name: 'interval_days') int? intervalDays, List<int> weekdays,@JsonKey(name: 'every_weeks') int? everyWeeks,@JsonKey(name: 'due_on') Date dueOn, TaskState state,@JsonKey(name: 'assignee_id') String? assigneeId,@JsonKey(name: 'last_done_on') NullableDate lastDoneOn,@JsonKey(name: 'last_done_by') String? lastDoneBy,@JsonKey(name: 'last_completion_id') String? lastCompletionId, int version
+ String id, String name, bool small, int? weekday,@JsonKey(name: 'interval_days') int? intervalDays,@JsonKey(name: 'due_on') Date dueOn, TaskState state,@JsonKey(name: 'assignee_id') String? assigneeId,@JsonKey(name: 'last_done_on') NullableDate lastDoneOn,@JsonKey(name: 'last_done_by') String? lastDoneBy,@JsonKey(name: 'last_completion_id') String? lastCompletionId, int version
 });
 
 
@@ -72,15 +70,13 @@ class _$CleaningTaskCopyWithImpl<$Res>
 
 /// Create a copy of CleaningTask
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? weight = null,Object? schedule = null,Object? intervalDays = freezed,Object? weekdays = null,Object? everyWeeks = freezed,Object? dueOn = null,Object? state = null,Object? assigneeId = freezed,Object? lastDoneOn = freezed,Object? lastDoneBy = freezed,Object? lastCompletionId = freezed,Object? version = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? small = null,Object? weekday = freezed,Object? intervalDays = freezed,Object? dueOn = null,Object? state = null,Object? assigneeId = freezed,Object? lastDoneOn = freezed,Object? lastDoneBy = freezed,Object? lastCompletionId = freezed,Object? version = null,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,weight: null == weight ? _self.weight : weight // ignore: cast_nullable_to_non_nullable
-as int,schedule: null == schedule ? _self.schedule : schedule // ignore: cast_nullable_to_non_nullable
-as TaskSchedule,intervalDays: freezed == intervalDays ? _self.intervalDays : intervalDays // ignore: cast_nullable_to_non_nullable
-as int?,weekdays: null == weekdays ? _self.weekdays : weekdays // ignore: cast_nullable_to_non_nullable
-as List<int>,everyWeeks: freezed == everyWeeks ? _self.everyWeeks : everyWeeks // ignore: cast_nullable_to_non_nullable
+as String,small: null == small ? _self.small : small // ignore: cast_nullable_to_non_nullable
+as bool,weekday: freezed == weekday ? _self.weekday : weekday // ignore: cast_nullable_to_non_nullable
+as int?,intervalDays: freezed == intervalDays ? _self.intervalDays : intervalDays // ignore: cast_nullable_to_non_nullable
 as int?,dueOn: null == dueOn ? _self.dueOn : dueOn // ignore: cast_nullable_to_non_nullable
 as Date,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as TaskState,assigneeId: freezed == assigneeId ? _self.assigneeId : assigneeId // ignore: cast_nullable_to_non_nullable
@@ -173,10 +169,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  int weight,  TaskSchedule schedule, @JsonKey(name: 'interval_days')  int? intervalDays,  List<int> weekdays, @JsonKey(name: 'every_weeks')  int? everyWeeks, @JsonKey(name: 'due_on')  Date dueOn,  TaskState state, @JsonKey(name: 'assignee_id')  String? assigneeId, @JsonKey(name: 'last_done_on')  NullableDate lastDoneOn, @JsonKey(name: 'last_done_by')  String? lastDoneBy, @JsonKey(name: 'last_completion_id')  String? lastCompletionId,  int version)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  bool small,  int? weekday, @JsonKey(name: 'interval_days')  int? intervalDays, @JsonKey(name: 'due_on')  Date dueOn,  TaskState state, @JsonKey(name: 'assignee_id')  String? assigneeId, @JsonKey(name: 'last_done_on')  NullableDate lastDoneOn, @JsonKey(name: 'last_done_by')  String? lastDoneBy, @JsonKey(name: 'last_completion_id')  String? lastCompletionId,  int version)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CleaningTask() when $default != null:
-return $default(_that.id,_that.name,_that.weight,_that.schedule,_that.intervalDays,_that.weekdays,_that.everyWeeks,_that.dueOn,_that.state,_that.assigneeId,_that.lastDoneOn,_that.lastDoneBy,_that.lastCompletionId,_that.version);case _:
+return $default(_that.id,_that.name,_that.small,_that.weekday,_that.intervalDays,_that.dueOn,_that.state,_that.assigneeId,_that.lastDoneOn,_that.lastDoneBy,_that.lastCompletionId,_that.version);case _:
   return orElse();
 
 }
@@ -194,10 +190,10 @@ return $default(_that.id,_that.name,_that.weight,_that.schedule,_that.intervalDa
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  int weight,  TaskSchedule schedule, @JsonKey(name: 'interval_days')  int? intervalDays,  List<int> weekdays, @JsonKey(name: 'every_weeks')  int? everyWeeks, @JsonKey(name: 'due_on')  Date dueOn,  TaskState state, @JsonKey(name: 'assignee_id')  String? assigneeId, @JsonKey(name: 'last_done_on')  NullableDate lastDoneOn, @JsonKey(name: 'last_done_by')  String? lastDoneBy, @JsonKey(name: 'last_completion_id')  String? lastCompletionId,  int version)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  bool small,  int? weekday, @JsonKey(name: 'interval_days')  int? intervalDays, @JsonKey(name: 'due_on')  Date dueOn,  TaskState state, @JsonKey(name: 'assignee_id')  String? assigneeId, @JsonKey(name: 'last_done_on')  NullableDate lastDoneOn, @JsonKey(name: 'last_done_by')  String? lastDoneBy, @JsonKey(name: 'last_completion_id')  String? lastCompletionId,  int version)  $default,) {final _that = this;
 switch (_that) {
 case _CleaningTask():
-return $default(_that.id,_that.name,_that.weight,_that.schedule,_that.intervalDays,_that.weekdays,_that.everyWeeks,_that.dueOn,_that.state,_that.assigneeId,_that.lastDoneOn,_that.lastDoneBy,_that.lastCompletionId,_that.version);case _:
+return $default(_that.id,_that.name,_that.small,_that.weekday,_that.intervalDays,_that.dueOn,_that.state,_that.assigneeId,_that.lastDoneOn,_that.lastDoneBy,_that.lastCompletionId,_that.version);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -214,10 +210,10 @@ return $default(_that.id,_that.name,_that.weight,_that.schedule,_that.intervalDa
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  int weight,  TaskSchedule schedule, @JsonKey(name: 'interval_days')  int? intervalDays,  List<int> weekdays, @JsonKey(name: 'every_weeks')  int? everyWeeks, @JsonKey(name: 'due_on')  Date dueOn,  TaskState state, @JsonKey(name: 'assignee_id')  String? assigneeId, @JsonKey(name: 'last_done_on')  NullableDate lastDoneOn, @JsonKey(name: 'last_done_by')  String? lastDoneBy, @JsonKey(name: 'last_completion_id')  String? lastCompletionId,  int version)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  bool small,  int? weekday, @JsonKey(name: 'interval_days')  int? intervalDays, @JsonKey(name: 'due_on')  Date dueOn,  TaskState state, @JsonKey(name: 'assignee_id')  String? assigneeId, @JsonKey(name: 'last_done_on')  NullableDate lastDoneOn, @JsonKey(name: 'last_done_by')  String? lastDoneBy, @JsonKey(name: 'last_completion_id')  String? lastCompletionId,  int version)?  $default,) {final _that = this;
 switch (_that) {
 case _CleaningTask() when $default != null:
-return $default(_that.id,_that.name,_that.weight,_that.schedule,_that.intervalDays,_that.weekdays,_that.everyWeeks,_that.dueOn,_that.state,_that.assigneeId,_that.lastDoneOn,_that.lastDoneBy,_that.lastCompletionId,_that.version);case _:
+return $default(_that.id,_that.name,_that.small,_that.weekday,_that.intervalDays,_that.dueOn,_that.state,_that.assigneeId,_that.lastDoneOn,_that.lastDoneBy,_that.lastCompletionId,_that.version);case _:
   return null;
 
 }
@@ -229,27 +225,16 @@ return $default(_that.id,_that.name,_that.weight,_that.schedule,_that.intervalDa
 @JsonSerializable()
 
 class _CleaningTask implements CleaningTask {
-  const _CleaningTask({required this.id, required this.name, required this.weight, required this.schedule, @JsonKey(name: 'interval_days') required this.intervalDays, required final  List<int> weekdays, @JsonKey(name: 'every_weeks') required this.everyWeeks, @JsonKey(name: 'due_on') required this.dueOn, required this.state, @JsonKey(name: 'assignee_id') required this.assigneeId, @JsonKey(name: 'last_done_on') required this.lastDoneOn, @JsonKey(name: 'last_done_by') required this.lastDoneBy, @JsonKey(name: 'last_completion_id') required this.lastCompletionId, required this.version}): _weekdays = weekdays;
+  const _CleaningTask({required this.id, required this.name, required this.small, required this.weekday, @JsonKey(name: 'interval_days') required this.intervalDays, @JsonKey(name: 'due_on') required this.dueOn, required this.state, @JsonKey(name: 'assignee_id') required this.assigneeId, @JsonKey(name: 'last_done_on') required this.lastDoneOn, @JsonKey(name: 'last_done_by') required this.lastDoneBy, @JsonKey(name: 'last_completion_id') required this.lastCompletionId, required this.version});
   factory _CleaningTask.fromJson(Map<String, dynamic> json) => _$CleaningTaskFromJson(json);
 
 @override final  String id;
 @override final  String name;
-/// Effort (1 = quick, 5 = big job). Drives fairness; the app shows it only in the plan editor.
-@override final  int weight;
-@override final  TaskSchedule schedule;
-/// For `interval`.
+/// A quick task; counts a third of a normal one for fairness.
+@override final  bool small;
+/// ISO weekday (1 = Monday … 7 = Sunday).
+@override final  int? weekday;
 @override@JsonKey(name: 'interval_days') final  int? intervalDays;
-/// For `weekdays`; ISO weekdays, ascending. Empty for `interval`.
- final  List<int> _weekdays;
-/// For `weekdays`; ISO weekdays, ascending. Empty for `interval`.
-@override List<int> get weekdays {
-  if (_weekdays is EqualUnmodifiableListView) return _weekdays;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_weekdays);
-}
-
-/// For `weekdays`.
-@override@JsonKey(name: 'every_weeks') final  int? everyWeeks;
 @override@JsonKey(name: 'due_on') final  Date dueOn;
 @override final  TaskState state;
 /// Rotation plans only; null when nobody is home.
@@ -274,16 +259,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CleaningTask&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.weight, weight) || other.weight == weight)&&(identical(other.schedule, schedule) || other.schedule == schedule)&&(identical(other.intervalDays, intervalDays) || other.intervalDays == intervalDays)&&const DeepCollectionEquality().equals(other._weekdays, _weekdays)&&(identical(other.everyWeeks, everyWeeks) || other.everyWeeks == everyWeeks)&&(identical(other.dueOn, dueOn) || other.dueOn == dueOn)&&(identical(other.state, state) || other.state == state)&&(identical(other.assigneeId, assigneeId) || other.assigneeId == assigneeId)&&(identical(other.lastDoneOn, lastDoneOn) || other.lastDoneOn == lastDoneOn)&&(identical(other.lastDoneBy, lastDoneBy) || other.lastDoneBy == lastDoneBy)&&(identical(other.lastCompletionId, lastCompletionId) || other.lastCompletionId == lastCompletionId)&&(identical(other.version, version) || other.version == version));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CleaningTask&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.small, small) || other.small == small)&&(identical(other.weekday, weekday) || other.weekday == weekday)&&(identical(other.intervalDays, intervalDays) || other.intervalDays == intervalDays)&&(identical(other.dueOn, dueOn) || other.dueOn == dueOn)&&(identical(other.state, state) || other.state == state)&&(identical(other.assigneeId, assigneeId) || other.assigneeId == assigneeId)&&(identical(other.lastDoneOn, lastDoneOn) || other.lastDoneOn == lastDoneOn)&&(identical(other.lastDoneBy, lastDoneBy) || other.lastDoneBy == lastDoneBy)&&(identical(other.lastCompletionId, lastCompletionId) || other.lastCompletionId == lastCompletionId)&&(identical(other.version, version) || other.version == version));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,weight,schedule,intervalDays,const DeepCollectionEquality().hash(_weekdays),everyWeeks,dueOn,state,assigneeId,lastDoneOn,lastDoneBy,lastCompletionId,version);
+int get hashCode => Object.hash(runtimeType,id,name,small,weekday,intervalDays,dueOn,state,assigneeId,lastDoneOn,lastDoneBy,lastCompletionId,version);
 
 @override
 String toString() {
-  return 'CleaningTask(id: $id, name: $name, weight: $weight, schedule: $schedule, intervalDays: $intervalDays, weekdays: $weekdays, everyWeeks: $everyWeeks, dueOn: $dueOn, state: $state, assigneeId: $assigneeId, lastDoneOn: $lastDoneOn, lastDoneBy: $lastDoneBy, lastCompletionId: $lastCompletionId, version: $version)';
+  return 'CleaningTask(id: $id, name: $name, small: $small, weekday: $weekday, intervalDays: $intervalDays, dueOn: $dueOn, state: $state, assigneeId: $assigneeId, lastDoneOn: $lastDoneOn, lastDoneBy: $lastDoneBy, lastCompletionId: $lastCompletionId, version: $version)';
 }
 
 
@@ -294,7 +279,7 @@ abstract mixin class _$CleaningTaskCopyWith<$Res> implements $CleaningTaskCopyWi
   factory _$CleaningTaskCopyWith(_CleaningTask value, $Res Function(_CleaningTask) _then) = __$CleaningTaskCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, int weight, TaskSchedule schedule,@JsonKey(name: 'interval_days') int? intervalDays, List<int> weekdays,@JsonKey(name: 'every_weeks') int? everyWeeks,@JsonKey(name: 'due_on') Date dueOn, TaskState state,@JsonKey(name: 'assignee_id') String? assigneeId,@JsonKey(name: 'last_done_on') NullableDate lastDoneOn,@JsonKey(name: 'last_done_by') String? lastDoneBy,@JsonKey(name: 'last_completion_id') String? lastCompletionId, int version
+ String id, String name, bool small, int? weekday,@JsonKey(name: 'interval_days') int? intervalDays,@JsonKey(name: 'due_on') Date dueOn, TaskState state,@JsonKey(name: 'assignee_id') String? assigneeId,@JsonKey(name: 'last_done_on') NullableDate lastDoneOn,@JsonKey(name: 'last_done_by') String? lastDoneBy,@JsonKey(name: 'last_completion_id') String? lastCompletionId, int version
 });
 
 
@@ -311,15 +296,13 @@ class __$CleaningTaskCopyWithImpl<$Res>
 
 /// Create a copy of CleaningTask
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? weight = null,Object? schedule = null,Object? intervalDays = freezed,Object? weekdays = null,Object? everyWeeks = freezed,Object? dueOn = null,Object? state = null,Object? assigneeId = freezed,Object? lastDoneOn = freezed,Object? lastDoneBy = freezed,Object? lastCompletionId = freezed,Object? version = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? small = null,Object? weekday = freezed,Object? intervalDays = freezed,Object? dueOn = null,Object? state = null,Object? assigneeId = freezed,Object? lastDoneOn = freezed,Object? lastDoneBy = freezed,Object? lastCompletionId = freezed,Object? version = null,}) {
   return _then(_CleaningTask(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,weight: null == weight ? _self.weight : weight // ignore: cast_nullable_to_non_nullable
-as int,schedule: null == schedule ? _self.schedule : schedule // ignore: cast_nullable_to_non_nullable
-as TaskSchedule,intervalDays: freezed == intervalDays ? _self.intervalDays : intervalDays // ignore: cast_nullable_to_non_nullable
-as int?,weekdays: null == weekdays ? _self._weekdays : weekdays // ignore: cast_nullable_to_non_nullable
-as List<int>,everyWeeks: freezed == everyWeeks ? _self.everyWeeks : everyWeeks // ignore: cast_nullable_to_non_nullable
+as String,small: null == small ? _self.small : small // ignore: cast_nullable_to_non_nullable
+as bool,weekday: freezed == weekday ? _self.weekday : weekday // ignore: cast_nullable_to_non_nullable
+as int?,intervalDays: freezed == intervalDays ? _self.intervalDays : intervalDays // ignore: cast_nullable_to_non_nullable
 as int?,dueOn: null == dueOn ? _self.dueOn : dueOn // ignore: cast_nullable_to_non_nullable
 as Date,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as TaskState,assigneeId: freezed == assigneeId ? _self.assigneeId : assigneeId // ignore: cast_nullable_to_non_nullable

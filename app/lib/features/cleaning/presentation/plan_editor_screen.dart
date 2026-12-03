@@ -25,19 +25,19 @@ Future<void> openPlanEditor(
 
 /// Ready-made tasks for a new plan: ticked for the flat's first plan.
 List<TaskDraft> suggestedTasks(AppLocalizations l, {required bool ticked}) => [
-  TaskDraft(name: l.cleaningSuggestBathroom, weight: 3, included: ticked),
-  TaskDraft(name: l.cleaningSuggestKitchen, weight: 2, included: ticked),
-  TaskDraft(name: l.cleaningSuggestTrash, intervalDays: 3, included: ticked),
-  TaskDraft(name: l.cleaningSuggestVacuum, weight: 2, included: ticked),
+  TaskDraft(name: l.cleaningSuggestBathroom, included: ticked),
+  TaskDraft(name: l.cleaningSuggestKitchen, included: ticked),
   TaskDraft(
-    name: l.cleaningSuggestFloors,
-    weight: 3,
-    intervalDays: 14,
+    name: l.cleaningSuggestTrash,
+    small: true,
+    intervalDays: 3,
     included: ticked,
   ),
+  TaskDraft(name: l.cleaningSuggestVacuum, included: ticked),
+  TaskDraft(name: l.cleaningSuggestFloors, intervalDays: 14, included: ticked),
 ];
 
-/// Name, mode and tasks of a plan. Effort weights only show up here.
+/// Name, mode and tasks of a plan. The "small" flag only shows up here.
 class PlanEditorScreen extends ConsumerStatefulWidget {
   const PlanEditorScreen({
     super.key,
@@ -339,14 +339,14 @@ class _TaskDraftTile extends StatelessWidget {
     final removed = !task.included && task.id != null;
     final schedule = scheduleText(
       context,
-      schedule: task.schedule,
+      weekday: task.weekday,
       intervalDays: task.intervalDays,
-      weekdays: task.weekdays.toList()..sort(),
-      everyWeeks: task.everyWeeks,
     );
     final subtitle = removed
         ? l.cleaningTaskRemovedOnSave
-        : '$schedule, ${l.cleaningEffortShort(effortText(l, task.weight))}';
+        : task.small
+        ? '$schedule, ${l.cleaningSmallTag}'
+        : schedule;
     return ListTile(
       contentPadding: const EdgeInsets.only(right: 4),
       leading: Checkbox(

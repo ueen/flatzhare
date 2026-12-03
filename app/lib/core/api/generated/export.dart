@@ -62,7 +62,6 @@ export 'models/money_action.dart';
 export 'models/money_event.dart';
 export 'models/money_overview.dart';
 export 'models/cleaning_mode.dart';
-export 'models/task_schedule.dart';
 export 'models/task_state.dart';
 export 'models/cleaning_task.dart';
 export 'models/cleaning_plan.dart';

@@ -10,13 +10,9 @@ _CleaningTask _$CleaningTaskFromJson(Map<String, dynamic> json) =>
     _CleaningTask(
       id: json['id'] as String,
       name: json['name'] as String,
-      weight: (json['weight'] as num).toInt(),
-      schedule: TaskSchedule.fromJson(json['schedule'] as String),
+      small: json['small'] as bool,
+      weekday: (json['weekday'] as num?)?.toInt(),
       intervalDays: (json['interval_days'] as num?)?.toInt(),
-      weekdays: (json['weekdays'] as List<dynamic>)
-          .map((e) => (e as num).toInt())
-          .toList(),
-      everyWeeks: (json['every_weeks'] as num?)?.toInt(),
       dueOn: json['due_on'] as String,
       state: TaskState.fromJson(json['state'] as String),
       assigneeId: json['assignee_id'] as String?,
@@ -30,11 +26,9 @@ Map<String, dynamic> _$CleaningTaskToJson(_CleaningTask instance) =>
     <String, dynamic>{
       'id': instance.id,
       'name': instance.name,
-      'weight': instance.weight,
-      'schedule': instance.schedule.toJson(),
+      'small': instance.small,
+      'weekday': instance.weekday,
       'interval_days': instance.intervalDays,
-      'weekdays': instance.weekdays,
-      'every_weeks': instance.everyWeeks,
       'due_on': instance.dueOn,
       'state': instance.state.toJson(),
       'assignee_id': instance.assigneeId,

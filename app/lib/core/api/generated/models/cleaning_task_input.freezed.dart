@@ -15,12 +15,10 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CleaningTaskInput {
 
- String get name; TaskSchedule get schedule; int get weight;@JsonKey(name: 'every_weeks') int get everyWeeks;/// An existing task of this plan; null or missing adds a task.
- String? get id;/// Required for `interval`.
-@JsonKey(name: 'interval_days') int? get intervalDays;/// Required for `weekdays`.
- List<int>? get weekdays;/// Sets the next due date (for `weekdays`: the first matching day on or after it; it also.
-/// starts the week count). Not in the past. Missing: today for a new task; an existing task.
-/// keeps its due date unless its schedule changes.
+ String get name; bool get small;/// An existing task of this plan; null or missing adds a task.
+ String? get id; int? get weekday;@JsonKey(name: 'interval_days') int? get intervalDays;/// Sets the next due date (with a weekday: the first such day on or after it, which also.
+/// starts the grid). Not in the past. Missing: today for a new task (or the next weekday);.
+/// an existing task keeps its due date unless its schedule changes.
 ///
 @JsonKey(name: 'next_due') Date? get nextDue;
 /// Create a copy of CleaningTaskInput
@@ -35,16 +33,16 @@ $CleaningTaskInputCopyWith<CleaningTaskInput> get copyWith => _$CleaningTaskInpu
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CleaningTaskInput&&(identical(other.name, name) || other.name == name)&&(identical(other.schedule, schedule) || other.schedule == schedule)&&(identical(other.weight, weight) || other.weight == weight)&&(identical(other.everyWeeks, everyWeeks) || other.everyWeeks == everyWeeks)&&(identical(other.id, id) || other.id == id)&&(identical(other.intervalDays, intervalDays) || other.intervalDays == intervalDays)&&const DeepCollectionEquality().equals(other.weekdays, weekdays)&&(identical(other.nextDue, nextDue) || other.nextDue == nextDue));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CleaningTaskInput&&(identical(other.name, name) || other.name == name)&&(identical(other.small, small) || other.small == small)&&(identical(other.id, id) || other.id == id)&&(identical(other.weekday, weekday) || other.weekday == weekday)&&(identical(other.intervalDays, intervalDays) || other.intervalDays == intervalDays)&&(identical(other.nextDue, nextDue) || other.nextDue == nextDue));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,name,schedule,weight,everyWeeks,id,intervalDays,const DeepCollectionEquality().hash(weekdays),nextDue);
+int get hashCode => Object.hash(runtimeType,name,small,id,weekday,intervalDays,nextDue);
 
 @override
 String toString() {
-  return 'CleaningTaskInput(name: $name, schedule: $schedule, weight: $weight, everyWeeks: $everyWeeks, id: $id, intervalDays: $intervalDays, weekdays: $weekdays, nextDue: $nextDue)';
+  return 'CleaningTaskInput(name: $name, small: $small, id: $id, weekday: $weekday, intervalDays: $intervalDays, nextDue: $nextDue)';
 }
 
 
@@ -55,7 +53,7 @@ abstract mixin class $CleaningTaskInputCopyWith<$Res>  {
   factory $CleaningTaskInputCopyWith(CleaningTaskInput value, $Res Function(CleaningTaskInput) _then) = _$CleaningTaskInputCopyWithImpl;
 @useResult
 $Res call({
- String name, TaskSchedule schedule, int weight,@JsonKey(name: 'every_weeks') int everyWeeks, String? id,@JsonKey(name: 'interval_days') int? intervalDays, List<int>? weekdays,@JsonKey(name: 'next_due') Date? nextDue
+ String name, bool small, String? id, int? weekday,@JsonKey(name: 'interval_days') int? intervalDays,@JsonKey(name: 'next_due') Date? nextDue
 });
 
 
@@ -72,16 +70,14 @@ class _$CleaningTaskInputCopyWithImpl<$Res>
 
 /// Create a copy of CleaningTaskInput
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? schedule = null,Object? weight = null,Object? everyWeeks = null,Object? id = freezed,Object? intervalDays = freezed,Object? weekdays = freezed,Object? nextDue = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? small = null,Object? id = freezed,Object? weekday = freezed,Object? intervalDays = freezed,Object? nextDue = freezed,}) {
   return _then(_self.copyWith(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,schedule: null == schedule ? _self.schedule : schedule // ignore: cast_nullable_to_non_nullable
-as TaskSchedule,weight: null == weight ? _self.weight : weight // ignore: cast_nullable_to_non_nullable
-as int,everyWeeks: null == everyWeeks ? _self.everyWeeks : everyWeeks // ignore: cast_nullable_to_non_nullable
-as int,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as String?,intervalDays: freezed == intervalDays ? _self.intervalDays : intervalDays // ignore: cast_nullable_to_non_nullable
-as int?,weekdays: freezed == weekdays ? _self.weekdays : weekdays // ignore: cast_nullable_to_non_nullable
-as List<int>?,nextDue: freezed == nextDue ? _self.nextDue : nextDue // ignore: cast_nullable_to_non_nullable
+as String,small: null == small ? _self.small : small // ignore: cast_nullable_to_non_nullable
+as bool,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String?,weekday: freezed == weekday ? _self.weekday : weekday // ignore: cast_nullable_to_non_nullable
+as int?,intervalDays: freezed == intervalDays ? _self.intervalDays : intervalDays // ignore: cast_nullable_to_non_nullable
+as int?,nextDue: freezed == nextDue ? _self.nextDue : nextDue // ignore: cast_nullable_to_non_nullable
 as Date?,
   ));
 }
@@ -167,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  TaskSchedule schedule,  int weight, @JsonKey(name: 'every_weeks')  int everyWeeks,  String? id, @JsonKey(name: 'interval_days')  int? intervalDays,  List<int>? weekdays, @JsonKey(name: 'next_due')  Date? nextDue)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  bool small,  String? id,  int? weekday, @JsonKey(name: 'interval_days')  int? intervalDays, @JsonKey(name: 'next_due')  Date? nextDue)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CleaningTaskInput() when $default != null:
-return $default(_that.name,_that.schedule,_that.weight,_that.everyWeeks,_that.id,_that.intervalDays,_that.weekdays,_that.nextDue);case _:
+return $default(_that.name,_that.small,_that.id,_that.weekday,_that.intervalDays,_that.nextDue);case _:
   return orElse();
 
 }
@@ -188,10 +184,10 @@ return $default(_that.name,_that.schedule,_that.weight,_that.everyWeeks,_that.id
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  TaskSchedule schedule,  int weight, @JsonKey(name: 'every_weeks')  int everyWeeks,  String? id, @JsonKey(name: 'interval_days')  int? intervalDays,  List<int>? weekdays, @JsonKey(name: 'next_due')  Date? nextDue)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  bool small,  String? id,  int? weekday, @JsonKey(name: 'interval_days')  int? intervalDays, @JsonKey(name: 'next_due')  Date? nextDue)  $default,) {final _that = this;
 switch (_that) {
 case _CleaningTaskInput():
-return $default(_that.name,_that.schedule,_that.weight,_that.everyWeeks,_that.id,_that.intervalDays,_that.weekdays,_that.nextDue);case _:
+return $default(_that.name,_that.small,_that.id,_that.weekday,_that.intervalDays,_that.nextDue);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -208,10 +204,10 @@ return $default(_that.name,_that.schedule,_that.weight,_that.everyWeeks,_that.id
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  TaskSchedule schedule,  int weight, @JsonKey(name: 'every_weeks')  int everyWeeks,  String? id, @JsonKey(name: 'interval_days')  int? intervalDays,  List<int>? weekdays, @JsonKey(name: 'next_due')  Date? nextDue)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  bool small,  String? id,  int? weekday, @JsonKey(name: 'interval_days')  int? intervalDays, @JsonKey(name: 'next_due')  Date? nextDue)?  $default,) {final _that = this;
 switch (_that) {
 case _CleaningTaskInput() when $default != null:
-return $default(_that.name,_that.schedule,_that.weight,_that.everyWeeks,_that.id,_that.intervalDays,_that.weekdays,_that.nextDue);case _:
+return $default(_that.name,_that.small,_that.id,_that.weekday,_that.intervalDays,_that.nextDue);case _:
   return null;
 
 }
@@ -223,31 +219,18 @@ return $default(_that.name,_that.schedule,_that.weight,_that.everyWeeks,_that.id
 @JsonSerializable()
 
 class _CleaningTaskInput implements CleaningTaskInput {
-  const _CleaningTaskInput({required this.name, required this.schedule, this.weight = 1, @JsonKey(name: 'every_weeks') this.everyWeeks = 1, this.id, @JsonKey(name: 'interval_days') this.intervalDays, final  List<int>? weekdays, @JsonKey(name: 'next_due') this.nextDue}): _weekdays = weekdays;
+  const _CleaningTaskInput({required this.name, this.small = false, this.id, this.weekday, @JsonKey(name: 'interval_days') this.intervalDays, @JsonKey(name: 'next_due') this.nextDue});
   factory _CleaningTaskInput.fromJson(Map<String, dynamic> json) => _$CleaningTaskInputFromJson(json);
 
 @override final  String name;
-@override final  TaskSchedule schedule;
-@override@JsonKey() final  int weight;
-@override@JsonKey(name: 'every_weeks') final  int everyWeeks;
+@override@JsonKey() final  bool small;
 /// An existing task of this plan; null or missing adds a task.
 @override final  String? id;
-/// Required for `interval`.
+@override final  int? weekday;
 @override@JsonKey(name: 'interval_days') final  int? intervalDays;
-/// Required for `weekdays`.
- final  List<int>? _weekdays;
-/// Required for `weekdays`.
-@override List<int>? get weekdays {
-  final value = _weekdays;
-  if (value == null) return null;
-  if (_weekdays is EqualUnmodifiableListView) return _weekdays;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(value);
-}
-
-/// Sets the next due date (for `weekdays`: the first matching day on or after it; it also.
-/// starts the week count). Not in the past. Missing: today for a new task; an existing task.
-/// keeps its due date unless its schedule changes.
+/// Sets the next due date (with a weekday: the first such day on or after it, which also.
+/// starts the grid). Not in the past. Missing: today for a new task (or the next weekday);.
+/// an existing task keeps its due date unless its schedule changes.
 ///
 @override@JsonKey(name: 'next_due') final  Date? nextDue;
 
@@ -264,16 +247,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CleaningTaskInput&&(identical(other.name, name) || other.name == name)&&(identical(other.schedule, schedule) || other.schedule == schedule)&&(identical(other.weight, weight) || other.weight == weight)&&(identical(other.everyWeeks, everyWeeks) || other.everyWeeks == everyWeeks)&&(identical(other.id, id) || other.id == id)&&(identical(other.intervalDays, intervalDays) || other.intervalDays == intervalDays)&&const DeepCollectionEquality().equals(other._weekdays, _weekdays)&&(identical(other.nextDue, nextDue) || other.nextDue == nextDue));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CleaningTaskInput&&(identical(other.name, name) || other.name == name)&&(identical(other.small, small) || other.small == small)&&(identical(other.id, id) || other.id == id)&&(identical(other.weekday, weekday) || other.weekday == weekday)&&(identical(other.intervalDays, intervalDays) || other.intervalDays == intervalDays)&&(identical(other.nextDue, nextDue) || other.nextDue == nextDue));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,name,schedule,weight,everyWeeks,id,intervalDays,const DeepCollectionEquality().hash(_weekdays),nextDue);
+int get hashCode => Object.hash(runtimeType,name,small,id,weekday,intervalDays,nextDue);
 
 @override
 String toString() {
-  return 'CleaningTaskInput(name: $name, schedule: $schedule, weight: $weight, everyWeeks: $everyWeeks, id: $id, intervalDays: $intervalDays, weekdays: $weekdays, nextDue: $nextDue)';
+  return 'CleaningTaskInput(name: $name, small: $small, id: $id, weekday: $weekday, intervalDays: $intervalDays, nextDue: $nextDue)';
 }
 
 
@@ -284,7 +267,7 @@ abstract mixin class _$CleaningTaskInputCopyWith<$Res> implements $CleaningTaskI
   factory _$CleaningTaskInputCopyWith(_CleaningTaskInput value, $Res Function(_CleaningTaskInput) _then) = __$CleaningTaskInputCopyWithImpl;
 @override @useResult
 $Res call({
- String name, TaskSchedule schedule, int weight,@JsonKey(name: 'every_weeks') int everyWeeks, String? id,@JsonKey(name: 'interval_days') int? intervalDays, List<int>? weekdays,@JsonKey(name: 'next_due') Date? nextDue
+ String name, bool small, String? id, int? weekday,@JsonKey(name: 'interval_days') int? intervalDays,@JsonKey(name: 'next_due') Date? nextDue
 });
 
 
@@ -301,16 +284,14 @@ class __$CleaningTaskInputCopyWithImpl<$Res>
 
 /// Create a copy of CleaningTaskInput
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? schedule = null,Object? weight = null,Object? everyWeeks = null,Object? id = freezed,Object? intervalDays = freezed,Object? weekdays = freezed,Object? nextDue = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? small = null,Object? id = freezed,Object? weekday = freezed,Object? intervalDays = freezed,Object? nextDue = freezed,}) {
   return _then(_CleaningTaskInput(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,schedule: null == schedule ? _self.schedule : schedule // ignore: cast_nullable_to_non_nullable
-as TaskSchedule,weight: null == weight ? _self.weight : weight // ignore: cast_nullable_to_non_nullable
-as int,everyWeeks: null == everyWeeks ? _self.everyWeeks : everyWeeks // ignore: cast_nullable_to_non_nullable
-as int,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as String?,intervalDays: freezed == intervalDays ? _self.intervalDays : intervalDays // ignore: cast_nullable_to_non_nullable
-as int?,weekdays: freezed == weekdays ? _self._weekdays : weekdays // ignore: cast_nullable_to_non_nullable
-as List<int>?,nextDue: freezed == nextDue ? _self.nextDue : nextDue // ignore: cast_nullable_to_non_nullable
+as String,small: null == small ? _self.small : small // ignore: cast_nullable_to_non_nullable
+as bool,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String?,weekday: freezed == weekday ? _self.weekday : weekday // ignore: cast_nullable_to_non_nullable
+as int?,intervalDays: freezed == intervalDays ? _self.intervalDays : intervalDays // ignore: cast_nullable_to_non_nullable
+as int?,nextDue: freezed == nextDue ? _self.nextDue : nextDue // ignore: cast_nullable_to_non_nullable
 as Date?,
   ));
 }

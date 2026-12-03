@@ -1199,41 +1199,11 @@ abstract class AppLocalizations {
   /// **'Mark as done'**
   String get cleaningMarkDone;
 
-  /// No description provided for @cleaningSomeoneElseDidIt.
-  ///
-  /// In en, this message translates to:
-  /// **'Someone else did it'**
-  String get cleaningSomeoneElseDidIt;
-
-  /// No description provided for @cleaningWhoDidIt.
-  ///
-  /// In en, this message translates to:
-  /// **'Who did it?'**
-  String get cleaningWhoDidIt;
-
   /// No description provided for @cleaningTakeOver.
   ///
   /// In en, this message translates to:
-  /// **'Take it over'**
+  /// **'Take over'**
   String get cleaningTakeOver;
-
-  /// No description provided for @cleaningTakeOverHint.
-  ///
-  /// In en, this message translates to:
-  /// **'It\'s assigned to you instead.'**
-  String get cleaningTakeOverHint;
-
-  /// No description provided for @cleaningHandOver.
-  ///
-  /// In en, this message translates to:
-  /// **'Hand over to someone else'**
-  String get cleaningHandOver;
-
-  /// No description provided for @cleaningHandOverTo.
-  ///
-  /// In en, this message translates to:
-  /// **'Hand over to'**
-  String get cleaningHandOverTo;
 
   /// No description provided for @cleaningUndoDone.
   ///
@@ -1307,60 +1277,6 @@ abstract class AppLocalizations {
   /// **'{n, plural, =1{Every day} other{Every {n} days}}'**
   String cleaningScheduleInterval(int n);
 
-  /// No description provided for @cleaningScheduleWeekdays.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, =1{Weekly on {days}} other{Every {n} weeks on {days}}}'**
-  String cleaningScheduleWeekdays(int n, String days);
-
-  /// No description provided for @cleaningEffort1.
-  ///
-  /// In en, this message translates to:
-  /// **'Very light'**
-  String get cleaningEffort1;
-
-  /// No description provided for @cleaningEffort2.
-  ///
-  /// In en, this message translates to:
-  /// **'Light'**
-  String get cleaningEffort2;
-
-  /// No description provided for @cleaningEffort3.
-  ///
-  /// In en, this message translates to:
-  /// **'Medium'**
-  String get cleaningEffort3;
-
-  /// No description provided for @cleaningEffort4.
-  ///
-  /// In en, this message translates to:
-  /// **'Heavy'**
-  String get cleaningEffort4;
-
-  /// No description provided for @cleaningEffort5.
-  ///
-  /// In en, this message translates to:
-  /// **'Very heavy'**
-  String get cleaningEffort5;
-
-  /// No description provided for @cleaningEffortLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Effort {effort}'**
-  String cleaningEffortLabel(String effort);
-
-  /// No description provided for @cleaningEffortShort.
-  ///
-  /// In en, this message translates to:
-  /// **'effort {effort}'**
-  String cleaningEffortShort(String effort);
-
-  /// No description provided for @cleaningEffortHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Heavier tasks count more. Over time everyone at home ends up with about the same total effort. Days away don\'t count.'**
-  String get cleaningEffortHelp;
-
   /// No description provided for @cleaningModeLabel.
   ///
   /// In en, this message translates to:
@@ -1427,18 +1343,6 @@ abstract class AppLocalizations {
   /// **'When'**
   String get cleaningScheduleLabel;
 
-  /// No description provided for @cleaningScheduleIntervalLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Every N days'**
-  String get cleaningScheduleIntervalLabel;
-
-  /// No description provided for @cleaningScheduleWeekdaysLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'On weekdays'**
-  String get cleaningScheduleWeekdaysLabel;
-
   /// No description provided for @cleaningIntervalLabel.
   ///
   /// In en, this message translates to:
@@ -1451,35 +1355,11 @@ abstract class AppLocalizations {
   /// **'days'**
   String get cleaningIntervalSuffix;
 
-  /// No description provided for @cleaningIntervalHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Counted from the day it was last done.'**
-  String get cleaningIntervalHelp;
-
   /// No description provided for @cleaningIntervalInvalid.
   ///
   /// In en, this message translates to:
   /// **'Enter a number from 1 to 365.'**
   String get cleaningIntervalInvalid;
-
-  /// No description provided for @cleaningWeekdaysMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'Pick at least one day.'**
-  String get cleaningWeekdaysMissing;
-
-  /// No description provided for @cleaningRepeatLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Repeat'**
-  String get cleaningRepeatLabel;
-
-  /// No description provided for @cleaningEveryWeeks.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, =1{Every week} other{Every {n} weeks}}'**
-  String cleaningEveryWeeks(int n);
 
   /// No description provided for @cleaningNextDue.
   ///
@@ -2152,6 +2032,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{who} changed how fixed costs are split'**
   String historyFixedSplitUpdated(String who);
+
+  /// No description provided for @cleaningScheduleWeeksOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Every {day}} other{Every {n} weeks on {day}}}'**
+  String cleaningScheduleWeeksOn(int n, String day);
+
+  /// No description provided for @cleaningScheduleDaysFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Every day from {day}} other{Every {n} days, starting on a {day}}}'**
+  String cleaningScheduleDaysFrom(int n, String day);
+
+  /// No description provided for @cleaningScheduleAfterDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Due again the day after it\'s done} other{Due again {n} days after it\'s done}}'**
+  String cleaningScheduleAfterDone(int n);
+
+  /// No description provided for @cleaningWeekdayBox.
+  ///
+  /// In en, this message translates to:
+  /// **'On a weekday'**
+  String get cleaningWeekdayBox;
+
+  /// No description provided for @cleaningIntervalBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval'**
+  String get cleaningIntervalBox;
+
+  /// No description provided for @cleaningScheduleMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a weekday, an interval, or both.'**
+  String get cleaningScheduleMissing;
+
+  /// No description provided for @cleaningSmallTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Small task'**
+  String get cleaningSmallTask;
+
+  /// No description provided for @cleaningSmallTaskHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Counts a third in the rotation, e.g. taking out the trash.'**
+  String get cleaningSmallTaskHint;
+
+  /// No description provided for @cleaningSmallTag.
+  ///
+  /// In en, this message translates to:
+  /// **'small'**
+  String get cleaningSmallTag;
+
+  /// No description provided for @cleaningDidYouDoIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Did you do it?'**
+  String get cleaningDidYouDoIt;
+
+  /// No description provided for @cleaningYesMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, I did'**
+  String get cleaningYesMe;
+
+  /// No description provided for @cleaningNoItWas.
+  ///
+  /// In en, this message translates to:
+  /// **'No, it was'**
+  String get cleaningNoItWas;
+
+  /// No description provided for @cleaningWasUp.
+  ///
+  /// In en, this message translates to:
+  /// **'was up'**
+  String get cleaningWasUp;
+
+  /// No description provided for @cleaningWhoDoesIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Who does it?'**
+  String get cleaningWhoDoesIt;
+
+  /// No description provided for @cleaningMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Me'**
+  String get cleaningMe;
+
+  /// No description provided for @cleaningOrSomeoneElse.
+  ///
+  /// In en, this message translates to:
+  /// **'Or'**
+  String get cleaningOrSomeoneElse;
+
+  /// No description provided for @cleaningHasItNow.
+  ///
+  /// In en, this message translates to:
+  /// **'has it now'**
+  String get cleaningHasItNow;
 }
 
 class _AppLocalizationsDelegate

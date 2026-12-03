@@ -9,25 +9,19 @@ part of 'cleaning_task_input.dart';
 _CleaningTaskInput _$CleaningTaskInputFromJson(Map<String, dynamic> json) =>
     _CleaningTaskInput(
       name: json['name'] as String,
-      schedule: TaskSchedule.fromJson(json['schedule'] as String),
-      weight: (json['weight'] as num?)?.toInt() ?? 1,
-      everyWeeks: (json['every_weeks'] as num?)?.toInt() ?? 1,
+      small: json['small'] as bool? ?? false,
       id: json['id'] as String?,
+      weekday: (json['weekday'] as num?)?.toInt(),
       intervalDays: (json['interval_days'] as num?)?.toInt(),
-      weekdays: (json['weekdays'] as List<dynamic>?)
-          ?.map((e) => (e as num).toInt())
-          .toList(),
       nextDue: json['next_due'] as String?,
     );
 
 Map<String, dynamic> _$CleaningTaskInputToJson(_CleaningTaskInput instance) =>
     <String, dynamic>{
       'name': instance.name,
-      'schedule': instance.schedule.toJson(),
-      'weight': instance.weight,
-      'every_weeks': instance.everyWeeks,
+      'small': instance.small,
       'id': instance.id,
+      'weekday': instance.weekday,
       'interval_days': instance.intervalDays,
-      'weekdays': instance.weekdays,
       'next_due': instance.nextDue,
     };

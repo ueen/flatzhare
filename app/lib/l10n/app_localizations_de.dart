@@ -677,22 +677,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get cleaningMarkDone => 'Als erledigt markieren';
 
   @override
-  String get cleaningSomeoneElseDidIt => 'Jemand anderes hat\'s gemacht';
-
-  @override
-  String get cleaningWhoDidIt => 'Wer hat\'s gemacht?';
-
-  @override
   String get cleaningTakeOver => 'Übernehmen';
-
-  @override
-  String get cleaningTakeOverHint => 'Die Aufgabe wird dir zugeteilt.';
-
-  @override
-  String get cleaningHandOver => 'An jemand anderen abgeben';
-
-  @override
-  String get cleaningHandOverTo => 'Abgeben an';
 
   @override
   String get cleaningUndoDone => '„Erledigt“ zurücknehmen';
@@ -757,46 +742,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String cleaningScheduleWeekdays(int n, String days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: 'Alle $n Wochen am $days',
-      one: 'Wöchentlich am $days',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get cleaningEffort1 => 'Sehr leicht';
-
-  @override
-  String get cleaningEffort2 => 'Leicht';
-
-  @override
-  String get cleaningEffort3 => 'Mittel';
-
-  @override
-  String get cleaningEffort4 => 'Aufwendig';
-
-  @override
-  String get cleaningEffort5 => 'Sehr aufwendig';
-
-  @override
-  String cleaningEffortLabel(String effort) {
-    return 'Aufwand $effort';
-  }
-
-  @override
-  String cleaningEffortShort(String effort) {
-    return 'Aufwand $effort';
-  }
-
-  @override
-  String get cleaningEffortHelp =>
-      'Aufwendigere Aufgaben zählen mehr. Mit der Zeit haben alle, die da sind, etwa gleich viel gemacht. Tage weg zählen nicht.';
-
-  @override
   String get cleaningModeLabel => 'Wie Aufgaben verteilt werden';
 
   @override
@@ -832,40 +777,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get cleaningScheduleLabel => 'Wann';
 
   @override
-  String get cleaningScheduleIntervalLabel => 'Alle N Tage';
-
-  @override
-  String get cleaningScheduleWeekdaysLabel => 'An Wochentagen';
-
-  @override
   String get cleaningIntervalLabel => 'Alle';
 
   @override
   String get cleaningIntervalSuffix => 'Tage';
 
   @override
-  String get cleaningIntervalHelp =>
-      'Gezählt ab dem Tag, an dem sie zuletzt erledigt wurde.';
-
-  @override
   String get cleaningIntervalInvalid => 'Gib eine Zahl von 1 bis 365 ein.';
-
-  @override
-  String get cleaningWeekdaysMissing => 'Wähle mindestens einen Tag.';
-
-  @override
-  String get cleaningRepeatLabel => 'Wiederholen';
-
-  @override
-  String cleaningEveryWeeks(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: 'Alle $n Wochen',
-      one: 'Jede Woche',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get cleaningNextDue => 'Nächstes Mal fällig';
@@ -1286,4 +1204,81 @@ class AppLocalizationsDe extends AppLocalizations {
   String historyFixedSplitUpdated(String who) {
     return '$who hat geändert, wie die Fixkosten geteilt werden';
   }
+
+  @override
+  String cleaningScheduleWeeksOn(int n, String day) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Alle $n Wochen am $day',
+      one: 'Jeden $day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cleaningScheduleDaysFrom(int n, String day) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Alle $n Tage, ab einem $day',
+      one: 'Jeden Tag ab $day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cleaningScheduleAfterDone(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Wieder fällig $n Tage nach dem Erledigen',
+      one: 'Wieder fällig am Tag nach dem Erledigen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cleaningWeekdayBox => 'An einem Wochentag';
+
+  @override
+  String get cleaningIntervalBox => 'Intervall';
+
+  @override
+  String get cleaningScheduleMissing =>
+      'Wähle einen Wochentag, ein Intervall oder beides.';
+
+  @override
+  String get cleaningSmallTask => 'Kleine Aufgabe';
+
+  @override
+  String get cleaningSmallTaskHint =>
+      'Zählt in der Rotation ein Drittel, z. B. Müll rausbringen.';
+
+  @override
+  String get cleaningSmallTag => 'klein';
+
+  @override
+  String get cleaningDidYouDoIt => 'Hast du\'s gemacht?';
+
+  @override
+  String get cleaningYesMe => 'Ja, ich';
+
+  @override
+  String get cleaningNoItWas => 'Nein, es war';
+
+  @override
+  String get cleaningWasUp => 'war dran';
+
+  @override
+  String get cleaningWhoDoesIt => 'Wer macht\'s?';
+
+  @override
+  String get cleaningMe => 'Ich';
+
+  @override
+  String get cleaningOrSomeoneElse => 'Oder';
+
+  @override
+  String get cleaningHasItNow => 'hat\'s gerade';
 }

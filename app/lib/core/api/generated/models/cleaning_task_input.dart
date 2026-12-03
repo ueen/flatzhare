@@ -5,31 +5,25 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'date.dart';
-import 'task_schedule.dart';
 
 part 'cleaning_task_input.freezed.dart';
 part 'cleaning_task_input.g.dart';
 
+/// Set `weekday`, `interval_days`, or both (see `CleaningTask`).
 @Freezed()
 abstract class CleaningTaskInput with _$CleaningTaskInput {
   const factory CleaningTaskInput({
     required String name,
-    required TaskSchedule schedule,
-    @Default(1) int weight,
-    @JsonKey(name: 'every_weeks') @Default(1) int everyWeeks,
+    @Default(false) bool small,
 
     /// An existing task of this plan; null or missing adds a task.
     String? id,
-
-    /// Required for `interval`.
+    int? weekday,
     @JsonKey(name: 'interval_days') int? intervalDays,
 
-    /// Required for `weekdays`.
-    List<int>? weekdays,
-
-    /// Sets the next due date (for `weekdays`: the first matching day on or after it; it also.
-    /// starts the week count). Not in the past. Missing: today for a new task; an existing task.
-    /// keeps its due date unless its schedule changes.
+    /// Sets the next due date (with a weekday: the first such day on or after it, which also.
+    /// starts the grid). Not in the past. Missing: today for a new task (or the next weekday);.
+    /// an existing task keeps its due date unless its schedule changes.
     ///
     @JsonKey(name: 'next_due') Date? nextDue,
   }) = _CleaningTaskInput;

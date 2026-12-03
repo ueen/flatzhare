@@ -1394,19 +1394,23 @@ final class ApiTest extends TestCase
         self::assertCount(3, $empty['people']);
 
         $plan = self::addPlan($token, ['name' => 'Weekly', 'mode' => 'rotation', 'tasks' => [
-            ['name' => 'Bathroom', 'weight' => 3, 'schedule' => 'interval', 'interval_days' => 7],
-            ['name' => 'Trash', 'schedule' => 'weekdays', 'weekdays' => [4, 1]],
-            ['name' => 'Floors', 'weight' => 2, 'schedule' => 'interval', 'interval_days' => 14, 'next_due' => date('Y-m-d', strtotime('+3 days'))],
+            ['name' => 'Bathroom', 'interval_days' => 7],
+            ['name' => 'Trash', 'small' => true, 'weekday' => 4],
+            ['name' => 'Floors', 'weekday' => 7, 'interval_days' => 14, 'next_due' => date('Y-m-d', strtotime('+3 days'))],
         ]]);
         $tasks = self::tasksByName($plan);
         self::assertSame(['rotation', 1], [$plan['mode'], $plan['version']]);
-        self::assertSame([3, 'interval', 7, [], null, date('Y-m-d'), 'due'], [
-            $tasks['Bathroom']['weight'], $tasks['Bathroom']['schedule'], $tasks['Bathroom']['interval_days'],
-            $tasks['Bathroom']['weekdays'], $tasks['Bathroom']['every_weeks'], $tasks['Bathroom']['due_on'], $tasks['Bathroom']['state'],
+        self::assertSame([false, null, 7, date('Y-m-d'), 'due'], [
+            $tasks['Bathroom']['small'], $tasks['Bathroom']['weekday'], $tasks['Bathroom']['interval_days'],
+            $tasks['Bathroom']['due_on'], $tasks['Bathroom']['state'],
         ]);
-        self::assertSame([1, [1, 4], 1], [$tasks['Trash']['weight'], $tasks['Trash']['weekdays'], $tasks['Trash']['every_weeks']]);
-        self::assertContains((int) date('N', (int) strtotime($tasks['Trash']['due_on'])), [1, 4]);
-        self::assertSame([date('Y-m-d', strtotime('+3 days')), 'upcoming'], [$tasks['Floors']['due_on'], $tasks['Floors']['state']]);
+        self::assertSame([true, 4, null], [$tasks['Trash']['small'], $tasks['Trash']['weekday'], $tasks['Trash']['interval_days']]);
+        self::assertSame(4, (int) date('N', (int) strtotime($tasks['Trash']['due_on'])));
+        // Floors starts on the next Sunday on or after the chosen day.
+        $floorsFrom = new \DateTimeImmutable('+3 days');
+        $floorsDue = $floorsFrom->modify('+' . ((7 - (int) $floorsFrom->format('N')) % 7) . ' days')->format('Y-m-d');
+        self::assertSame([7, 14, $floorsDue], [$tasks['Floors']['weekday'], $tasks['Floors']['interval_days'], $tasks['Floors']['due_on']]);
+        self::assertSame('upcoming', $tasks['Floors']['state']);
         // Every rotation task has someone, and the work is spread out.
         $assignees = array_column($plan['tasks'], 'assignee_id');
         self::assertNotContains(null, $assignees);
@@ -1417,9 +1421,9 @@ final class ApiTest extends TestCase
 
         // Edit: rename, drop Trash, add Kitchen, switch Bathroom to weekly on Saturday.
         $put = ['name' => 'Our plan', 'mode' => 'rotation', 'tasks' => [
-            ['id' => $tasks['Bathroom']['id'], 'name' => 'Bath', 'weight' => 3, 'schedule' => 'weekdays', 'weekdays' => [6]],
-            ['id' => $tasks['Floors']['id'], 'name' => 'Floors', 'weight' => 2, 'schedule' => 'interval', 'interval_days' => 14],
-            ['name' => 'Kitchen', 'schedule' => 'interval', 'interval_days' => 3],
+            ['id' => $tasks['Bathroom']['id'], 'name' => 'Bath', 'weekday' => 6],
+            ['id' => $tasks['Floors']['id'], 'name' => 'Floors', 'weekday' => 7, 'interval_days' => 14],
+            ['name' => 'Kitchen', 'interval_days' => 3, 'small' => true],
         ]];
         $path = '/v1/cleaning/plans/' . $plan['id'];
         $res = self::call('PUT', $path, $put, $token, ['If-Match' => '1']);
@@ -1453,16 +1457,16 @@ final class ApiTest extends TestCase
     {
         [$anna] = self::flatOfThree();
         $token = $anna['token'];
-        $task = ['name' => 'Bath', 'schedule' => 'interval', 'interval_days' => 7];
+        $task = ['name' => 'Bath', 'interval_days' => 7];
         $cases = [
             'name' => ['name' => ' ', 'mode' => 'rotation', 'tasks' => [$task]],
             'mode' => ['name' => 'P', 'mode' => 'chaos', 'tasks' => [$task]],
             'tasks' => ['name' => 'P', 'mode' => 'pool', 'tasks' => []],
-            'tasks[1].name' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [$task, ['name' => '', 'schedule' => 'interval', 'interval_days' => 7]]],
-            'tasks[0].interval_days' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [['name' => 'X', 'schedule' => 'interval', 'interval_days' => 0]]],
-            'tasks[0].weekdays' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [['name' => 'X', 'schedule' => 'weekdays', 'weekdays' => [1, 1]]]],
-            'tasks[0].every_weeks' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [['name' => 'X', 'schedule' => 'weekdays', 'weekdays' => [2], 'every_weeks' => 13]]],
-            'tasks[0].weight' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [$task + ['weight' => 6]]],
+            'tasks[1].name' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [$task, ['name' => '', 'interval_days' => 7]]],
+            'tasks[0].interval_days' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [['name' => 'X', 'interval_days' => 0]]],
+            'tasks[0].weekday' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [['name' => 'X', 'weekday' => 8]]],
+            'tasks[1].interval_days' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [$task, ['name' => 'X']]],
+            'tasks[0].small' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [$task + ['small' => 'yes']]],
             'tasks[0].next_due' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [$task + ['next_due' => date('Y-m-d', strtotime('-1 day'))]]],
             'tasks[0].id' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [$task + ['id' => '01ARZ3NDEKTSV4RRFFQ69G5FAV']]],
         ];
@@ -1479,7 +1483,7 @@ final class ApiTest extends TestCase
         [$anna, $a, $b] = self::flatOfThree();
         $token = $anna['token'];
         $plan = self::addPlan($token, ['name' => 'Weekly', 'mode' => 'rotation', 'tasks' => [
-            ['name' => 'Bathroom', 'weight' => 3, 'schedule' => 'interval', 'interval_days' => 7],
+            ['name' => 'Bathroom', 'interval_days' => 7],
         ]]);
         $task = $plan['tasks'][0];
         $assignee = $task['assignee_id'];
@@ -1513,7 +1517,7 @@ final class ApiTest extends TestCase
     {
         [$anna] = self::flatOfThree();
         $token = $anna['token'];
-        $plan = self::addPlan($token, ['name' => 'P', 'mode' => 'rotation', 'tasks' => [['name' => 'Trash', 'schedule' => 'interval', 'interval_days' => 1]]]);
+        $plan = self::addPlan($token, ['name' => 'P', 'mode' => 'rotation', 'tasks' => [['name' => 'Trash', 'interval_days' => 1]]]);
         $first = self::done($token, $plan['tasks'][0])['tasks'][0];
         $second = self::done($token, $first)['tasks'][0];
         self::assertError(self::call('DELETE', '/v1/cleaning/completions/' . $first['last_completion_id'], null, $token), 409, 'conflict');
@@ -1525,8 +1529,8 @@ final class ApiTest extends TestCase
         [$anna, , $b] = self::flatOfThree();
         $token = $anna['token'];
         $plan = self::addPlan($token, ['name' => 'Pool', 'mode' => 'pool', 'tasks' => [
-            ['name' => 'Kitchen', 'schedule' => 'interval', 'interval_days' => 7],
-            ['name' => 'Bath', 'schedule' => 'interval', 'interval_days' => 7],
+            ['name' => 'Kitchen', 'interval_days' => 7],
+            ['name' => 'Bath', 'interval_days' => 7],
         ]]);
         self::assertSame([null, null], array_column($plan['tasks'], 'assignee_id'));
         $tasks = self::tasksByName($plan);
@@ -1554,9 +1558,9 @@ final class ApiTest extends TestCase
         [$anna, $a, $b, $c] = self::flatOfThree();
         $token = $anna['token'];
         $plan = self::addPlan($token, ['name' => 'P', 'mode' => 'rotation', 'tasks' => [
-            ['name' => 'One', 'schedule' => 'interval', 'interval_days' => 7],
-            ['name' => 'Two', 'schedule' => 'interval', 'interval_days' => 7],
-            ['name' => 'Three', 'schedule' => 'interval', 'interval_days' => 7],
+            ['name' => 'One', 'interval_days' => 7],
+            ['name' => 'Two', 'interval_days' => 7],
+            ['name' => 'Three', 'interval_days' => 7],
         ]]);
         self::assertContains($b, array_column($plan['tasks'], 'assignee_id'));
         $until = date('Y-m-d', strtotime('+10 days'));
@@ -1634,7 +1638,7 @@ final class ApiTest extends TestCase
         [$anna] = self::flatOfThree();
         $token = $anna['token'];
         $cursor = self::changes($token, null)['cursor'];
-        $plan = self::addPlan($token, ['name' => 'P', 'mode' => 'pool', 'tasks' => [['name' => 'Bath', 'schedule' => 'interval', 'interval_days' => 7]]]);
+        $plan = self::addPlan($token, ['name' => 'P', 'mode' => 'pool', 'tasks' => [['name' => 'Bath', 'interval_days' => 7]]]);
         $next = self::changes($token, $cursor);
         self::assertSame(['cleaning'], $next['changed']);
         self::done($token, $plan['tasks'][0]);

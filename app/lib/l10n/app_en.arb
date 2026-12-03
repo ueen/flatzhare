@@ -517,12 +517,7 @@
   "cleaningSetupAction": "Set up plan",
   "cleaningDone": "Done",
   "cleaningMarkDone": "Mark as done",
-  "cleaningSomeoneElseDidIt": "Someone else did it",
-  "cleaningWhoDidIt": "Who did it?",
-  "cleaningTakeOver": "Take it over",
-  "cleaningTakeOverHint": "It's assigned to you instead.",
-  "cleaningHandOver": "Hand over to someone else",
-  "cleaningHandOverTo": "Hand over to",
+  "cleaningTakeOver": "Take over",
   "cleaningUndoDone": "Undo “done”",
   "cleaningNeverDone": "Not done yet",
   "cleaningNobodyHome": "Nobody at home",
@@ -593,39 +588,6 @@
       }
     }
   },
-  "cleaningScheduleWeekdays": "{n, plural, =1{Weekly on {days}} other{Every {n} weeks on {days}}}",
-  "@cleaningScheduleWeekdays": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "days": {
-        "type": "String"
-      }
-    }
-  },
-  "cleaningEffort1": "Very light",
-  "cleaningEffort2": "Light",
-  "cleaningEffort3": "Medium",
-  "cleaningEffort4": "Heavy",
-  "cleaningEffort5": "Very heavy",
-  "cleaningEffortLabel": "Effort {effort}",
-  "@cleaningEffortLabel": {
-    "placeholders": {
-      "effort": {
-        "type": "String"
-      }
-    }
-  },
-  "cleaningEffortShort": "effort {effort}",
-  "@cleaningEffortShort": {
-    "placeholders": {
-      "effort": {
-        "type": "String"
-      }
-    }
-  },
-  "cleaningEffortHelp": "Heavier tasks count more. Over time everyone at home ends up with about the same total effort. Days away don't count.",
   "cleaningModeLabel": "How tasks are shared",
   "cleaningModeRotation": "Rotation",
   "cleaningModePool": "Pool",
@@ -637,22 +599,9 @@
   "cleaningTaskNameHint": "e.g. Clean the bathroom",
   "cleaningTaskNameMissing": "Give the task a name.",
   "cleaningScheduleLabel": "When",
-  "cleaningScheduleIntervalLabel": "Every N days",
-  "cleaningScheduleWeekdaysLabel": "On weekdays",
   "cleaningIntervalLabel": "Every",
   "cleaningIntervalSuffix": "days",
-  "cleaningIntervalHelp": "Counted from the day it was last done.",
   "cleaningIntervalInvalid": "Enter a number from 1 to 365.",
-  "cleaningWeekdaysMissing": "Pick at least one day.",
-  "cleaningRepeatLabel": "Repeat",
-  "cleaningEveryWeeks": "{n, plural, =1{Every week} other{Every {n} weeks}}",
-  "@cleaningEveryWeeks": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "cleaningNextDue": "Next due",
   "cleaningChangeDate": "Change",
   "cleaningSuggestBathroom": "Clean the bathroom",
@@ -976,5 +925,49 @@
         "type": "String"
       }
     }
-  }
+  },
+  "cleaningScheduleWeeksOn": "{n, plural, =1{Every {day}} other{Every {n} weeks on {day}}}",
+  "@cleaningScheduleWeeksOn": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "cleaningScheduleDaysFrom": "{n, plural, =1{Every day from {day}} other{Every {n} days, starting on a {day}}}",
+  "@cleaningScheduleDaysFrom": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "cleaningScheduleAfterDone": "{n, plural, =1{Due again the day after it's done} other{Due again {n} days after it's done}}",
+  "@cleaningScheduleAfterDone": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cleaningWeekdayBox": "On a weekday",
+  "cleaningIntervalBox": "Interval",
+  "cleaningScheduleMissing": "Pick a weekday, an interval, or both.",
+  "cleaningSmallTask": "Small task",
+  "cleaningSmallTaskHint": "Counts a third in the rotation, e.g. taking out the trash.",
+  "cleaningSmallTag": "small",
+  "cleaningDidYouDoIt": "Did you do it?",
+  "cleaningYesMe": "Yes, I did",
+  "cleaningNoItWas": "No, it was",
+  "cleaningWasUp": "was up",
+  "cleaningWhoDoesIt": "Who does it?",
+  "cleaningMe": "Me",
+  "cleaningOrSomeoneElse": "Or",
+  "cleaningHasItNow": "has it now"
 }

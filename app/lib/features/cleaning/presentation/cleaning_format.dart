@@ -49,31 +49,20 @@ String pastDayText(BuildContext context, String today, String ymd) {
   return DateFormat.MMMd(_locale(context)).format(date);
 }
 
-/// "Every 7 days" or "Every 2 weeks on Mon, Thu".
-String scheduleText(
-  BuildContext context, {
-  required TaskSchedule schedule,
-  int? intervalDays,
-  List<int> weekdays = const [],
-  int? everyWeeks,
-}) {
-  final l = AppLocalizations.of(context);
-  if (schedule == TaskSchedule.weekdays) {
-    final days = [
-      for (final d in weekdays) weekdayShort(context, d),
-    ].join(', ');
-    return l.cleaningScheduleWeekdays(everyWeeks ?? 1, days);
-  }
-  return l.cleaningScheduleInterval(intervalDays ?? 7);
-}
+/// `Monday` … `Sunday` for ISO weekday 1 … 7.
+String weekdayLong(BuildContext context, int isoDay) =>
+    DateFormat.EEEE(_locale(context)).format(DateTime.utc(2024, 1, isoDay));
 
-String effortText(AppLocalizations l, int weight) => switch (weight) {
-  1 => l.cleaningEffort1,
-  2 => l.cleaningEffort2,
-  3 => l.cleaningEffort3,
-  4 => l.cleaningEffort4,
-  _ => l.cleaningEffort5,
-};
+/// "Every 7 days", "Every Monday", "Every 2 weeks on Monday" or
+/// "Every 3 days from Monday".
+String scheduleText(BuildContext context, {int? weekday, int? intervalDays}) {
+  final l = AppLocalizations.of(context);
+  if (weekday == null) return l.cleaningScheduleInterval(intervalDays ?? 7);
+  final day = weekdayLong(context, weekday);
+  final n = intervalDays ?? 7;
+  if (n % 7 == 0) return l.cleaningScheduleWeeksOn(n ~/ 7, day);
+  return l.cleaningScheduleDaysFrom(n, day);
+}
 
 String modeText(AppLocalizations l, CleaningMode mode) =>
     mode == CleaningMode.pool ? l.cleaningModePool : l.cleaningModeRotation;

@@ -66,6 +66,11 @@ void main() {
       expect(find.text('Anna (you)'), findsOneWidget);
       expect(find.text('Jonas'), findsOneWidget);
       expect(find.text('In the flat'), findsNWidgets(2));
+      // On = in the flat.
+      expect(
+        tester.widgetList<Switch>(find.byType(Switch)).map((s) => s.value),
+        everyElement(isTrue),
+      );
       expect(
         tester.getTopLeft(find.text('Anna (you)')).dy,
         lessThan(tester.getTopLeft(find.text('Jonas')).dy),
@@ -152,7 +157,8 @@ void main() {
           'Vacuum',
         ],
       );
-      expect(body.tasks.first.weight, 3);
+      expect(body.tasks.first.small, isFalse);
+      expect(body.tasks[2].small, isTrue);
       expect(body.tasks[2].intervalDays, 3);
       expect(find.text('New plan'), findsNothing);
     });
@@ -226,6 +232,79 @@ void main() {
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       verify(() => cleaningRepo.undo('c1')).called(1);
+    });
+
+    testWidgets("Done on someone else's task asks who did it", (tester) async {
+      final task = cleaningTask(
+        'bath',
+        'Clean the bathroom',
+        assigneeId: 'jonas',
+      );
+      final after = cleaningPlan('p', 'Weekly', [
+        cleaningTask('bath', 'Clean the bathroom', state: TaskState.upcoming),
+      ]);
+      when(
+        () => cleaningRepo.complete(task, memberId: any(named: 'memberId')),
+      ).thenAnswer((_) async => after);
+
+      await openCleaning(
+        tester,
+        overview: cleaningOverview(
+          plans: [
+            cleaningPlan('p', 'Weekly', [task]),
+          ],
+        ),
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Did you do it?'), findsOneWidget);
+      // Jonas had it: highlighted.
+      expect(find.text('was up'), findsOneWidget);
+      await tester.tap(find.text('Jonas').last);
+      await tester.pumpAndSettle();
+      verify(() => cleaningRepo.complete(task, memberId: 'jonas')).called(1);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Yes, I did'));
+      await tester.pumpAndSettle();
+      verify(() => cleaningRepo.complete(task, memberId: null)).called(1);
+    });
+
+    testWidgets('the menu has Done and Take over', (tester) async {
+      final task = cleaningTask(
+        'bath',
+        'Clean the bathroom',
+        assigneeId: 'jonas',
+      );
+      when(
+        () => cleaningRepo.assign(task, 'me'),
+      ).thenAnswer((_) async => cleaningPlan('p', 'Weekly', [task]));
+
+      await openCleaning(
+        tester,
+        overview: cleaningOverview(
+          plans: [
+            cleaningPlan('p', 'Weekly', [task]),
+          ],
+        ),
+      );
+      await tester.tap(find.text('Clean the bathroom'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(ListTile),
+        ),
+        findsNWidgets(2),
+      );
+      await tester.tap(find.text('Take over'));
+      await tester.pumpAndSettle();
+      expect(find.text('Who does it?'), findsOneWidget);
+      expect(find.text('has it now'), findsOneWidget);
+      await tester.tap(find.text('Me'));
+      await tester.pumpAndSettle();
+      verify(() => cleaningRepo.assign(task, 'me')).called(1);
     });
 
     testWidgets('pool shows the round and who did what', (tester) async {

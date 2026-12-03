@@ -28,7 +28,7 @@ use function Flatzhare\todo_sort_ms;
 use function Flatzhare\ms_iso;
 use function Flatzhare\ulid;
 use function Flatzhare\weighted_split;
-use function Flatzhare\weekday_occurs;
+use function Flatzhare\grid_start;
 
 use const Flatzhare\WORDS;
 
@@ -311,7 +311,7 @@ final class UnitTest extends TestCase
 
     public function testIntervalSchedule(): void
     {
-        $s = new Schedule('interval', 7, [], 1, '2026-12-01');
+        $s = new Schedule(null, 7, '2026-12-01');
         self::assertSame('2026-12-03', first_due_on($s, '2026-12-03'));
         // Counted from the day it was done, early or late.
         self::assertSame('2026-12-09', next_due_on($s, '2026-12-02', '2026-12-05'));
@@ -320,30 +320,36 @@ final class UnitTest extends TestCase
 
     public function testWeekdaySchedule(): void
     {
-        // Mondays and Thursdays (2026-11-30 is a Monday).
-        $s = new Schedule('weekdays', 0, [1, 4], 1, '2026-11-30');
-        self::assertTrue(weekday_occurs($s, '2026-11-30'));
-        self::assertFalse(weekday_occurs($s, '2026-12-01'));
-        self::assertTrue(weekday_occurs($s, '2026-12-03'));
-        self::assertFalse(weekday_occurs($s, '2026-11-26'), 'not before the anchor');
-        self::assertSame('2026-12-03', first_due_on($s, '2026-12-01'));
-        // Done early (Tuesday) counts for that Thursday; done on Thursday → next Monday either way.
-        self::assertSame('2026-12-07', next_due_on($s, '2026-12-01', '2026-12-03'));
-        self::assertSame('2026-12-07', next_due_on($s, '2026-12-03', '2026-12-03'));
-        // Done late (Friday for Thursday) → the next Monday, not the missed one.
-        self::assertSame('2026-12-07', next_due_on($s, '2026-12-04', '2026-12-03'));
+        // Thursdays (2026-11-30 is a Monday), weekly when no interval is set.
+        $s = new Schedule(4, null, '2026-11-30');
+        self::assertSame('2026-12-03', grid_start($s));
+        self::assertSame('2026-12-03', first_due_on($s, '2026-11-30'));
+        self::assertSame('2026-12-03', first_due_on($s, '2026-12-03'));
+        self::assertSame('2026-12-10', first_due_on($s, '2026-12-04'));
+        // Done early (Tuesday) counts for that Thursday; done on Thursday → the next one.
+        self::assertSame('2026-12-10', next_due_on($s, '2026-12-01', '2026-12-03'));
+        self::assertSame('2026-12-10', next_due_on($s, '2026-12-03', '2026-12-03'));
+        // Done late (Friday for Thursday) → the next Thursday, not the missed one.
+        self::assertSame('2026-12-10', next_due_on($s, '2026-12-04', '2026-12-03'));
+        // An anchor on the weekday itself starts there.
+        self::assertSame('2026-12-03', grid_start(new Schedule(4, null, '2026-12-03')));
     }
 
-    public function testEveryOtherWeek(): void
+    public function testWeekdayAndInterval(): void
     {
-        // Saturdays every 2 weeks, anchored in the week of 2026-11-30.
-        $s = new Schedule('weekdays', 0, [6], 2, '2026-12-02');
-        self::assertSame('2026-12-05', first_due_on($s, '2026-12-02'));
-        self::assertFalse(weekday_occurs($s, '2026-12-12'));
-        self::assertSame('2026-12-19', next_due_on($s, '2026-12-05', '2026-12-05'));
-        self::assertSame('2026-12-19', first_due_on($s, '2026-12-06'));
+        // Start on a Sunday, then every 14 days (anchored mid-week).
+        $s = new Schedule(7, 14, '2026-12-02');
+        self::assertSame('2026-12-06', first_due_on($s, '2026-12-02'));
+        self::assertSame('2026-12-20', next_due_on($s, '2026-12-06', '2026-12-06'));
+        self::assertSame('2026-12-20', first_due_on($s, '2026-12-07'));
         // Over a year boundary.
-        self::assertSame('2027-01-02', first_due_on($s, '2026-12-20'));
+        self::assertSame('2027-01-03', first_due_on($s, '2026-12-21'));
+        // Every 3 days from a Monday: the grid drifts off the weekday, as asked.
+        $t = new Schedule(1, 3, '2026-11-30');
+        self::assertSame('2026-12-03', next_due_on($t, '2026-11-30', '2026-11-30'));
+        self::assertSame('2026-12-06', next_due_on($t, '2026-12-05', '2026-12-03'));
+        self::assertTrue($s->sameRule(new Schedule(7, 14, '2027-01-01')));
+        self::assertFalse($s->sameRule(new Schedule(7, null, '2026-12-02')));
     }
 
     public function testTaskState(): void
@@ -388,7 +394,7 @@ final class UnitTest extends TestCase
     }
 
     /**
-     * 4 people, 5 tasks of different effort, 8 weeks; D is away for days 14–27. Runs the same
+     * 4 people, 5 tasks (one small, a mix of intervals and weekdays), 8 weeks; D is away for days 14–27. Runs the same
      * rules as the API: assign ahead to whoever is home on the due date, done on the due date.
      */
     public function testRotationSimulationIsFair(): void
@@ -397,8 +403,9 @@ final class UnitTest extends TestCase
         $home = static fn(string $m, int $day): bool => $m !== 'D' || $day < 14 || $day > 27;
         $start = '2026-01-05';
         $tasks = [];
-        foreach ([['bath', 3, 7], ['kitchen', 2, 7], ['trash', 1, 3], ['vacuum', 2, 7], ['floors', 2, 14]] as [$id, $w, $n]) {
-            $tasks[$id] = ['w' => $w, 's' => new Schedule('interval', $n, [], 1, $start), 'due' => $start, 'who' => null];
+        foreach ([['bath', 3, null, 7], ['kitchen', 3, 1, null], ['trash', 1, 4, 3], ['vacuum', 3, null, 7], ['floors', 3, 6, 14]] as [$id, $w, $wd, $n]) {
+            $s = new Schedule($wd, $n, $start);
+            $tasks[$id] = ['w' => $w, 's' => $s, 'due' => first_due_on($s, $start), 'who' => null];
         }
         $completions = [];
         /** @var array<string, array<string, string>> $lastDone task => member => last day done */

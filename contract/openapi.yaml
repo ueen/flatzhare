@@ -800,7 +800,8 @@ paths:
 
         **Rotation** plans: each task has an assignee, picked by the fairness rule: the member who
         is home on the due date and has done the least effort compared with their fair share
-        (weights of all tasks done in the flat while they were home, divided among who was home).
+        (all tasks done in the flat while they were home, divided among who was home; a small task
+        counts a third).
         Ties go to the member who did this task longest ago. An overdue task stays with its
         assignee; anyone can still do it, and the effort counts for whoever did it.
 
@@ -2039,13 +2040,6 @@ components:
       description: "`rotation`: the app assigns each task fairly. `pool`: members pick and tick tasks."
       enum: [rotation, pool]
 
-    TaskSchedule:
-      type: string
-      description: |
-        `interval`: due `interval_days` after it was last done. `weekdays`: due on `weekdays`
-        (1 = Monday … 7 = Sunday) every `every_weeks` weeks.
-      enum: [interval, weekdays]
-
     TaskState:
       type: string
       description: |
@@ -2055,30 +2049,28 @@ components:
 
     CleaningTask:
       type: object
-      required: [id, name, weight, schedule, interval_days, weekdays, every_weeks, due_on, state, assignee_id, last_done_on, last_done_by, last_completion_id, version]
+      description: |
+        When it is due: with only `interval_days`, that many days after it was last done. With only
+        `weekday`, every week on that day. With both, on a fixed grid that starts on that weekday
+        and steps `interval_days` days (e.g. Sunday, then every 14 days).
+      required: [id, name, small, weekday, interval_days, due_on, state, assignee_id, last_done_on, last_done_by, last_completion_id, version]
       properties:
         id:
           type: string
         name:
           type: string
-        weight:
-          type: integer
+        small:
+          type: boolean
+          description: A quick task; counts a third of a normal one for fairness.
+        weekday:
+          type: [integer, 'null']
           minimum: 1
-          maximum: 5
-          description: Effort (1 = quick, 5 = big job). Drives fairness; the app shows it only in the plan editor.
-        schedule:
-          $ref: '#/components/schemas/TaskSchedule'
+          maximum: 7
+          description: ISO weekday (1 = Monday … 7 = Sunday).
         interval_days:
           type: [integer, 'null']
-          description: For `interval`.
-        weekdays:
-          type: array
-          description: For `weekdays`; ISO weekdays, ascending. Empty for `interval`.
-          items:
-            type: integer
-        every_weeks:
-          type: [integer, 'null']
-          description: For `weekdays`.
+          minimum: 1
+          maximum: 365
         due_on:
           $ref: '#/components/schemas/Date'
         state:
@@ -2147,7 +2139,8 @@ components:
 
     CleaningTaskInput:
       type: object
-      required: [name, schedule]
+      description: Set `weekday`, `interval_days`, or both (see `CleaningTask`).
+      required: [name]
       properties:
         id:
           type: [string, 'null']
@@ -2156,39 +2149,23 @@ components:
           type: string
           minLength: 1
           maxLength: 60
-        weight:
-          type: integer
+        small:
+          type: boolean
+          default: false
+        weekday:
+          type: [integer, 'null']
           minimum: 1
-          maximum: 5
-          default: 1
-        schedule:
-          $ref: '#/components/schemas/TaskSchedule'
+          maximum: 7
         interval_days:
-          type: integer
+          type: [integer, 'null']
           minimum: 1
           maximum: 365
-          description: Required for `interval`.
-        weekdays:
-          type: array
-          description: Required for `weekdays`.
-          minItems: 1
-          maxItems: 7
-          uniqueItems: true
-          items:
-            type: integer
-            minimum: 1
-            maximum: 7
-        every_weeks:
-          type: integer
-          minimum: 1
-          maximum: 12
-          default: 1
         next_due:
           $ref: '#/components/schemas/Date'
           description: |
-            Sets the next due date (for `weekdays`: the first matching day on or after it; it also
-            starts the week count). Not in the past. Missing: today for a new task; an existing task
-            keeps its due date unless its schedule changes.
+            Sets the next due date (with a weekday: the first such day on or after it, which also
+            starts the grid). Not in the past. Missing: today for a new task (or the next weekday);
+            an existing task keeps its due date unless its schedule changes.
 
     CleaningPlanRequest:
       type: object

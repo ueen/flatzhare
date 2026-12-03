@@ -610,6 +610,19 @@ function migrations(): array
             'UPDATE expenses SET deleted_at = updated_at, version = version + 1
              WHERE fixed_cost_id IS NOT NULL AND deleted_at IS NULL',
         ],
+        11 => [
+            // Putzplan v2: a task is due on a weekday, every N days, or both (start on that
+            // weekday, then every N days). Weekday tasks keep their first weekday; "every N weeks"
+            // becomes N × 7 days. Effort is now only normal (3) or small (1, a third), so all
+            // tasks and past completions count as normal. cleaning_tasks.schedule is still
+            // written for older rows; weekdays and every_weeks are no longer used.
+            'ALTER TABLE cleaning_tasks ADD COLUMN weekday INTEGER NULL',
+            "UPDATE cleaning_tasks SET weekday = SUBSTR(weekdays, 1, 1) + 0,
+                interval_days = CASE WHEN every_weeks > 1 THEN every_weeks * 7 ELSE NULL END
+             WHERE schedule = 'weekdays'",
+            'UPDATE cleaning_tasks SET weight = 3',
+            'UPDATE cleaning_completions SET weight = 3',
+        ],
     ];
 }
 
@@ -2833,35 +2846,41 @@ function delete_settlement(Ctx $ctx, array $params): Response
 // ---------------------------------------------------------------------------- cleaning (Putzplan)
 
 const CLEANING_MODES = ['rotation', 'pool'];
-const CLEANING_SCHEDULES = ['interval', 'weekdays'];
+/** Fairness weight of a normal task; a small one counts a third. */
+const TASK_WEIGHT = 3;
+const TASK_WEIGHT_SMALL = 1;
 const CLEANING_MAX_PLANS = 10;
 const CLEANING_MAX_TASKS = 30;
 const TALLY_PERIODS = ['week', 'month'];
 const TALLY_MAX = 20;
 
-/** When a task is due: every N days after it was done, or on fixed weekdays every N weeks. */
+/**
+ * When a task is due. Interval only: N days after it was last done. Weekday only: every week on
+ * that day. Both: on a fixed grid that starts on that weekday (on or after the anchor) and
+ * steps N days.
+ */
 final readonly class Schedule
 {
-    /** @param list<int> $weekdays ISO weekdays (1 = Monday), ascending */
     public function __construct(
-        public string $kind,
-        public int $intervalDays,
-        public array $weekdays,
-        public int $everyWeeks,
+        public ?int $weekday,
+        public ?int $intervalDays,
         public string $anchorOn,
     ) {}
 
     public function withAnchor(string $anchorOn): self
     {
-        return new self($this->kind, $this->intervalDays, $this->weekdays, $this->everyWeeks, $anchorOn);
+        return new self($this->weekday, $this->intervalDays, $anchorOn);
     }
 
     public function sameRule(self $other): bool
     {
-        return $this->kind === $other->kind
-            && ($this->kind === 'interval'
-                ? $this->intervalDays === $other->intervalDays
-                : $this->weekdays === $other->weekdays && $this->everyWeeks === $other->everyWeeks);
+        return $this->weekday === $other->weekday && $this->intervalDays === $other->intervalDays;
+    }
+
+    /** Days between due dates on the grid (weekday tasks only). */
+    public function step(): int
+    {
+        return $this->intervalDays ?? 7;
     }
 }
 
@@ -2895,42 +2914,38 @@ function week_monday(string $date): string
     return add_days($date, 1 - iso_weekday($date));
 }
 
-/** Whether a weekday task falls on $date: right weekday, and a multiple of N weeks after the anchor's week. */
-function weekday_occurs(Schedule $s, string $date): bool
+/** The first day of a weekday task's grid: its weekday, on or after the anchor. */
+function grid_start(Schedule $s): string
 {
-    if ($date < $s->anchorOn || !in_array(iso_weekday($date), $s->weekdays, true)) {
-        return false;
-    }
-    $weeks = intdiv(days_between(week_monday($s->anchorOn), week_monday($date)), 7);
+    $weekday = $s->weekday ?? iso_weekday($s->anchorOn);
 
-    return $weeks % max(1, $s->everyWeeks) === 0;
+    return add_days($s->anchorOn, ($weekday - iso_weekday($s->anchorOn) + 7) % 7);
 }
 
-/** The first due date on or after $from. */
+/** The first due date on or after $from: $from itself for interval tasks, else the next grid day. */
 function first_due_on(Schedule $s, string $from): string
 {
-    if ($s->kind === 'interval' || $s->weekdays === []) {
+    if ($s->weekday === null) {
         return $from;
     }
-    $date = max($from, $s->anchorOn);
-    for ($i = 0; $i < 7 * ($s->everyWeeks + 1); $i++) {
-        if (weekday_occurs($s, $date)) {
-            return $date;
-        }
-        $date = add_days($date, 1);
+    $start = grid_start($s);
+    if ($from <= $start) {
+        return $start;
     }
+    $step = $s->step();
+    $steps = intdiv(days_between($start, $from) + $step - 1, $step);
 
-    return $date;
+    return add_days($start, $steps * $step);
 }
 
 /**
  * The next due date after a task was done on $doneOn while it was due on $dueOn. Interval tasks
- * count from the day they were done; weekday tasks go to the next matching day after both.
+ * count from the day they were done; weekday tasks go to the next grid day after both.
  */
 function next_due_on(Schedule $s, string $doneOn, string $dueOn): string
 {
-    if ($s->kind === 'interval') {
-        return add_days($doneOn, $s->intervalDays);
+    if ($s->weekday === null) {
+        return add_days($doneOn, $s->intervalDays ?? 7);
     }
 
     return first_due_on($s, add_days(max($doneOn, $dueOn), 1));
@@ -2997,24 +3012,12 @@ function task_state(string $mode, int $round, ?int $doneRound, string $dueOn, st
     return $today < $dueOn ? 'upcoming' : ($today === $dueOn ? 'due' : 'overdue');
 }
 
-/** @return list<int> */
-function decode_weekdays(mixed $value): array
-{
-    if ($value === null || $value === '') {
-        return [];
-    }
-
-    return array_map(intval(...), explode(',', as_string($value)));
-}
-
 /** @param array<string, mixed> $row a cleaning_tasks row */
 function task_schedule(array $row): Schedule
 {
     return new Schedule(
-        as_string($row['schedule']),
-        $row['interval_days'] === null ? 0 : as_int($row['interval_days']),
-        decode_weekdays($row['weekdays']),
-        $row['every_weeks'] === null ? 1 : as_int($row['every_weeks']),
+        $row['weekday'] === null ? null : as_int($row['weekday']),
+        $row['interval_days'] === null ? null : as_int($row['interval_days']),
         as_string($row['anchor_on']),
     );
 }
@@ -3146,11 +3149,9 @@ function cleaning_task_json(array $row, array $plan, string $today): array
     return [
         'id' => as_string($row['id']),
         'name' => as_string($row['name']),
-        'weight' => as_int($row['weight']),
-        'schedule' => $s->kind,
-        'interval_days' => $s->kind === 'interval' ? $s->intervalDays : null,
-        'weekdays' => $s->kind === 'weekdays' ? $s->weekdays : [],
-        'every_weeks' => $s->kind === 'weekdays' ? $s->everyWeeks : null,
+        'small' => as_int($row['weight']) < TASK_WEIGHT,
+        'weekday' => $s->weekday,
+        'interval_days' => $s->intervalDays,
         'due_on' => $dueOn,
         'state' => task_state(
             as_string($plan['mode']),
@@ -3309,7 +3310,7 @@ function within(string $prefix, Closure $read): mixed
 /**
  * @param array<string, mixed> $body a CleaningPlanRequest
  * @param list<string> $existingTaskIds the plan's current tasks (empty for a new plan)
- * @return array{name: string, mode: string, tasks: list<array{id: ?string, name: string, weight: int, schedule: Schedule, next_due: ?string}>}
+ * @return array{name: string, mode: string, tasks: list<array{id: ?string, name: string, small: bool, schedule: Schedule, next_due: ?string}>}
  */
 function cleaning_plan_input(Ctx $ctx, array $body, array $existingTaskIds): array
 {
@@ -3341,28 +3342,14 @@ function cleaning_plan_input(Ctx $ctx, array $body, array $existingTaskIds): arr
                 }
                 $seen[$id] = true;
             }
-            $kind = body_enum($item, 'schedule', CLEANING_SCHEDULES);
-            $interval = 0;
-            $weekdays = [];
-            $everyWeeks = 1;
-            if ($kind === 'interval') {
-                $interval = body_int($item, 'interval_days', 1, 365, null);
-            } else {
-                $days = $item['weekdays'] ?? null;
-                if (!is_array($days) || $days === [] || !array_is_list($days)) {
-                    throw invalid('weekdays', 'Pick at least one weekday.');
-                }
-                foreach ($days as $d) {
-                    if (!is_int($d) || $d < 1 || $d > 7) {
-                        throw invalid('weekdays', 'weekdays must be numbers from 1 (Monday) to 7 (Sunday).');
-                    }
-                }
-                if (count(array_unique($days)) !== count($days)) {
-                    throw invalid('weekdays', 'Each weekday may appear only once.');
-                }
-                sort($days);
-                $weekdays = $days;
-                $everyWeeks = body_int($item, 'every_weeks', 1, 12, 1);
+            $weekday = ($item['weekday'] ?? null) === null ? null : body_int($item, 'weekday', 1, 7, null);
+            $interval = ($item['interval_days'] ?? null) === null ? null : body_int($item, 'interval_days', 1, 365, null);
+            if ($weekday === null && $interval === null) {
+                throw invalid('interval_days', 'Set a weekday, an interval, or both.');
+            }
+            $small = $item['small'] ?? false;
+            if (!is_bool($small)) {
+                throw invalid('small', 'small must be true or false.');
             }
             $nextDue = body_date($item, 'next_due');
             if ($nextDue !== null && $nextDue < $today) {
@@ -3372,8 +3359,8 @@ function cleaning_plan_input(Ctx $ctx, array $body, array $existingTaskIds): arr
             return [
                 'id' => $id,
                 'name' => (string) body_name($item, 'name', 60, true),
-                'weight' => body_int($item, 'weight', 1, 5, 1),
-                'schedule' => new Schedule($kind, $interval, $weekdays, $everyWeeks, $today),
+                'small' => $small,
+                'schedule' => new Schedule($weekday, $interval, $today),
                 'next_due' => $nextDue,
             ];
         });
@@ -3385,7 +3372,7 @@ function cleaning_plan_input(Ctx $ctx, array $body, array $existingTaskIds): arr
 /**
  * Inserts or updates the tasks of a plan in the given order and removes the ones left out.
  *
- * @param list<array{id: ?string, name: string, weight: int, schedule: Schedule, next_due: ?string}> $tasks
+ * @param list<array{id: ?string, name: string, small: bool, schedule: Schedule, next_due: ?string}> $tasks
  */
 function save_plan_tasks(Ctx $ctx, string $planId, string $mode, array $tasks): void
 {
@@ -3402,11 +3389,12 @@ function save_plan_tasks(Ctx $ctx, string $planId, string $mode, array $tasks): 
         $s = $t['schedule'];
         $columns = [
             'name' => $t['name'],
-            'weight' => $t['weight'],
-            'schedule' => $s->kind,
-            'interval_days' => $s->kind === 'interval' ? $s->intervalDays : null,
-            'weekdays' => $s->kind === 'weekdays' ? implode(',', $s->weekdays) : null,
-            'every_weeks' => $s->kind === 'weekdays' ? $s->everyWeeks : null,
+            'weight' => $t['small'] ? TASK_WEIGHT_SMALL : TASK_WEIGHT,
+            'schedule' => $s->weekday === null ? 'interval' : 'weekdays',
+            'weekday' => $s->weekday,
+            'interval_days' => $s->intervalDays,
+            'weekdays' => null,
+            'every_weeks' => null,
             'position' => $position,
         ];
         $row = $t['id'] === null ? null : ($existing[$t['id']] ?? null);
@@ -3429,8 +3417,8 @@ function save_plan_tasks(Ctx $ctx, string $planId, string $mode, array $tasks): 
             $columns += ['anchor_on' => $anchor, 'due_on' => first_due_on($s->withAnchor($anchor), $anchor)];
         } elseif (!$old->sameRule($s)) {
             $lastDone = $row['last_done_on'] === null ? null : as_string($row['last_done_on']);
-            $due = $s->kind === 'interval'
-                ? ($lastDone === null ? $today : max($today, add_days($lastDone, $s->intervalDays)))
+            $due = $s->weekday === null
+                ? ($lastDone === null ? $today : max($today, add_days($lastDone, $s->intervalDays ?? 7)))
                 : first_due_on($s->withAnchor($today), $today);
             $columns += ['anchor_on' => $today, 'due_on' => $due];
         }
@@ -3451,12 +3439,17 @@ function save_plan_tasks(Ctx $ctx, string $planId, string $mode, array $tasks): 
 }
 
 /**
- * @param list<array{id: ?string, name: string, weight: int, schedule: Schedule, next_due: ?string}> $tasks
- * @return list<array{name: string, weight: int, schedule: string}>
+ * @param list<array{id: ?string, name: string, small: bool, schedule: Schedule, next_due: ?string}> $tasks
+ * @return list<array{name: string, small: bool, weekday: ?int, interval_days: ?int}>
  */
 function plan_audit(array $tasks): array
 {
-    return array_map(static fn(array $t): array => ['name' => $t['name'], 'weight' => $t['weight'], 'schedule' => $t['schedule']->kind], $tasks);
+    return array_map(static fn(array $t): array => [
+        'name' => $t['name'],
+        'small' => $t['small'],
+        'weekday' => $t['schedule']->weekday,
+        'interval_days' => $t['schedule']->intervalDays,
+    ], $tasks);
 }
 
 function create_cleaning_plan(Ctx $ctx): Response

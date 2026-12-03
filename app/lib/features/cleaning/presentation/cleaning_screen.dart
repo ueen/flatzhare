@@ -24,7 +24,7 @@ class CleaningScreen extends ConsumerStatefulWidget {
   ConsumerState<CleaningScreen> createState() => _CleaningScreenState();
 }
 
-enum _TaskAction { done, doneBy, takeOver, handOver, undo, editPlan }
+enum _TaskAction { done, reassign, undo }
 
 class _CleaningScreenState extends ConsumerState<CleaningScreen> {
   /// Members or tasks with a request in flight.
@@ -106,32 +106,63 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
   Future<void> _assign(CleaningTask task, String memberId) =>
       _run(task.id, () => _repo.assign(task, memberId));
 
-  Future<String?> _pickMember(
-    String title,
-    List<Member> members,
+  /// "Did you do it?": me, or one of the others, with the one whose turn it
+  /// was highlighted. Then the task is done for whoever was picked.
+  Future<void> _doneBy(
+    CleaningTask task,
+    FlatState flat,
     CleaningNames names,
-  ) => showDialog<String>(
-    context: context,
-    builder: (context) => SimpleDialog(
-      title: Text(title),
-      children: [
-        for (final m in members)
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, m.id),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  _Initial(name: m.name, size: 32),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(names.labelled(m.id))),
-                ],
-              ),
-            ),
-          ),
-      ],
-    ),
-  );
+  ) async {
+    final assignee = task.assigneeId;
+    final id = await showDialog<String>(
+      context: context,
+      builder: (context) => _WhoDialog(
+        title: AppLocalizations.of(context).cleaningDidYouDoIt,
+        meLabel: AppLocalizations.of(context).cleaningYesMe,
+        othersLabel: AppLocalizations.of(context).cleaningNoItWas,
+        highlightHint: AppLocalizations.of(context).cleaningWasUp,
+        meId: flat.meId,
+        members: flat.members,
+        highlightId: assignee,
+        names: names,
+      ),
+    );
+    if (id != null) await _complete(task, by: id == flat.meId ? null : id);
+  }
+
+  /// The Done button: straight away for my own (or nobody's) task, else ask
+  /// who did it.
+  Future<void> _done(CleaningTask task, FlatState flat, CleaningNames names) {
+    final assignee = task.assigneeId;
+    if (assignee == null || assignee == flat.meId) return _complete(task);
+    return _doneBy(task, flat, names);
+  }
+
+  /// "Übernehmen": who does it next time, me or someone else at home.
+  Future<void> _reassign(
+    CleaningTask task,
+    FlatState flat,
+    CleaningNames names,
+  ) async {
+    final l = AppLocalizations.of(context);
+    final id = await showDialog<String>(
+      context: context,
+      builder: (context) => _WhoDialog(
+        title: l.cleaningWhoDoesIt,
+        meLabel: l.cleaningMe,
+        othersLabel: l.cleaningOrSomeoneElse,
+        highlightHint: l.cleaningHasItNow,
+        meId: flat.meId,
+        members: [
+          for (final m in flat.members)
+            if (m.status != MemberStatus.away) m,
+        ],
+        highlightId: task.assigneeId,
+        names: names,
+      ),
+    );
+    if (id != null && id != task.assigneeId) await _assign(task, id);
+  }
 
   Future<void> _taskActions(
     CleaningPlan plan,
@@ -157,28 +188,13 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
       ),
     );
     if (action == null || !mounted) return;
-    final home = [
-      for (final m in flat.members)
-        if (m.status != MemberStatus.away) m,
-    ];
     switch (action) {
       case _TaskAction.done:
-        await _complete(task);
-      case _TaskAction.doneBy:
-        final id = await _pickMember(l.cleaningWhoDidIt, flat.members, names);
-        if (id != null) await _complete(task, by: id);
-      case _TaskAction.takeOver:
-        await _assign(task, flat.meId);
-      case _TaskAction.handOver:
-        final id = await _pickMember(l.cleaningHandOverTo, [
-          for (final m in home)
-            if (m.id != task.assigneeId) m,
-        ], names);
-        if (id != null) await _assign(task, id);
+        await _doneBy(task, flat, names);
+      case _TaskAction.reassign:
+        await _reassign(task, flat, names);
       case _TaskAction.undo:
         await _undo(task);
-      case _TaskAction.editPlan:
-        if (mounted) await openPlanEditor(context, today: o.today, plan: plan);
     }
   }
 
@@ -282,7 +298,7 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
             names: names,
             busy: _busy,
             onEdit: () => openPlanEditor(context, today: o.today, plan: plan),
-            onDone: _complete,
+            onDone: (task) => _done(task, flat, names),
             onUndo: _undo,
             onTap: (task) => _taskActions(plan, task, flat, o),
           ),
@@ -726,10 +742,8 @@ class _TaskActionsSheet extends StatelessWidget {
         : l.cleaningNeverDone;
     final schedule = scheduleText(
       context,
-      schedule: task.schedule,
+      weekday: task.weekday,
       intervalDays: task.intervalDays,
-      weekdays: task.weekdays,
-      everyWeeks: task.everyWeeks,
     );
     void pick(_TaskAction a) => Navigator.pop(context, a);
 
@@ -755,46 +769,125 @@ class _TaskActionsSheet extends StatelessWidget {
               ],
             ),
           ),
-          if (!doneThisRound) ...[
+          if (!doneThisRound)
             ListTile(
               leading: const Icon(Icons.check_circle_outline),
-              title: Text(l.cleaningMarkDone),
+              title: Text(l.cleaningDone),
               onTap: () => pick(_TaskAction.done),
-            ),
-            ListTile(
-              leading: const Icon(Icons.group_outlined),
-              title: Text(l.cleaningSomeoneElseDidIt),
-              onTap: () => pick(_TaskAction.doneBy),
-            ),
-          ],
-          if (rotation && task.assigneeId != names.meId)
-            ListTile(
-              leading: const Icon(Icons.front_hand_outlined),
-              title: Text(l.cleaningTakeOver),
-              subtitle: Text(l.cleaningTakeOverHint),
-              onTap: () => pick(_TaskAction.takeOver),
             ),
           if (rotation)
             ListTile(
-              leading: const Icon(Icons.forward_outlined),
-              title: Text(l.cleaningHandOver),
-              onTap: () => pick(_TaskAction.handOver),
+              leading: const Icon(Icons.swap_horiz),
+              title: Text(l.cleaningTakeOver),
+              onTap: () => pick(_TaskAction.reassign),
             ),
-          if (task.lastCompletionId != null && by != null && on != null)
+          // Only for a slip of the finger: today's tick can be taken back.
+          if (task.lastCompletionId != null && on == today)
             ListTile(
               leading: const Icon(Icons.undo),
               title: Text(l.cleaningUndoDone),
               subtitle: Text(last),
               onTap: () => pick(_TaskAction.undo),
             ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.tune),
-            title: Text(l.cleaningPlanEdit),
-            onTap: () => pick(_TaskAction.editPlan),
-          ),
         ],
       ),
+    );
+  }
+}
+
+/// Picks a member: a big button for me, then the others, the one whose turn
+/// it is highlighted.
+class _WhoDialog extends StatelessWidget {
+  const _WhoDialog({
+    required this.title,
+    required this.meLabel,
+    required this.othersLabel,
+    required this.highlightHint,
+    required this.meId,
+    required this.members,
+    required this.highlightId,
+    required this.names,
+  });
+
+  final String title;
+  final String meLabel;
+  final String othersLabel;
+  final String highlightHint;
+  final String meId;
+  final List<Member> members;
+  final String? highlightId;
+  final CleaningNames names;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final others =
+        [
+          for (final m in members)
+            if (m.id != meId) m,
+        ]..sort((a, b) {
+          if (a.id == highlightId) return -1;
+          if (b.id == highlightId) return 1;
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        });
+    final meHighlighted = highlightId == meId;
+    return AlertDialog(
+      title: Text(title),
+      contentPadding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: () => Navigator.pop(context, meId),
+              icon: const Icon(Icons.check),
+              label: Text(
+                meHighlighted ? '$meLabel ($highlightHint)' : meLabel,
+              ),
+            ),
+            if (others.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 16, 8, 4),
+                child: Text(
+                  othersLabel,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              for (final m in others)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    tileColor: m.id == highlightId
+                        ? scheme.secondaryContainer
+                        : null,
+                    leading: _Initial(
+                      name: m.name,
+                      size: 32,
+                      highlight: m.id == highlightId,
+                    ),
+                    title: Text(m.name),
+                    subtitle: m.id == highlightId ? Text(highlightHint) : null,
+                    onTap: () => Navigator.pop(context, m.id),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+        ),
+      ],
     );
   }
 }
@@ -825,7 +918,8 @@ class _PresenceTile extends StatelessWidget {
       ),
       title: Text(isMe ? '${member.name} (${l.memberYou})' : member.name),
       subtitle: Text(away ? awayLabel(context, member) : l.cleaningPresent),
-      value: away,
+      // On = in the flat and in the rotation.
+      value: !away,
       onChanged: busy ? null : (_) => onToggle(),
     );
   }
