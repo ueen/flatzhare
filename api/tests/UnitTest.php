@@ -6,16 +6,25 @@ namespace Flatzhare\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Flatzhare\Schedule;
 
+use function Flatzhare\add_days;
 use function Flatzhare\away_expired;
+use function Flatzhare\cleaning_balances;
 use function Flatzhare\equal_split;
+use function Flatzhare\first_due_on;
 use function Flatzhare\new_code;
 use function Flatzhare\new_token;
+use function Flatzhare\next_due_on;
 use function Flatzhare\next_period;
 use function Flatzhare\normalize_code;
 use function Flatzhare\period_keys;
+use function Flatzhare\pick_assignee;
 use function Flatzhare\settle_up;
+use function Flatzhare\tally_period;
+use function Flatzhare\task_state;
 use function Flatzhare\ulid;
+use function Flatzhare\weekday_occurs;
 
 use const Flatzhare\WORDS;
 
@@ -152,5 +161,157 @@ final class UnitTest extends TestCase
         self::assertSame('2027-06', next_period('2024-06', 12, '2026-11'));
         self::assertSame('2027-03', next_period('2027-03', 1, '2026-11'));
         self::assertSame('2027-01', next_period('2026-12', 1, '2026-12'));
+    }
+
+    // ------------------------------------------------------------------ cleaning
+
+    public function testIntervalSchedule(): void
+    {
+        $s = new Schedule('interval', 7, [], 1, '2026-12-01');
+        self::assertSame('2026-12-03', first_due_on($s, '2026-12-03'));
+        // Counted from the day it was done, early or late.
+        self::assertSame('2026-12-09', next_due_on($s, '2026-12-02', '2026-12-05'));
+        self::assertSame('2026-12-17', next_due_on($s, '2026-12-10', '2026-12-05'));
+    }
+
+    public function testWeekdaySchedule(): void
+    {
+        // Mondays and Thursdays (2026-11-30 is a Monday).
+        $s = new Schedule('weekdays', 0, [1, 4], 1, '2026-11-30');
+        self::assertTrue(weekday_occurs($s, '2026-11-30'));
+        self::assertFalse(weekday_occurs($s, '2026-12-01'));
+        self::assertTrue(weekday_occurs($s, '2026-12-03'));
+        self::assertFalse(weekday_occurs($s, '2026-11-26'), 'not before the anchor');
+        self::assertSame('2026-12-03', first_due_on($s, '2026-12-01'));
+        // Done early (Tuesday) counts for that Thursday; done on Thursday → next Monday either way.
+        self::assertSame('2026-12-07', next_due_on($s, '2026-12-01', '2026-12-03'));
+        self::assertSame('2026-12-07', next_due_on($s, '2026-12-03', '2026-12-03'));
+        // Done late (Friday for Thursday) → the next Monday, not the missed one.
+        self::assertSame('2026-12-07', next_due_on($s, '2026-12-04', '2026-12-03'));
+    }
+
+    public function testEveryOtherWeek(): void
+    {
+        // Saturdays every 2 weeks, anchored in the week of 2026-11-30.
+        $s = new Schedule('weekdays', 0, [6], 2, '2026-12-02');
+        self::assertSame('2026-12-05', first_due_on($s, '2026-12-02'));
+        self::assertFalse(weekday_occurs($s, '2026-12-12'));
+        self::assertSame('2026-12-19', next_due_on($s, '2026-12-05', '2026-12-05'));
+        self::assertSame('2026-12-19', first_due_on($s, '2026-12-06'));
+        // Over a year boundary.
+        self::assertSame('2027-01-02', first_due_on($s, '2026-12-20'));
+    }
+
+    public function testTaskState(): void
+    {
+        self::assertSame('upcoming', task_state('rotation', 0, null, '2026-12-05', '2026-12-03'));
+        self::assertSame('due', task_state('rotation', 0, null, '2026-12-03', '2026-12-03'));
+        self::assertSame('overdue', task_state('rotation', 0, null, '2026-12-01', '2026-12-03'));
+        self::assertSame('done', task_state('pool', 2, 2, '2026-12-10', '2026-12-03'));
+        // Done in this round, but its own interval ran out: due again.
+        self::assertSame('due', task_state('pool', 2, 2, '2026-12-03', '2026-12-03'));
+        self::assertSame('upcoming', task_state('pool', 3, 2, '2026-12-10', '2026-12-03'));
+    }
+
+    public function testBalancesShareEffortAmongThoseAtHome(): void
+    {
+        $b = cleaning_balances([
+            ['member_id' => 'a', 'weight' => 3, 'present_ids' => ['a', 'b', 'c']],
+            // c was away: only a and b share this one.
+            ['member_id' => 'b', 'weight' => 2, 'present_ids' => ['a', 'b']],
+        ]);
+        self::assertEqualsWithDelta(['a' => 1.0, 'b' => 0.0, 'c' => -1.0], $b, 1e-9);
+        self::assertEqualsWithDelta(0.0, array_sum($b), 1e-9);
+    }
+
+    public function testPickAssignee(): void
+    {
+        self::assertSame('c', pick_assignee(['a', 'b', 'c'], ['a' => 1.0, 'b' => 0.0, 'c' => -1.0], [], [], 't'));
+        // Already has a task waiting → counts as done.
+        self::assertSame('b', pick_assignee(['a', 'b', 'c'], ['a' => 1.0, 'b' => 0.0, 'c' => -1.0], ['c' => 2.0], [], 't'));
+        // Tie → who did this task longest ago (never first).
+        self::assertSame('a', pick_assignee(['a', 'b'], [], [], ['b' => '2026-11-01'], 't'));
+        self::assertSame('b', pick_assignee(['a', 'b'], [], [], ['a' => '2026-11-20', 'b' => '2026-11-01'], 't'));
+        self::assertNull(pick_assignee([], [], [], [], 't'));
+    }
+
+    public function testTallyPeriods(): void
+    {
+        self::assertSame(['2026-11-30', '2026-12-06'], tally_period('week', '2026-12-03'));
+        self::assertSame(['2026-11-30', '2026-12-06'], tally_period('week', '2026-12-06'));
+        self::assertSame(['2026-12-01', '2026-12-31'], tally_period('month', '2026-12-03'));
+        self::assertSame(['2028-02-01', '2028-02-29'], tally_period('month', '2028-02-10'));
+    }
+
+    /**
+     * 4 people, 5 tasks of different effort, 8 weeks; D is away for days 14–27. Runs the same
+     * rules as the API: assign ahead to whoever is home on the due date, done on the due date.
+     */
+    public function testRotationSimulationIsFair(): void
+    {
+        $members = ['A', 'B', 'C', 'D'];
+        $home = static fn(string $m, int $day): bool => $m !== 'D' || $day < 14 || $day > 27;
+        $start = '2026-01-05';
+        $tasks = [];
+        foreach ([['bath', 3, 7], ['kitchen', 2, 7], ['trash', 1, 3], ['vacuum', 2, 7], ['floors', 2, 14]] as [$id, $w, $n]) {
+            $tasks[$id] = ['w' => $w, 's' => new Schedule('interval', $n, [], 1, $start), 'due' => $start, 'who' => null];
+        }
+        $completions = [];
+        /** @var array<string, array<string, string>> $lastDone task => member => last day done */
+        $lastDone = [];
+        $doneBy = array_fill_keys($members, 0);
+        $dayOf = static fn(string $date): int => (int) ((strtotime($date . ' UTC') - strtotime($start . ' UTC')) / 86400);
+
+        $assign = static function (int $today) use (&$tasks, &$completions, &$lastDone, $members, $home, $dayOf): void {
+            uasort($tasks, static fn(array $x, array $y): int => $x['due'] <=> $y['due']);
+            $pending = [];
+            foreach ($tasks as $t) {
+                if ($t['who'] !== null && $home($t['who'], max($today, $dayOf($t['due'])))) {
+                    $pending[$t['who']] = ($pending[$t['who']] ?? 0.0) + $t['w'];
+                }
+            }
+            $balances = cleaning_balances($completions);
+            foreach ($tasks as $id => $t) {
+                $on = max($today, $dayOf($t['due']));
+                if ($t['who'] !== null && $home($t['who'], $on)) {
+                    continue;
+                }
+                $candidates = array_values(array_filter($members, static fn(string $m): bool => $home($m, $on)));
+                $pick = pick_assignee($candidates, $balances, $pending, $lastDone[$id] ?? [], $id);
+                self::assertNotNull($pick);
+                $tasks[$id]['who'] = $pick;
+                $pending[$pick] = ($pending[$pick] ?? 0.0) + $t['w'];
+            }
+        };
+
+        for ($day = 0; $day < 56; $day++) {
+            $date = add_days($start, $day);
+            $assign($day);
+            foreach ($tasks as $id => $t) {
+                if ($t['due'] > $date) {
+                    continue;
+                }
+                $who = (string) $t['who'];
+                self::assertTrue($home($who, $day), "$who got $id on day $day while away");
+                $completions[] = [
+                    'member_id' => $who,
+                    'weight' => $t['w'],
+                    'present_ids' => array_values(array_filter($members, static fn(string $m): bool => $home($m, $day))),
+                ];
+                $doneBy[$who] += $t['w'];
+                $lastDone[$id][$who] = $date;
+                $tasks[$id]['due'] = next_due_on($t['s'], $date, $t['due']);
+                $tasks[$id]['who'] = null;
+                $assign($day);
+            }
+        }
+
+        // Everyone's balance (effort done minus fair share of days at home) ends close to 0.
+        foreach (cleaning_balances($completions) as $m => $balance) {
+            self::assertLessThanOrEqual(3.0, abs($balance), "$m is off by $balance");
+        }
+        // D did less in total (two weeks away), the others about the same.
+        self::assertLessThan(min($doneBy['A'], $doneBy['B'], $doneBy['C']), $doneBy['D']);
+        self::assertLessThanOrEqual(4, max($doneBy['A'], $doneBy['B'], $doneBy['C']) - min($doneBy['A'], $doneBy['B'], $doneBy['C']));
     }
 }

@@ -473,6 +473,94 @@ function migrations(): array
             ) {opts}',
             'CREATE INDEX settlements_flat ON settlements (flat_id)',
         ],
+        5 => [
+            'CREATE TABLE cleaning_plans (
+                id VARCHAR(26) NOT NULL PRIMARY KEY,
+                flat_id VARCHAR(26) NOT NULL,
+                name VARCHAR(60) NOT NULL,
+                mode VARCHAR(10) NOT NULL,
+                round INTEGER NOT NULL DEFAULT 1,
+                created_by VARCHAR(26) NULL,
+                created_at VARCHAR(20) NOT NULL,
+                updated_at VARCHAR(20) NOT NULL,
+                deleted_at VARCHAR(20) NULL,
+                version INTEGER NOT NULL DEFAULT 1,
+                FOREIGN KEY (flat_id) REFERENCES flats (id)
+            ) {opts}',
+            'CREATE INDEX cleaning_plans_flat ON cleaning_plans (flat_id, deleted_at)',
+            'CREATE TABLE cleaning_tasks (
+                id VARCHAR(26) NOT NULL PRIMARY KEY,
+                plan_id VARCHAR(26) NOT NULL,
+                flat_id VARCHAR(26) NOT NULL,
+                name VARCHAR(60) NOT NULL,
+                weight INTEGER NOT NULL DEFAULT 1,
+                schedule VARCHAR(10) NOT NULL,
+                interval_days INTEGER NULL,
+                weekdays VARCHAR(20) NULL,
+                every_weeks INTEGER NULL,
+                anchor_on VARCHAR(10) NOT NULL,
+                due_on VARCHAR(10) NOT NULL,
+                position INTEGER NOT NULL DEFAULT 0,
+                assignee_id VARCHAR(26) NULL,
+                last_done_on VARCHAR(10) NULL,
+                last_done_by VARCHAR(26) NULL,
+                last_done_round INTEGER NULL,
+                last_completion_id VARCHAR(26) NULL,
+                created_at VARCHAR(20) NOT NULL,
+                updated_at VARCHAR(20) NOT NULL,
+                deleted_at VARCHAR(20) NULL,
+                version INTEGER NOT NULL DEFAULT 1,
+                FOREIGN KEY (plan_id) REFERENCES cleaning_plans (id)
+            ) {opts}',
+            'CREATE INDEX cleaning_tasks_flat ON cleaning_tasks (flat_id, deleted_at)',
+            'CREATE INDEX cleaning_tasks_plan ON cleaning_tasks (plan_id)',
+            // One row per "done"; the fairness balance is computed from these (see cleaning_balances).
+            'CREATE TABLE cleaning_completions (
+                id VARCHAR(26) NOT NULL PRIMARY KEY,
+                flat_id VARCHAR(26) NOT NULL,
+                plan_id VARCHAR(26) NOT NULL,
+                task_id VARCHAR(26) NOT NULL,
+                member_id VARCHAR(26) NOT NULL,
+                weight INTEGER NOT NULL,
+                present_ids TEXT NOT NULL,
+                round INTEGER NOT NULL,
+                done_on VARCHAR(10) NOT NULL,
+                prev_state TEXT NOT NULL,
+                created_by VARCHAR(26) NULL,
+                created_at VARCHAR(20) NOT NULL,
+                undone_at VARCHAR(20) NULL,
+                FOREIGN KEY (flat_id) REFERENCES flats (id)
+            ) {opts}',
+            'CREATE INDEX cleaning_completions_flat ON cleaning_completions (flat_id, undone_at)',
+            'CREATE INDEX cleaning_completions_task ON cleaning_completions (task_id)',
+            'CREATE TABLE tallies (
+                id VARCHAR(26) NOT NULL PRIMARY KEY,
+                flat_id VARCHAR(26) NOT NULL,
+                name VARCHAR(60) NOT NULL,
+                period VARCHAR(10) NOT NULL,
+                created_by VARCHAR(26) NULL,
+                created_at VARCHAR(20) NOT NULL,
+                updated_at VARCHAR(20) NOT NULL,
+                deleted_at VARCHAR(20) NULL,
+                version INTEGER NOT NULL DEFAULT 1,
+                FOREIGN KEY (flat_id) REFERENCES flats (id)
+            ) {opts}',
+            'CREATE INDEX tallies_flat ON tallies (flat_id, deleted_at)',
+            'CREATE TABLE tally_marks (
+                id VARCHAR(26) NOT NULL PRIMARY KEY,
+                flat_id VARCHAR(26) NOT NULL,
+                tally_id VARCHAR(26) NOT NULL,
+                member_id VARCHAR(26) NOT NULL,
+                done_on VARCHAR(10) NOT NULL,
+                created_by VARCHAR(26) NULL,
+                created_at VARCHAR(20) NOT NULL,
+                undone_at VARCHAR(20) NULL,
+                FOREIGN KEY (tally_id) REFERENCES tallies (id)
+            ) {opts}',
+            'CREATE INDEX tally_marks_tally ON tally_marks (tally_id, done_on)',
+            // The day the cleaning scope was last marked changed, so due states roll over once a day.
+            'ALTER TABLE flats ADD COLUMN cleaning_day VARCHAR(10) NULL',
+        ],
     ];
 }
 
@@ -593,7 +681,7 @@ function away_expired(?string $awayUntil, string $today): bool
 // ============================================================================ sync
 
 /** The parts of a flat's data that GET /v1/flat/changes reports (ChangeScope in the contract). */
-const SCOPES = ['flat', 'todos', 'money'];
+const SCOPES = ['flat', 'todos', 'money', 'cleaning'];
 
 /** Records a write to $scope, so other devices see it in GET /v1/flat/changes. */
 function touch(Db $db, string $flatId, string $scope): void
@@ -1087,6 +1175,8 @@ function update_member(Ctx $ctx, array $params): Response
         ]);
         touch($ctx->db, $ctx->flatId(), 'flat');
     });
+    // Away now or on a due date: their rotation tasks go to someone who is home.
+    refresh_cleaning($ctx, $ctx->flatId());
     $row = $ctx->db->one('SELECT * FROM members WHERE id = ?', [$targetId]) ?? $target;
 
     return new Response(200, member_json($row));
@@ -1125,6 +1215,8 @@ function remove_member(Ctx $ctx, array $params): Response
         // Their expenses and open balance stay (see MoneyOverview.people).
         touch($db, $flatId, 'money');
     });
+    // Their rotation tasks go to someone else; what they did stays in the history.
+    refresh_cleaning($ctx, $flatId);
 
     return new Response(204);
 }
@@ -1139,6 +1231,7 @@ function get_changes(Ctx $ctx): Response
     expire_away($ctx, $flatId);
     purge_done_todos($ctx, $flatId);
     book_fixed_costs($ctx, $flatId);
+    refresh_cleaning($ctx, $flatId);
 
     $cursor = as_int($ctx->db->one('SELECT rev FROM flats WHERE id = ?', [$flatId])['rev'] ?? 0);
     // No cursor, or one from the future (e.g. the server was restored from a backup): everything.
@@ -1556,6 +1649,19 @@ function body_members(Ctx $ctx, array $body, string $field, array $alsoAllowed =
 }
 
 /**
+ * Whether a member (a members row) is away on $date: status away and $date within the optional
+ * from/until range.
+ *
+ * @param array<string, mixed> $member
+ */
+function is_away_on(array $member, string $date): bool
+{
+    return $member['status'] === 'away'
+        && ($member['away_from'] === null || as_string($member['away_from']) <= $date)
+        && ($member['away_until'] === null || as_string($member['away_until']) >= $date);
+}
+
+/**
  * Members who are in the flat today (not away): the default split of a new expense.
  *
  * @return list<string>
@@ -1565,10 +1671,7 @@ function present_member_ids(Ctx $ctx): array
     $today = $ctx->today();
     $ids = [];
     foreach ($ctx->db->all('SELECT * FROM members WHERE flat_id = ? AND removed_at IS NULL', [$ctx->flatId()]) as $m) {
-        $away = $m['status'] === 'away'
-            && ($m['away_from'] === null || as_string($m['away_from']) <= $today)
-            && ($m['away_until'] === null || as_string($m['away_until']) >= $today);
-        if (!$away) {
+        if (!is_away_on($m, $today)) {
             $ids[] = as_string($m['id']);
         }
     }
@@ -2092,6 +2195,1080 @@ function delete_settlement(Ctx $ctx, array $params): Response
     return new Response(204);
 }
 
+// ---------------------------------------------------------------------------- cleaning (Putzplan)
+
+const CLEANING_MODES = ['rotation', 'pool'];
+const CLEANING_SCHEDULES = ['interval', 'weekdays'];
+const CLEANING_MAX_PLANS = 10;
+const CLEANING_MAX_TASKS = 30;
+const TALLY_PERIODS = ['week', 'month'];
+const TALLY_MAX = 20;
+
+/** When a task is due: every N days after it was done, or on fixed weekdays every N weeks. */
+final readonly class Schedule
+{
+    /** @param list<int> $weekdays ISO weekdays (1 = Monday), ascending */
+    public function __construct(
+        public string $kind,
+        public int $intervalDays,
+        public array $weekdays,
+        public int $everyWeeks,
+        public string $anchorOn,
+    ) {}
+
+    public function withAnchor(string $anchorOn): self
+    {
+        return new self($this->kind, $this->intervalDays, $this->weekdays, $this->everyWeeks, $anchorOn);
+    }
+
+    public function sameRule(self $other): bool
+    {
+        return $this->kind === $other->kind
+            && ($this->kind === 'interval'
+                ? $this->intervalDays === $other->intervalDays
+                : $this->weekdays === $other->weekdays && $this->everyWeeks === $other->everyWeeks);
+    }
+}
+
+function day(string $date): DateTimeImmutable
+{
+    $d = DateTimeImmutable::createFromFormat('!Y-m-d', $date, new DateTimeZone('UTC'));
+    if ($d === false) {
+        throw new RuntimeException("Not a date: $date");
+    }
+
+    return $d;
+}
+
+function add_days(string $date, int $days): string
+{
+    return day($date)->modify(sprintf('%+d days', $days))->format('Y-m-d');
+}
+
+function days_between(string $from, string $to): int
+{
+    return intdiv(day($to)->getTimestamp() - day($from)->getTimestamp(), 86400);
+}
+
+function iso_weekday(string $date): int
+{
+    return (int) day($date)->format('N');
+}
+
+function week_monday(string $date): string
+{
+    return add_days($date, 1 - iso_weekday($date));
+}
+
+/** Whether a weekday task falls on $date: right weekday, and a multiple of N weeks after the anchor's week. */
+function weekday_occurs(Schedule $s, string $date): bool
+{
+    if ($date < $s->anchorOn || !in_array(iso_weekday($date), $s->weekdays, true)) {
+        return false;
+    }
+    $weeks = intdiv(days_between(week_monday($s->anchorOn), week_monday($date)), 7);
+
+    return $weeks % max(1, $s->everyWeeks) === 0;
+}
+
+/** The first due date on or after $from. */
+function first_due_on(Schedule $s, string $from): string
+{
+    if ($s->kind === 'interval' || $s->weekdays === []) {
+        return $from;
+    }
+    $date = max($from, $s->anchorOn);
+    for ($i = 0; $i < 7 * ($s->everyWeeks + 1); $i++) {
+        if (weekday_occurs($s, $date)) {
+            return $date;
+        }
+        $date = add_days($date, 1);
+    }
+
+    return $date;
+}
+
+/**
+ * The next due date after a task was done on $doneOn while it was due on $dueOn. Interval tasks
+ * count from the day they were done; weekday tasks go to the next matching day after both.
+ */
+function next_due_on(Schedule $s, string $doneOn, string $dueOn): string
+{
+    if ($s->kind === 'interval') {
+        return add_days($doneOn, $s->intervalDays);
+    }
+
+    return first_due_on($s, add_days(max($doneOn, $dueOn), 1));
+}
+
+/**
+ * Fairness balance per member from the done tasks: whoever did a task gets its weight, and the
+ * weight is shared equally among everyone who was home that day (the doer included). Above 0 =
+ * did more than their share. Away days don't count either way.
+ *
+ * @param iterable<array{member_id: string, weight: int, present_ids: list<string>}> $completions
+ * @return array<string, float>
+ */
+function cleaning_balances(iterable $completions): array
+{
+    $balances = [];
+    foreach ($completions as $c) {
+        $present = $c['present_ids'];
+        if (!in_array($c['member_id'], $present, true)) {
+            $present[] = $c['member_id'];
+        }
+        $share = $c['weight'] / count($present);
+        foreach ($present as $id) {
+            $balances[$id] = ($balances[$id] ?? 0.0) - $share;
+        }
+        $balances[$c['member_id']] = ($balances[$c['member_id']] ?? 0.0) + $c['weight'];
+    }
+
+    return $balances;
+}
+
+/**
+ * Who gets the task next: the candidate with the lowest balance plus the weight of the tasks
+ * they already have; ties go to who did this task longest ago (never = first), then a stable
+ * pseudo-random order per task.
+ *
+ * @param list<string> $candidates
+ * @param array<string, float> $balances
+ * @param array<string, float> $pending weight of tasks already assigned
+ * @param array<string, string> $lastDone member id => when they last did this task
+ */
+function pick_assignee(array $candidates, array $balances, array $pending, array $lastDone, string $taskId): ?string
+{
+    $best = null;
+    $bestKey = null;
+    foreach ($candidates as $id) {
+        $key = [round(($balances[$id] ?? 0.0) + ($pending[$id] ?? 0.0), 6), $lastDone[$id] ?? '', hash('crc32b', $taskId . $id)];
+        if ($bestKey === null || $key < $bestKey) {
+            $best = $id;
+            $bestKey = $key;
+        }
+    }
+
+    return $best;
+}
+
+/** upcoming | due | overdue | done (pool: done in this round and not due again yet). */
+function task_state(string $mode, int $round, ?int $doneRound, string $dueOn, string $today): string
+{
+    if ($mode === 'pool' && $doneRound === $round && $today < $dueOn) {
+        return 'done';
+    }
+
+    return $today < $dueOn ? 'upcoming' : ($today === $dueOn ? 'due' : 'overdue');
+}
+
+/** @return list<int> */
+function decode_weekdays(mixed $value): array
+{
+    if ($value === null || $value === '') {
+        return [];
+    }
+
+    return array_map(intval(...), explode(',', as_string($value)));
+}
+
+/** @param array<string, mixed> $row a cleaning_tasks row */
+function task_schedule(array $row): Schedule
+{
+    return new Schedule(
+        as_string($row['schedule']),
+        $row['interval_days'] === null ? 0 : as_int($row['interval_days']),
+        decode_weekdays($row['weekdays']),
+        $row['every_weeks'] === null ? 1 : as_int($row['every_weeks']),
+        as_string($row['anchor_on']),
+    );
+}
+
+/** @return list<array{member_id: string, weight: int, present_ids: list<string>}> */
+function load_completions(Ctx $ctx, string $flatId): array
+{
+    $rows = $ctx->db->all('SELECT member_id, weight, present_ids FROM cleaning_completions WHERE flat_id = ? AND undone_at IS NULL', [$flatId]);
+
+    return array_map(static fn(array $r): array => [
+        'member_id' => as_string($r['member_id']),
+        'weight' => as_int($r['weight']),
+        'present_ids' => decode_ids($r['present_ids']) ?? [],
+    ], $rows);
+}
+
+/**
+ * Gives every rotation task an assignee who is still in the flat and home on the due date.
+ * Assignments that are fine stay; the others are picked in due order by the fairness rule.
+ * Returns whether anything changed.
+ */
+function reassign_rotation(Ctx $ctx, string $flatId): bool
+{
+    $db = $ctx->db;
+    $today = $ctx->today();
+    $tasks = $db->all(
+        "SELECT t.* FROM cleaning_tasks t JOIN cleaning_plans p ON p.id = t.plan_id
+         WHERE t.flat_id = ? AND t.deleted_at IS NULL AND p.deleted_at IS NULL AND p.mode = 'rotation'
+         ORDER BY t.due_on, t.position, t.id",
+        [$flatId],
+    );
+    if ($tasks === []) {
+        return false;
+    }
+    $members = [];
+    foreach ($db->all('SELECT * FROM members WHERE flat_id = ? AND removed_at IS NULL ORDER BY joined_at, id', [$flatId]) as $m) {
+        $members[as_string($m['id'])] = $m;
+    }
+    $homeOn = static fn(string $id, string $date): bool => isset($members[$id]) && !is_away_on($members[$id], $date);
+
+    $pending = [];
+    $open = [];
+    foreach ($tasks as $t) {
+        $assignee = $t['assignee_id'] === null ? null : as_string($t['assignee_id']);
+        $on = max($today, as_string($t['due_on']));
+        if ($assignee !== null && $homeOn($assignee, $on)) {
+            $pending[$assignee] = ($pending[$assignee] ?? 0.0) + as_int($t['weight']);
+        } else {
+            $open[] = $t;
+        }
+    }
+    if ($open === []) {
+        return false;
+    }
+
+    $balances = cleaning_balances(load_completions($ctx, $flatId));
+    $lastDone = [];
+    foreach (
+        $db->all(
+            'SELECT task_id, member_id, MAX(done_on) AS last_on FROM cleaning_completions WHERE flat_id = ? AND undone_at IS NULL GROUP BY task_id, member_id',
+            [$flatId],
+        ) as $r
+    ) {
+        $lastDone[as_string($r['task_id'])][as_string($r['member_id'])] = as_string($r['last_on']);
+    }
+
+    $changed = false;
+    foreach ($open as $t) {
+        $taskId = as_string($t['id']);
+        $on = max($today, as_string($t['due_on']));
+        $candidates = array_values(array_filter(array_map(strval(...), array_keys($members)), static fn(string $id): bool => $homeOn($id, $on)));
+        $pick = pick_assignee($candidates, $balances, $pending, $lastDone[$taskId] ?? [], $taskId);
+        if ($pick !== null) {
+            $pending[$pick] = ($pending[$pick] ?? 0.0) + as_int($t['weight']);
+        }
+        $previous = $t['assignee_id'] === null ? null : as_string($t['assignee_id']);
+        if ($pick === $previous) {
+            continue;
+        }
+        $updated = $db->run(
+            'UPDATE cleaning_tasks SET assignee_id = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?',
+            [$pick, now_iso(), $taskId, as_int($t['version'])],
+        );
+        if ($updated > 0) {
+            $changed = true;
+            if ($previous !== null) {
+                audit($db, $flatId, null, 'cleaning_task.reassign', 'cleaning_task', $taskId, ['from' => $previous, 'to' => $pick]);
+            }
+        }
+    }
+
+    return $changed;
+}
+
+/**
+ * Keeps the cleaning scope fresh: fixes rotation assignees, and marks the scope changed once a
+ * day so cached due states ("due", "overdue") and tally periods roll over.
+ */
+function refresh_cleaning(Ctx $ctx, string $flatId): void
+{
+    $db = $ctx->db;
+    $db->tx(static function () use ($ctx, $db, $flatId): void {
+        $changed = reassign_rotation($ctx, $flatId);
+        $today = $ctx->today();
+        $flat = $db->one('SELECT cleaning_day FROM flats WHERE id = ?', [$flatId]);
+        if ($flat !== null && $flat['cleaning_day'] !== $today) {
+            $db->run('UPDATE flats SET cleaning_day = ? WHERE id = ?', [$today, $flatId]);
+            $changed = $changed
+                || $db->one('SELECT id FROM cleaning_plans WHERE flat_id = ? AND deleted_at IS NULL', [$flatId]) !== null
+                || $db->one('SELECT id FROM tallies WHERE flat_id = ? AND deleted_at IS NULL', [$flatId]) !== null;
+        }
+        if ($changed) {
+            touch($db, $flatId, 'cleaning');
+        }
+    });
+}
+
+/**
+ * @param array<string, mixed> $row a cleaning_tasks row
+ * @param array<string, mixed> $plan its plan
+ * @return array<string, mixed>
+ */
+function cleaning_task_json(array $row, array $plan, string $today): array
+{
+    $str = static fn(mixed $v): ?string => $v === null ? null : as_string($v);
+    $s = task_schedule($row);
+    $dueOn = as_string($row['due_on']);
+
+    return [
+        'id' => as_string($row['id']),
+        'name' => as_string($row['name']),
+        'weight' => as_int($row['weight']),
+        'schedule' => $s->kind,
+        'interval_days' => $s->kind === 'interval' ? $s->intervalDays : null,
+        'weekdays' => $s->kind === 'weekdays' ? $s->weekdays : [],
+        'every_weeks' => $s->kind === 'weekdays' ? $s->everyWeeks : null,
+        'due_on' => $dueOn,
+        'state' => task_state(
+            as_string($plan['mode']),
+            as_int($plan['round']),
+            $row['last_done_round'] === null ? null : as_int($row['last_done_round']),
+            $dueOn,
+            $today,
+        ),
+        'assignee_id' => $plan['mode'] === 'rotation' ? $str($row['assignee_id']) : null,
+        'last_done_on' => $str($row['last_done_on']),
+        'last_done_by' => $str($row['last_done_by']),
+        'last_completion_id' => $str($row['last_completion_id']),
+        'version' => as_int($row['version']),
+    ];
+}
+
+/**
+ * @param array<string, mixed> $plan
+ * @param list<array<string, mixed>> $tasks its tasks, by due date and position
+ * @return array<string, mixed>
+ */
+function cleaning_plan_json(array $plan, array $tasks, string $today): array
+{
+    return [
+        'id' => as_string($plan['id']),
+        'name' => as_string($plan['name']),
+        'mode' => as_string($plan['mode']),
+        'tasks' => array_map(static fn(array $t): array => cleaning_task_json($t, $plan, $today), $tasks),
+        'created_at' => as_string($plan['created_at']),
+        'updated_at' => as_string($plan['updated_at']),
+        'version' => as_int($plan['version']),
+    ];
+}
+
+/** @return list<array<string, mixed>> */
+function plan_tasks(Ctx $ctx, string $planId): array
+{
+    return $ctx->db->all('SELECT * FROM cleaning_tasks WHERE plan_id = ? AND deleted_at IS NULL ORDER BY due_on, position, id', [$planId]);
+}
+
+function plan_response(Ctx $ctx, string $planId, int $status = 200): Response
+{
+    $plan = load_plan($ctx, $planId);
+
+    return new Response($status, cleaning_plan_json($plan, plan_tasks($ctx, $planId), $ctx->today()));
+}
+
+/** @return array<string, mixed> */
+function load_plan(Ctx $ctx, string $id): array
+{
+    $plan = $ctx->db->one('SELECT * FROM cleaning_plans WHERE id = ? AND flat_id = ? AND deleted_at IS NULL', [$id, $ctx->flatId()]);
+    if ($plan === null) {
+        throw new ApiError(404, 'not_found', 'Cleaning plan not found.');
+    }
+
+    return $plan;
+}
+
+/** @return array{0: array<string, mixed>, 1: array<string, mixed>} the task and its plan */
+function load_cleaning_task(Ctx $ctx, string $id): array
+{
+    $task = $ctx->db->one('SELECT * FROM cleaning_tasks WHERE id = ? AND flat_id = ? AND deleted_at IS NULL', [$id, $ctx->flatId()]);
+    if ($task === null) {
+        throw new ApiError(404, 'not_found', 'Task not found.');
+    }
+
+    return [$task, load_plan($ctx, as_string($task['plan_id']))];
+}
+
+/**
+ * Everyone who was ever in the flat, for names of past doers.
+ *
+ * @return list<array{id: string, name: string, removed: bool}>
+ */
+function people_json(Ctx $ctx, string $flatId): array
+{
+    return array_map(static fn(array $m): array => [
+        'id' => as_string($m['id']),
+        'name' => as_string($m['name']),
+        'removed' => $m['removed_at'] !== null,
+    ], $ctx->db->all('SELECT * FROM members WHERE flat_id = ? ORDER BY joined_at, id', [$flatId]));
+}
+
+function get_cleaning(Ctx $ctx): Response
+{
+    $flatId = $ctx->flatId();
+    expire_away($ctx, $flatId);
+    refresh_cleaning($ctx, $flatId);
+    $today = $ctx->today();
+    $db = $ctx->db;
+
+    $byPlan = [];
+    foreach ($db->all('SELECT * FROM cleaning_tasks WHERE flat_id = ? AND deleted_at IS NULL ORDER BY due_on, position, id', [$flatId]) as $t) {
+        $byPlan[as_string($t['plan_id'])][] = $t;
+    }
+    $plans = array_map(
+        static fn(array $p): array => cleaning_plan_json($p, $byPlan[as_string($p['id'])] ?? [], $today),
+        $db->all('SELECT * FROM cleaning_plans WHERE flat_id = ? AND deleted_at IS NULL ORDER BY created_at, id', [$flatId]),
+    );
+    $tallies = array_map(
+        static fn(array $t): array => tally_json($ctx, $t),
+        $db->all('SELECT * FROM tallies WHERE flat_id = ? AND deleted_at IS NULL ORDER BY created_at, id', [$flatId]),
+    );
+
+    return new Response(200, ['today' => $today, 'plans' => $plans, 'tallies' => $tallies, 'people' => people_json($ctx, $flatId)]);
+}
+
+/** @param array<string, mixed> $body */
+function body_int(array $body, string $field, int $min, int $max, ?int $default): int
+{
+    $value = $body[$field] ?? null;
+    if ($value === null && $default !== null) {
+        return $default;
+    }
+    if (!is_int($value) || $value < $min || $value > $max) {
+        throw invalid($field, "$field must be a whole number from $min to $max.");
+    }
+
+    return $value;
+}
+
+/**
+ * @param array<string, mixed> $body
+ * @param list<string> $allowed
+ */
+function body_enum(array $body, string $field, array $allowed): string
+{
+    $value = $body[$field] ?? null;
+    if (!is_string($value) || !in_array($value, $allowed, true)) {
+        throw invalid($field, "$field must be one of: " . implode(', ', $allowed) . '.');
+    }
+
+    return $value;
+}
+
+/**
+ * Runs $read and reports its validation errors under "$prefix.<field>".
+ *
+ * @template T
+ * @param Closure(): T $read
+ * @return T
+ */
+function within(string $prefix, Closure $read): mixed
+{
+    try {
+        return $read();
+    } catch (ApiError $e) {
+        if ($e->errorCode !== 'validation_failed') {
+            throw $e;
+        }
+        $field = $e->extra['field'] ?? '';
+        throw invalid($field === '' ? $prefix : "$prefix.$field", $e->getMessage());
+    }
+}
+
+/**
+ * @param array<string, mixed> $body a CleaningPlanRequest
+ * @param list<string> $existingTaskIds the plan's current tasks (empty for a new plan)
+ * @return array{name: string, mode: string, tasks: list<array{id: ?string, name: string, weight: int, schedule: Schedule, next_due: ?string}>}
+ */
+function cleaning_plan_input(Ctx $ctx, array $body, array $existingTaskIds): array
+{
+    $name = (string) body_name($body, 'name', 60, true);
+    $mode = body_enum($body, 'mode', CLEANING_MODES);
+    $list = $body['tasks'] ?? null;
+    if (!is_array($list) || !array_is_list($list) || $list === []) {
+        throw invalid('tasks', 'A plan needs at least one task.');
+    }
+    if (count($list) > CLEANING_MAX_TASKS) {
+        throw invalid('tasks', 'A plan can have at most ' . CLEANING_MAX_TASKS . ' tasks.');
+    }
+    $today = $ctx->today();
+    $seen = [];
+    $tasks = [];
+    foreach ($list as $i => $item) {
+        $tasks[] = within("tasks[$i]", static function () use ($item, $existingTaskIds, &$seen, $today): array {
+            if (!is_array($item) || ($item !== [] && array_is_list($item))) {
+                throw invalid('', 'Each task must be an object.');
+            }
+            /** @var array<string, mixed> $item */
+            $id = $item['id'] ?? null;
+            if ($id !== null) {
+                if (!is_string($id) || !in_array($id, $existingTaskIds, true)) {
+                    throw invalid('id', 'id must be a task of this plan.');
+                }
+                if (isset($seen[$id])) {
+                    throw invalid('id', 'This task is listed twice.');
+                }
+                $seen[$id] = true;
+            }
+            $kind = body_enum($item, 'schedule', CLEANING_SCHEDULES);
+            $interval = 0;
+            $weekdays = [];
+            $everyWeeks = 1;
+            if ($kind === 'interval') {
+                $interval = body_int($item, 'interval_days', 1, 365, null);
+            } else {
+                $days = $item['weekdays'] ?? null;
+                if (!is_array($days) || $days === [] || !array_is_list($days)) {
+                    throw invalid('weekdays', 'Pick at least one weekday.');
+                }
+                foreach ($days as $d) {
+                    if (!is_int($d) || $d < 1 || $d > 7) {
+                        throw invalid('weekdays', 'weekdays must be numbers from 1 (Monday) to 7 (Sunday).');
+                    }
+                }
+                if (count(array_unique($days)) !== count($days)) {
+                    throw invalid('weekdays', 'Each weekday may appear only once.');
+                }
+                sort($days);
+                $weekdays = $days;
+                $everyWeeks = body_int($item, 'every_weeks', 1, 12, 1);
+            }
+            $nextDue = body_date($item, 'next_due');
+            if ($nextDue !== null && $nextDue < $today) {
+                throw invalid('next_due', 'next_due must not be in the past.');
+            }
+
+            return [
+                'id' => $id,
+                'name' => (string) body_name($item, 'name', 60, true),
+                'weight' => body_int($item, 'weight', 1, 5, 1),
+                'schedule' => new Schedule($kind, $interval, $weekdays, $everyWeeks, $today),
+                'next_due' => $nextDue,
+            ];
+        });
+    }
+
+    return ['name' => $name, 'mode' => $mode, 'tasks' => $tasks];
+}
+
+/**
+ * Inserts or updates the tasks of a plan in the given order and removes the ones left out.
+ *
+ * @param list<array{id: ?string, name: string, weight: int, schedule: Schedule, next_due: ?string}> $tasks
+ */
+function save_plan_tasks(Ctx $ctx, string $planId, string $mode, array $tasks): void
+{
+    $db = $ctx->db;
+    $flatId = $ctx->flatId();
+    $today = $ctx->today();
+    $now = now_iso();
+    $existing = [];
+    foreach ($db->all('SELECT * FROM cleaning_tasks WHERE plan_id = ? AND deleted_at IS NULL', [$planId]) as $row) {
+        $existing[as_string($row['id'])] = $row;
+    }
+    $kept = [];
+    foreach ($tasks as $position => $t) {
+        $s = $t['schedule'];
+        $columns = [
+            'name' => $t['name'],
+            'weight' => $t['weight'],
+            'schedule' => $s->kind,
+            'interval_days' => $s->kind === 'interval' ? $s->intervalDays : null,
+            'weekdays' => $s->kind === 'weekdays' ? implode(',', $s->weekdays) : null,
+            'every_weeks' => $s->kind === 'weekdays' ? $s->everyWeeks : null,
+            'position' => $position,
+        ];
+        $row = $t['id'] === null ? null : ($existing[$t['id']] ?? null);
+        if ($row === null) {
+            $anchor = $t['next_due'] ?? $today;
+            $columns += ['anchor_on' => $anchor, 'due_on' => first_due_on($s->withAnchor($anchor), $anchor)];
+            $columns += ['id' => ulid(), 'plan_id' => $planId, 'flat_id' => $flatId, 'created_at' => $now, 'updated_at' => $now];
+            $names = array_keys($columns);
+            $db->run(
+                'INSERT INTO cleaning_tasks (' . implode(', ', $names) . ') VALUES (' . implode(', ', array_fill(0, count($names), '?')) . ')',
+                array_values($columns),
+            );
+            continue;
+        }
+        $id = as_string($row['id']);
+        $kept[$id] = true;
+        $old = task_schedule($row);
+        if ($t['next_due'] !== null) {
+            $anchor = $t['next_due'];
+            $columns += ['anchor_on' => $anchor, 'due_on' => first_due_on($s->withAnchor($anchor), $anchor)];
+        } elseif (!$old->sameRule($s)) {
+            $lastDone = $row['last_done_on'] === null ? null : as_string($row['last_done_on']);
+            $due = $s->kind === 'interval'
+                ? ($lastDone === null ? $today : max($today, add_days($lastDone, $s->intervalDays)))
+                : first_due_on($s->withAnchor($today), $today);
+            $columns += ['anchor_on' => $today, 'due_on' => $due];
+        }
+        if ($mode === 'pool') {
+            $columns['assignee_id'] = null;
+        }
+        $sets = implode(', ', array_map(static fn(string $c): string => "$c = ?", array_keys($columns)));
+        $db->run(
+            "UPDATE cleaning_tasks SET $sets, updated_at = ?, version = version + 1 WHERE id = ?",
+            [...array_values($columns), $now, $id],
+        );
+    }
+    foreach (array_keys($existing) as $id) {
+        if (!isset($kept[$id])) {
+            $db->run('UPDATE cleaning_tasks SET deleted_at = ?, updated_at = ?, version = version + 1 WHERE id = ?', [$now, $now, $id]);
+        }
+    }
+}
+
+/**
+ * @param list<array{id: ?string, name: string, weight: int, schedule: Schedule, next_due: ?string}> $tasks
+ * @return list<array{name: string, weight: int, schedule: string}>
+ */
+function plan_audit(array $tasks): array
+{
+    return array_map(static fn(array $t): array => ['name' => $t['name'], 'weight' => $t['weight'], 'schedule' => $t['schedule']->kind], $tasks);
+}
+
+function create_cleaning_plan(Ctx $ctx): Response
+{
+    $flatId = $ctx->flatId();
+    $input = cleaning_plan_input($ctx, $ctx->req->json(), []);
+    $id = ulid();
+    $ctx->db->tx(static function () use ($ctx, $flatId, $input, $id): void {
+        $db = $ctx->db;
+        $count = as_int($db->one('SELECT COUNT(*) AS n FROM cleaning_plans WHERE flat_id = ? AND deleted_at IS NULL', [$flatId])['n'] ?? 0);
+        if ($count >= CLEANING_MAX_PLANS) {
+            throw invalid('name', 'A flat can have at most ' . CLEANING_MAX_PLANS . ' cleaning plans.');
+        }
+        $now = now_iso();
+        $db->run(
+            'INSERT INTO cleaning_plans (id, flat_id, name, mode, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [$id, $flatId, $input['name'], $input['mode'], $ctx->memberId(), $now, $now],
+        );
+        save_plan_tasks($ctx, $id, $input['mode'], $input['tasks']);
+        reassign_rotation($ctx, $flatId);
+        audit($db, $flatId, $ctx->memberId(), 'cleaning_plan.create', 'cleaning_plan', $id, [
+            'name' => $input['name'], 'mode' => $input['mode'], 'tasks' => plan_audit($input['tasks']),
+        ]);
+        touch($db, $flatId, 'cleaning');
+    });
+
+    return plan_response($ctx, $id, 201);
+}
+
+/** @param array<string, string> $params */
+function update_cleaning_plan(Ctx $ctx, array $params): Response
+{
+    $flatId = $ctx->flatId();
+    $plan = load_plan($ctx, $params['planId'] ?? '');
+    $id = as_string($plan['id']);
+    check_if_match($ctx->req, $plan['version']);
+    $taskIds = array_map(
+        static fn(array $r): string => as_string($r['id']),
+        $ctx->db->all('SELECT id FROM cleaning_tasks WHERE plan_id = ? AND deleted_at IS NULL', [$id]),
+    );
+    $input = cleaning_plan_input($ctx, $ctx->req->json(), $taskIds);
+    $ctx->db->tx(static function () use ($ctx, $flatId, $plan, $id, $input): void {
+        $db = $ctx->db;
+        $updated = $db->run(
+            'UPDATE cleaning_plans SET name = ?, mode = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?',
+            [$input['name'], $input['mode'], now_iso(), $id, as_int($plan['version'])],
+        );
+        if ($updated === 0) {
+            throw conflict();
+        }
+        save_plan_tasks($ctx, $id, $input['mode'], $input['tasks']);
+        reassign_rotation($ctx, $flatId);
+        audit($db, $flatId, $ctx->memberId(), 'cleaning_plan.update', 'cleaning_plan', $id, [
+            'name' => $input['name'], 'mode' => $input['mode'], 'tasks' => plan_audit($input['tasks']),
+        ]);
+        touch($db, $flatId, 'cleaning');
+    });
+
+    return plan_response($ctx, $id);
+}
+
+/** @param array<string, string> $params */
+function delete_cleaning_plan(Ctx $ctx, array $params): Response
+{
+    $flatId = $ctx->flatId();
+    $plan = load_plan($ctx, $params['planId'] ?? '');
+    $id = as_string($plan['id']);
+    check_if_match($ctx->req, $plan['version']);
+    $ctx->db->tx(static function () use ($ctx, $flatId, $plan, $id): void {
+        $db = $ctx->db;
+        $now = now_iso();
+        $updated = $db->run(
+            'UPDATE cleaning_plans SET deleted_at = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?',
+            [$now, $now, $id, as_int($plan['version'])],
+        );
+        if ($updated === 0) {
+            throw conflict();
+        }
+        $db->run('UPDATE cleaning_tasks SET deleted_at = ?, updated_at = ?, version = version + 1 WHERE plan_id = ? AND deleted_at IS NULL', [$now, $now, $id]);
+        audit($db, $flatId, $ctx->memberId(), 'cleaning_plan.delete', 'cleaning_plan', $id, ['name' => $plan['name']]);
+        touch($db, $flatId, 'cleaning');
+    });
+
+    return new Response(204);
+}
+
+/**
+ * Members who are home on $date (current members only).
+ *
+ * @return list<string>
+ */
+function home_member_ids(Ctx $ctx, string $flatId, string $date): array
+{
+    $ids = [];
+    foreach ($ctx->db->all('SELECT * FROM members WHERE flat_id = ? AND removed_at IS NULL ORDER BY joined_at, id', [$flatId]) as $m) {
+        if (!is_away_on($m, $date)) {
+            $ids[] = as_string($m['id']);
+        }
+    }
+
+    return $ids;
+}
+
+/** @param array<string, string> $params */
+function complete_cleaning_task(Ctx $ctx, array $params): Response
+{
+    $flatId = $ctx->flatId();
+    [$task, $plan] = load_cleaning_task($ctx, $params['taskId'] ?? '');
+    check_if_match($ctx->req, $task['version']);
+    $doer = body_member($ctx, $ctx->req->json(), 'member_id', false) ?? $ctx->memberId();
+    $today = $ctx->today();
+    $taskId = as_string($task['id']);
+    $planId = as_string($plan['id']);
+
+    $ctx->db->tx(static function () use ($ctx, $flatId, $task, $plan, $doer, $today, $taskId, $planId): void {
+        $db = $ctx->db;
+        $round = as_int($db->one('SELECT round FROM cleaning_plans WHERE id = ?', [$planId])['round'] ?? $plan['round']);
+        $present = home_member_ids($ctx, $flatId, $today);
+        if (!in_array($doer, $present, true)) {
+            $present[] = $doer;
+        }
+        $completionId = ulid();
+        $prev = [
+            'due_on' => $task['due_on'],
+            'assignee_id' => $task['assignee_id'],
+            'last_done_on' => $task['last_done_on'],
+            'last_done_by' => $task['last_done_by'],
+            'last_done_round' => $task['last_done_round'],
+            'last_completion_id' => $task['last_completion_id'],
+            'plan_round' => $round,
+        ];
+        $now = now_iso();
+        $db->run(
+            'INSERT INTO cleaning_completions (id, flat_id, plan_id, task_id, member_id, weight, present_ids, round, done_on, prev_state, created_by, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [
+                $completionId, $flatId, $planId, $taskId, $doer, as_int($task['weight']),
+                json_encode($present, JSON_THROW_ON_ERROR), $round, $today,
+                json_encode($prev, JSON_THROW_ON_ERROR), $ctx->memberId(), $now,
+            ],
+        );
+        $nextDue = next_due_on(task_schedule($task), $today, as_string($task['due_on']));
+        $updated = $db->run(
+            'UPDATE cleaning_tasks SET due_on = ?, assignee_id = NULL, last_done_on = ?, last_done_by = ?, last_done_round = ?, last_completion_id = ?,
+                updated_at = ?, version = version + 1
+             WHERE id = ? AND version = ?',
+            [$nextDue, $today, $doer, $round, $completionId, $now, $taskId, as_int($task['version'])],
+        );
+        if ($updated === 0) {
+            throw conflict();
+        }
+        if ($plan['mode'] === 'pool') {
+            $open = $db->one(
+                'SELECT id FROM cleaning_tasks WHERE plan_id = ? AND deleted_at IS NULL AND (last_done_round IS NULL OR last_done_round <> ?)',
+                [$planId, $round],
+            );
+            if ($open === null) {
+                $db->run('UPDATE cleaning_plans SET round = round + 1 WHERE id = ?', [$planId]);
+            }
+        }
+        reassign_rotation($ctx, $flatId);
+        audit($db, $flatId, $ctx->memberId(), 'cleaning_task.done', 'cleaning_task', $taskId, [
+            'name' => $task['name'], 'by' => $doer, 'completion_id' => $completionId,
+        ]);
+        touch($db, $flatId, 'cleaning');
+    });
+
+    return plan_response($ctx, $planId);
+}
+
+/** @param array<string, string> $params */
+function assign_cleaning_task(Ctx $ctx, array $params): Response
+{
+    $flatId = $ctx->flatId();
+    [$task, $plan] = load_cleaning_task($ctx, $params['taskId'] ?? '');
+    if ($plan['mode'] !== 'rotation') {
+        throw invalid('member_id', 'Only tasks of rotation plans have someone assigned.');
+    }
+    check_if_match($ctx->req, $task['version']);
+    $memberId = body_member($ctx, $ctx->req->json(), 'member_id', true);
+    if ($memberId === null) {
+        throw invalid('member_id', 'Choose who does it.');
+    }
+    $member = $ctx->db->one('SELECT * FROM members WHERE id = ?', [$memberId]) ?? [];
+    if (is_away_on($member, max($ctx->today(), as_string($task['due_on'])))) {
+        throw invalid('member_id', 'This person is away on the due date.');
+    }
+    $taskId = as_string($task['id']);
+    $ctx->db->tx(static function () use ($ctx, $flatId, $task, $taskId, $memberId): void {
+        $updated = $ctx->db->run(
+            'UPDATE cleaning_tasks SET assignee_id = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?',
+            [$memberId, now_iso(), $taskId, as_int($task['version'])],
+        );
+        if ($updated === 0) {
+            throw conflict();
+        }
+        audit($ctx->db, $flatId, $ctx->memberId(), 'cleaning_task.assign', 'cleaning_task', $taskId, [
+            'name' => $task['name'], 'from' => $task['assignee_id'], 'to' => $memberId,
+        ]);
+        touch($ctx->db, $flatId, 'cleaning');
+    });
+
+    return plan_response($ctx, as_string($plan['id']));
+}
+
+/** @param array<string, string> $params */
+function undo_cleaning_completion(Ctx $ctx, array $params): Response
+{
+    $flatId = $ctx->flatId();
+    $db = $ctx->db;
+    $completion = $db->one(
+        'SELECT * FROM cleaning_completions WHERE id = ? AND flat_id = ? AND undone_at IS NULL',
+        [$params['completionId'] ?? '', $flatId],
+    );
+    if ($completion === null) {
+        throw new ApiError(404, 'not_found', 'Nothing to undo.');
+    }
+    $completionId = as_string($completion['id']);
+    [$task, $plan] = load_cleaning_task($ctx, as_string($completion['task_id']));
+    if ($task['last_completion_id'] !== $completionId) {
+        throw new ApiError(409, 'conflict', 'The task was done again since; only the latest can be undone.');
+    }
+    $prev = json_decode(as_string($completion['prev_state']), true);
+    if (!is_array($prev)) {
+        throw new RuntimeException('Broken completion state.');
+    }
+    $taskId = as_string($task['id']);
+    $planId = as_string($plan['id']);
+    $db->tx(static function () use ($ctx, $db, $flatId, $task, $plan, $prev, $taskId, $planId, $completionId): void {
+        $now = now_iso();
+        $db->run(
+            'UPDATE cleaning_tasks SET due_on = ?, assignee_id = ?, last_done_on = ?, last_done_by = ?, last_done_round = ?, last_completion_id = ?,
+                updated_at = ?, version = version + 1
+             WHERE id = ?',
+            [
+                $prev['due_on'] ?? $task['due_on'], $prev['assignee_id'] ?? null, $prev['last_done_on'] ?? null,
+                $prev['last_done_by'] ?? null, $prev['last_done_round'] ?? null, $prev['last_completion_id'] ?? null,
+                $now, $taskId,
+            ],
+        );
+        $db->run('UPDATE cleaning_completions SET undone_at = ? WHERE id = ?', [$now, $completionId]);
+        // This "done" finished a pool round: go back to it, unless the new round has started.
+        $round = as_int($db->one('SELECT round FROM cleaning_plans WHERE id = ?', [$planId])['round'] ?? $plan['round']);
+        $prevRound = as_int($prev['plan_round'] ?? $round);
+        if ($round > $prevRound && $db->one('SELECT id FROM cleaning_tasks WHERE plan_id = ? AND deleted_at IS NULL AND last_done_round = ?', [$planId, $round]) === null) {
+            $db->run('UPDATE cleaning_plans SET round = ? WHERE id = ?', [$prevRound, $planId]);
+        }
+        reassign_rotation($ctx, $flatId);
+        audit($db, $flatId, $ctx->memberId(), 'cleaning_task.undo', 'cleaning_task', $taskId, ['name' => $task['name'], 'completion_id' => $completionId]);
+        touch($db, $flatId, 'cleaning');
+    });
+
+    return plan_response($ctx, $planId);
+}
+
+// ---------------------------------------------------------------------------- tallies (Strichliste)
+
+/**
+ * The current period of a tally: Monday to Sunday, or the calendar month.
+ *
+ * @return array{0: string, 1: string}
+ */
+function tally_period(string $period, string $date): array
+{
+    if ($period === 'week') {
+        $start = week_monday($date);
+
+        return [$start, add_days($start, 6)];
+    }
+    $start = substr($date, 0, 7) . '-01';
+
+    return [$start, day($start)->modify('last day of this month')->format('Y-m-d')];
+}
+
+/** @return array<string, int> member id => strokes from $from to $to */
+function tally_counts(Ctx $ctx, string $tallyId, string $from, string $to): array
+{
+    $counts = [];
+    foreach (
+        $ctx->db->all(
+            'SELECT member_id, COUNT(*) AS n FROM tally_marks WHERE tally_id = ? AND undone_at IS NULL AND done_on >= ? AND done_on <= ? GROUP BY member_id',
+            [$tallyId, $from, $to],
+        ) as $r
+    ) {
+        $counts[as_string($r['member_id'])] = as_int($r['n']);
+    }
+
+    return $counts;
+}
+
+/**
+ * @param array<string, mixed> $row
+ * @return array<string, mixed>
+ */
+function tally_json(Ctx $ctx, array $row): array
+{
+    $id = as_string($row['id']);
+    $period = as_string($row['period']);
+    [$start, $end] = tally_period($period, $ctx->today());
+    [$prevStart, $prevEnd] = tally_period($period, add_days($start, -1));
+    $counts = tally_counts($ctx, $id, $start, $end);
+    $list = [];
+    foreach ($ctx->db->all('SELECT id, removed_at FROM members WHERE flat_id = ? ORDER BY joined_at, id', [as_string($row['flat_id'])]) as $m) {
+        $memberId = as_string($m['id']);
+        if ($m['removed_at'] === null || isset($counts[$memberId])) {
+            $list[] = ['member_id' => $memberId, 'count' => $counts[$memberId] ?? 0];
+        }
+    }
+    $previous = [];
+    foreach (tally_counts($ctx, $id, $prevStart, $prevEnd) as $memberId => $n) {
+        $previous[] = ['member_id' => (string) $memberId, 'count' => $n];
+    }
+
+    return [
+        'id' => $id,
+        'name' => as_string($row['name']),
+        'period' => $period,
+        'period_start' => $start,
+        'period_end' => $end,
+        'counts' => $list,
+        'previous_counts' => $previous,
+        'created_at' => as_string($row['created_at']),
+        'updated_at' => as_string($row['updated_at']),
+        'version' => as_int($row['version']),
+    ];
+}
+
+/** @return array<string, mixed> */
+function load_tally(Ctx $ctx, string $id): array
+{
+    $row = $ctx->db->one('SELECT * FROM tallies WHERE id = ? AND flat_id = ? AND deleted_at IS NULL', [$id, $ctx->flatId()]);
+    if ($row === null) {
+        throw new ApiError(404, 'not_found', 'Tally not found.');
+    }
+
+    return $row;
+}
+
+function create_tally(Ctx $ctx): Response
+{
+    $flatId = $ctx->flatId();
+    $body = $ctx->req->json();
+    $name = (string) body_name($body, 'name', 60, true);
+    $period = body_enum($body, 'period', TALLY_PERIODS);
+    $id = ulid();
+    $ctx->db->tx(static function () use ($ctx, $flatId, $id, $name, $period): void {
+        $db = $ctx->db;
+        $count = as_int($db->one('SELECT COUNT(*) AS n FROM tallies WHERE flat_id = ? AND deleted_at IS NULL', [$flatId])['n'] ?? 0);
+        if ($count >= TALLY_MAX) {
+            throw invalid('name', 'A flat can have at most ' . TALLY_MAX . ' tally lists.');
+        }
+        $now = now_iso();
+        $db->run(
+            'INSERT INTO tallies (id, flat_id, name, period, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [$id, $flatId, $name, $period, $ctx->memberId(), $now, $now],
+        );
+        audit($db, $flatId, $ctx->memberId(), 'tally.create', 'tally', $id, ['name' => $name, 'period' => $period]);
+        touch($db, $flatId, 'cleaning');
+    });
+
+    return new Response(201, tally_json($ctx, load_tally($ctx, $id)));
+}
+
+/** @param array<string, string> $params */
+function update_tally(Ctx $ctx, array $params): Response
+{
+    $flatId = $ctx->flatId();
+    $row = load_tally($ctx, $params['tallyId'] ?? '');
+    $id = as_string($row['id']);
+    check_if_match($ctx->req, $row['version']);
+    $body = $ctx->req->json();
+    $name = (string) body_name($body, 'name', 60, true);
+    $period = body_enum($body, 'period', TALLY_PERIODS);
+    $ctx->db->tx(static function () use ($ctx, $flatId, $row, $id, $name, $period): void {
+        $updated = $ctx->db->run(
+            'UPDATE tallies SET name = ?, period = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?',
+            [$name, $period, now_iso(), $id, as_int($row['version'])],
+        );
+        if ($updated === 0) {
+            throw conflict();
+        }
+        audit($ctx->db, $flatId, $ctx->memberId(), 'tally.update', 'tally', $id, ['name' => $name, 'period' => $period]);
+        touch($ctx->db, $flatId, 'cleaning');
+    });
+
+    return new Response(200, tally_json($ctx, load_tally($ctx, $id)));
+}
+
+/** @param array<string, string> $params */
+function delete_tally(Ctx $ctx, array $params): Response
+{
+    $flatId = $ctx->flatId();
+    $row = load_tally($ctx, $params['tallyId'] ?? '');
+    $id = as_string($row['id']);
+    check_if_match($ctx->req, $row['version']);
+    $ctx->db->tx(static function () use ($ctx, $flatId, $row, $id): void {
+        $now = now_iso();
+        $updated = $ctx->db->run(
+            'UPDATE tallies SET deleted_at = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?',
+            [$now, $now, $id, as_int($row['version'])],
+        );
+        if ($updated === 0) {
+            throw conflict();
+        }
+        audit($ctx->db, $flatId, $ctx->memberId(), 'tally.delete', 'tally', $id, ['name' => $row['name']]);
+        touch($ctx->db, $flatId, 'cleaning');
+    });
+
+    return new Response(204);
+}
+
+/** @param array<string, string> $params */
+function add_tally_mark(Ctx $ctx, array $params): Response
+{
+    $flatId = $ctx->flatId();
+    $row = load_tally($ctx, $params['tallyId'] ?? '');
+    $id = as_string($row['id']);
+    $memberId = body_member($ctx, $ctx->req->json(), 'member_id', false) ?? $ctx->memberId();
+    $markId = ulid();
+    $ctx->db->tx(static function () use ($ctx, $flatId, $id, $memberId, $markId): void {
+        $ctx->db->run(
+            'INSERT INTO tally_marks (id, flat_id, tally_id, member_id, done_on, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [$markId, $flatId, $id, $memberId, $ctx->today(), $ctx->memberId(), now_iso()],
+        );
+        touch($ctx->db, $flatId, 'cleaning');
+    });
+
+    return new Response(201, ['mark_id' => $markId, 'tally' => tally_json($ctx, $row)]);
+}
+
+/** @param array<string, string> $params */
+function undo_tally_mark(Ctx $ctx, array $params): Response
+{
+    $flatId = $ctx->flatId();
+    $mark = $ctx->db->one('SELECT * FROM tally_marks WHERE id = ? AND flat_id = ? AND undone_at IS NULL', [$params['markId'] ?? '', $flatId]);
+    if ($mark === null) {
+        throw new ApiError(404, 'not_found', 'Nothing to undo.');
+    }
+    $row = load_tally($ctx, as_string($mark['tally_id']));
+    $ctx->db->tx(static function () use ($ctx, $flatId, $mark): void {
+        $ctx->db->run('UPDATE tally_marks SET undone_at = ? WHERE id = ?', [now_iso(), $mark['id']]);
+        touch($ctx->db, $flatId, 'cleaning');
+    });
+
+    return new Response(200, tally_json($ctx, $row));
+}
+
 // ============================================================================ routing + main
 
 /**
@@ -2125,6 +3302,18 @@ function routes(): array
         ['DELETE', '#^/v1/fixed-costs/(?<fixedCostId>[0-9A-Za-z]{26})$#', delete_fixed_cost(...), true],
         ['POST', '#^/v1/settlements$#', create_settlement(...), true],
         ['DELETE', '#^/v1/settlements/(?<settlementId>[0-9A-Za-z]{26})$#', delete_settlement(...), true],
+        ['GET', '#^/v1/cleaning$#', get_cleaning(...), true],
+        ['POST', '#^/v1/cleaning/plans$#', create_cleaning_plan(...), true],
+        ['PUT', '#^/v1/cleaning/plans/(?<planId>[0-9A-Za-z]{26})$#', update_cleaning_plan(...), true],
+        ['DELETE', '#^/v1/cleaning/plans/(?<planId>[0-9A-Za-z]{26})$#', delete_cleaning_plan(...), true],
+        ['POST', '#^/v1/cleaning/tasks/(?<taskId>[0-9A-Za-z]{26})/done$#', complete_cleaning_task(...), true],
+        ['POST', '#^/v1/cleaning/tasks/(?<taskId>[0-9A-Za-z]{26})/assign$#', assign_cleaning_task(...), true],
+        ['DELETE', '#^/v1/cleaning/completions/(?<completionId>[0-9A-Za-z]{26})$#', undo_cleaning_completion(...), true],
+        ['POST', '#^/v1/cleaning/tallies$#', create_tally(...), true],
+        ['PUT', '#^/v1/cleaning/tallies/(?<tallyId>[0-9A-Za-z]{26})$#', update_tally(...), true],
+        ['DELETE', '#^/v1/cleaning/tallies/(?<tallyId>[0-9A-Za-z]{26})$#', delete_tally(...), true],
+        ['POST', '#^/v1/cleaning/tallies/(?<tallyId>[0-9A-Za-z]{26})/marks$#', add_tally_mark(...), true],
+        ['DELETE', '#^/v1/cleaning/tally-marks/(?<markId>[0-9A-Za-z]{26})$#', undo_tally_mark(...), true],
     ];
 }
 

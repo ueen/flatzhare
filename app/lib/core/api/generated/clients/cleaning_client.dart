@@ -1,0 +1,146 @@
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, unused_import, invalid_annotation_target, unnecessary_import
+
+import 'package:dio/dio.dart';
+import 'package:retrofit/retrofit.dart';
+
+import '../models/assign_task_request.dart';
+import '../models/cleaning_overview.dart';
+import '../models/cleaning_plan.dart';
+import '../models/cleaning_plan_request.dart';
+import '../models/complete_task_request.dart';
+import '../models/tally.dart';
+import '../models/tally_mark_request.dart';
+import '../models/tally_mark_result.dart';
+import '../models/tally_request.dart';
+
+part 'cleaning_client.g.dart';
+
+@RestApi()
+abstract class CleaningClient {
+  factory CleaningClient(Dio dio, {String? baseUrl}) = _CleaningClient;
+
+  /// All cleaning plans with their tasks.
+  ///
+  /// Everything the Cleaning tab shows. Before answering, the server (re)assigns rotation tasks.
+  /// whose assignee is away on the due date, has left, or is not set yet.
+  ///
+  /// **Rotation** plans: each task has an assignee, picked by the fairness rule: the member who.
+  /// is home on the due date and has done the least effort compared with their fair share.
+  /// (weights of all tasks done in the flat while they were home, divided among who was home).
+  /// Ties go to the member who did this task longest ago. An overdue task stays with its.
+  /// assignee; anyone can still do it, and the effort counts for whoever did it.
+  ///
+  /// **Pool** plans: no assignees. A task is `done` until its own next due date or until every.
+  /// task of the plan is done (then a new round starts and all tasks are open again).
+  @GET('/cleaning')
+  Future<CleaningOverview> getCleaning();
+
+  /// Add a cleaning plan with its tasks.
+  ///
+  /// At most 10 plans per flat and 30 tasks per plan.
+  @POST('/cleaning/plans')
+  Future<CleaningPlan> createCleaningPlan({
+    @Body() required CleaningPlanRequest body,
+  });
+
+  /// Edit a plan and its tasks.
+  ///
+  /// Replaces the plan's name, mode and task list. Tasks with an `id` are updated, tasks without.
+  /// one are added, and tasks left out are removed (their history stays). Changing a task's.
+  /// schedule recomputes its due date (or set `next_due`); other edits keep it.
+  ///
+  /// [ifMatch] - The `version` the client last saw. A mismatch answers 409.
+  @PUT('/cleaning/plans/{planId}')
+  Future<CleaningPlan> updateCleaningPlan({
+    @Path('planId') required String planId,
+    @Body() required CleaningPlanRequest body,
+    @Header('If-Match') String? ifMatch,
+  });
+
+  /// Delete a plan.
+  ///
+  /// The plan and its tasks disappear; what was done still counts for fairness.
+  ///
+  /// [ifMatch] - The `version` the client last saw. A mismatch answers 409.
+  @DELETE('/cleaning/plans/{planId}')
+  Future<void> deleteCleaningPlan({
+    @Path('planId') required String planId,
+    @Header('If-Match') String? ifMatch,
+  });
+
+  /// Mark a task as done.
+  ///
+  /// Records who did it (default: the caller) today, moves the due date on and, in rotation.
+  /// plans, picks the next assignee. Send the task's `version` as `If-Match`, so two people.
+  /// ticking at once get a `409` instead of a double entry.
+  ///
+  /// [ifMatch] - The `version` the client last saw. A mismatch answers 409.
+  @POST('/cleaning/tasks/{taskId}/done')
+  Future<CleaningPlan> completeCleaningTask({
+    @Path('taskId') required String taskId,
+    @Header('If-Match') String? ifMatch,
+    @Body() CompleteTaskRequest? body,
+  });
+
+  /// Take over or hand over a rotation task.
+  ///
+  /// Sets who does the task this time. Logged; does not change fairness until it is done.
+  ///
+  /// [ifMatch] - The `version` the client last saw. A mismatch answers 409.
+  @POST('/cleaning/tasks/{taskId}/assign')
+  Future<CleaningPlan> assignCleaningTask({
+    @Path('taskId') required String taskId,
+    @Body() required AssignTaskRequest body,
+    @Header('If-Match') String? ifMatch,
+  });
+
+  /// Undo "done".
+  ///
+  /// Takes back a task's latest "done" (due date, assignee and round go back to what they were).
+  /// Only the latest one of a task can be undone; an older one answers `409`.
+  @DELETE('/cleaning/completions/{completionId}')
+  Future<CleaningPlan> undoCleaningCompletion({
+    @Path('completionId') required String completionId,
+  });
+
+  /// Add a tally list (Strichliste).
+  ///
+  /// A tally counts how often each person did a small recurring chore (e.g. emptying the.
+  /// dishwasher). Counts start from zero every week (Monday) or every month. At most 20 per flat.
+  @POST('/cleaning/tallies')
+  Future<Tally> createTally({@Body() required TallyRequest body});
+
+  /// Rename a tally or change its period.
+  ///
+  /// [ifMatch] - The `version` the client last saw. A mismatch answers 409.
+  @PUT('/cleaning/tallies/{tallyId}')
+  Future<Tally> updateTally({
+    @Path('tallyId') required String tallyId,
+    @Body() required TallyRequest body,
+    @Header('If-Match') String? ifMatch,
+  });
+
+  /// Delete a tally.
+  ///
+  /// [ifMatch] - The `version` the client last saw. A mismatch answers 409.
+  @DELETE('/cleaning/tallies/{tallyId}')
+  Future<void> deleteTally({
+    @Path('tallyId') required String tallyId,
+    @Header('If-Match') String? ifMatch,
+  });
+
+  /// Add a stroke.
+  ///
+  /// Counts one more for `member_id` (default the caller) today.
+  @POST('/cleaning/tallies/{tallyId}/marks')
+  Future<TallyMarkResult> addTallyMark({
+    @Path('tallyId') required String tallyId,
+    @Body() TallyMarkRequest? body,
+  });
+
+  /// Take a stroke back
+  @DELETE('/cleaning/tally-marks/{markId}')
+  Future<Tally> undoTallyMark({@Path('markId') required String markId});
+}

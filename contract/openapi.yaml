@@ -49,6 +49,8 @@ tags:
     description: The shared to-do list.
   - name: money
     description: Shared expenses, fixed costs, balances and settling up.
+  - name: cleaning
+    description: Cleaning plans (rotation or pool), their tasks and who did what.
 
 paths:
   /health:
@@ -641,6 +643,338 @@ paths:
         '426':
           $ref: '#/components/responses/UpdateRequired'
 
+  /cleaning:
+    get:
+      tags: [cleaning]
+      operationId: getCleaning
+      summary: All cleaning plans with their tasks
+      description: |
+        Everything the Cleaning tab shows. Before answering, the server (re)assigns rotation tasks
+        whose assignee is away on the due date, has left, or is not set yet.
+
+        **Rotation** plans: each task has an assignee, picked by the fairness rule: the member who
+        is home on the due date and has done the least effort compared with their fair share
+        (weights of all tasks done in the flat while they were home, divided among who was home).
+        Ties go to the member who did this task longest ago. An overdue task stays with its
+        assignee; anyone can still do it, and the effort counts for whoever did it.
+
+        **Pool** plans: no assignees. A task is `done` until its own next due date or until every
+        task of the plan is done (then a new round starts and all tasks are open again).
+      responses:
+        '200':
+          description: The cleaning overview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CleaningOverview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /cleaning/plans:
+    post:
+      tags: [cleaning]
+      operationId: createCleaningPlan
+      summary: Add a cleaning plan with its tasks
+      description: At most 10 plans per flat and 30 tasks per plan.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CleaningPlanRequest'
+      responses:
+        '201':
+          description: The new plan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CleaningPlan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /cleaning/plans/{planId}:
+    put:
+      tags: [cleaning]
+      operationId: updateCleaningPlan
+      summary: Edit a plan and its tasks
+      description: |
+        Replaces the plan's name, mode and task list. Tasks with an `id` are updated, tasks without
+        one are added, and tasks left out are removed (their history stays). Changing a task's
+        schedule recomputes its due date (or set `next_due`); other edits keep it.
+      parameters:
+        - $ref: '#/components/parameters/PlanId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CleaningPlanRequest'
+      responses:
+        '200':
+          description: The updated plan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CleaningPlan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+    delete:
+      tags: [cleaning]
+      operationId: deleteCleaningPlan
+      summary: Delete a plan
+      description: The plan and its tasks disappear; what was done still counts for fairness.
+      parameters:
+        - $ref: '#/components/parameters/PlanId'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /cleaning/tasks/{taskId}/done:
+    post:
+      tags: [cleaning]
+      operationId: completeCleaningTask
+      summary: Mark a task as done
+      description: |
+        Records who did it (default: the caller) today, moves the due date on and, in rotation
+        plans, picks the next assignee. Send the task's `version` as `If-Match`, so two people
+        ticking at once get a `409` instead of a double entry.
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteTaskRequest'
+      responses:
+        '200':
+          description: The plan after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CleaningPlan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /cleaning/tasks/{taskId}/assign:
+    post:
+      tags: [cleaning]
+      operationId: assignCleaningTask
+      summary: Take over or hand over a rotation task
+      description: Sets who does the task this time. Logged; does not change fairness until it is done.
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignTaskRequest'
+      responses:
+        '200':
+          description: The plan after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CleaningPlan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /cleaning/completions/{completionId}:
+    delete:
+      tags: [cleaning]
+      operationId: undoCleaningCompletion
+      summary: Undo "done"
+      description: |
+        Takes back a task's latest "done" (due date, assignee and round go back to what they were).
+        Only the latest one of a task can be undone; an older one answers `409`.
+      parameters:
+        - $ref: '#/components/parameters/CompletionId'
+      responses:
+        '200':
+          description: The plan after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CleaningPlan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /cleaning/tallies:
+    post:
+      tags: [cleaning]
+      operationId: createTally
+      summary: Add a tally list (Strichliste)
+      description: |
+        A tally counts how often each person did a small recurring chore (e.g. emptying the
+        dishwasher). Counts start from zero every week (Monday) or every month. At most 20 per flat.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TallyRequest'
+      responses:
+        '201':
+          description: The new tally.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tally'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /cleaning/tallies/{tallyId}:
+    put:
+      tags: [cleaning]
+      operationId: updateTally
+      summary: Rename a tally or change its period
+      parameters:
+        - $ref: '#/components/parameters/TallyId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TallyRequest'
+      responses:
+        '200':
+          description: The updated tally.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tally'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+    delete:
+      tags: [cleaning]
+      operationId: deleteTally
+      summary: Delete a tally
+      parameters:
+        - $ref: '#/components/parameters/TallyId'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /cleaning/tallies/{tallyId}/marks:
+    post:
+      tags: [cleaning]
+      operationId: addTallyMark
+      summary: Add a stroke
+      description: Counts one more for `member_id` (default the caller) today.
+      parameters:
+        - $ref: '#/components/parameters/TallyId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TallyMarkRequest'
+      responses:
+        '201':
+          description: The tally after the change, and the new mark's id for undo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TallyMarkResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /cleaning/tally-marks/{markId}:
+    delete:
+      tags: [cleaning]
+      operationId: undoTallyMark
+      summary: Take a stroke back
+      parameters:
+        - $ref: '#/components/parameters/MarkId'
+      responses:
+        '200':
+          description: The tally after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tally'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -669,6 +1003,36 @@ components:
         type: string
     SettlementId:
       name: settlementId
+      in: path
+      required: true
+      schema:
+        type: string
+    PlanId:
+      name: planId
+      in: path
+      required: true
+      schema:
+        type: string
+    TaskId:
+      name: taskId
+      in: path
+      required: true
+      schema:
+        type: string
+    CompletionId:
+      name: completionId
+      in: path
+      required: true
+      schema:
+        type: string
+    TallyId:
+      name: tallyId
+      in: path
+      required: true
+      schema:
+        type: string
+    MarkId:
+      name: markId
       in: path
       required: true
       schema:
@@ -934,7 +1298,7 @@ components:
     ChangeScope:
       type: string
       description: A part of the flat's data that can change. New scopes are added over time.
-      enum: [flat, todos, money]
+      enum: [flat, todos, money, cleaning]
 
     Changes:
       type: object
@@ -1336,3 +1700,264 @@ components:
           description: The latest 100 money changes, newest first.
           items:
             $ref: '#/components/schemas/MoneyEvent'
+
+    CleaningMode:
+      type: string
+      description: "`rotation`: the app assigns each task fairly. `pool`: members pick and tick tasks."
+      enum: [rotation, pool]
+
+    TaskSchedule:
+      type: string
+      description: |
+        `interval`: due `interval_days` after it was last done. `weekdays`: due on `weekdays`
+        (1 = Monday … 7 = Sunday) every `every_weeks` weeks.
+      enum: [interval, weekdays]
+
+    TaskState:
+      type: string
+      description: |
+        For today: `upcoming` (due later), `due` (today), `overdue` (due date passed),
+        `done` (pool plans only: done in this round and not due again yet).
+      enum: [upcoming, due, overdue, done]
+
+    CleaningTask:
+      type: object
+      required: [id, name, weight, schedule, interval_days, weekdays, every_weeks, due_on, state, assignee_id, last_done_on, last_done_by, last_completion_id, version]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        weight:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Effort (1 = quick, 5 = big job). Drives fairness; the app shows it only in the plan editor.
+        schedule:
+          $ref: '#/components/schemas/TaskSchedule'
+        interval_days:
+          type: [integer, 'null']
+          description: For `interval`.
+        weekdays:
+          type: array
+          description: For `weekdays`; ISO weekdays, ascending. Empty for `interval`.
+          items:
+            type: integer
+        every_weeks:
+          type: [integer, 'null']
+          description: For `weekdays`.
+        due_on:
+          $ref: '#/components/schemas/Date'
+        state:
+          $ref: '#/components/schemas/TaskState'
+        assignee_id:
+          type: [string, 'null']
+          description: Rotation plans only; null when nobody is home.
+        last_done_on:
+          $ref: '#/components/schemas/NullableDate'
+        last_done_by:
+          type: [string, 'null']
+          description: May have left the flat since; see `people`.
+        last_completion_id:
+          type: [string, 'null']
+          description: The latest "done", for undo.
+        version:
+          type: integer
+
+    CleaningPlan:
+      type: object
+      required: [id, name, mode, tasks, created_at, updated_at, version]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        mode:
+          $ref: '#/components/schemas/CleaningMode'
+        tasks:
+          type: array
+          description: By due date, then the order in the plan.
+          items:
+            $ref: '#/components/schemas/CleaningTask'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          description: Changes when the plan or its task list is edited (not when a task is done).
+
+    CleaningOverview:
+      type: object
+      required: [today, plans, tallies, people]
+      properties:
+        today:
+          $ref: '#/components/schemas/Date'
+          description: Today in the flat's time zone; `state` is relative to it.
+        plans:
+          type: array
+          description: In the order they were created.
+          items:
+            $ref: '#/components/schemas/CleaningPlan'
+        tallies:
+          type: array
+          description: Tally lists (Strichliste), in the order they were created.
+          items:
+            $ref: '#/components/schemas/Tally'
+        people:
+          type: array
+          description: Everyone who was ever in the flat, for names of past doers.
+          items:
+            $ref: '#/components/schemas/Person'
+
+    CleaningTaskInput:
+      type: object
+      required: [name, schedule]
+      properties:
+        id:
+          type: [string, 'null']
+          description: An existing task of this plan; null or missing adds a task.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        weight:
+          type: integer
+          minimum: 1
+          maximum: 5
+          default: 1
+        schedule:
+          $ref: '#/components/schemas/TaskSchedule'
+        interval_days:
+          type: integer
+          minimum: 1
+          maximum: 365
+          description: Required for `interval`.
+        weekdays:
+          type: array
+          description: Required for `weekdays`.
+          minItems: 1
+          maxItems: 7
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+            maximum: 7
+        every_weeks:
+          type: integer
+          minimum: 1
+          maximum: 12
+          default: 1
+        next_due:
+          $ref: '#/components/schemas/Date'
+          description: |
+            Sets the next due date (for `weekdays`: the first matching day on or after it; it also
+            starts the week count). Not in the past. Missing: today for a new task; an existing task
+            keeps its due date unless its schedule changes.
+
+    CleaningPlanRequest:
+      type: object
+      required: [name, mode, tasks]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        mode:
+          $ref: '#/components/schemas/CleaningMode'
+        tasks:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            $ref: '#/components/schemas/CleaningTaskInput'
+
+    CompleteTaskRequest:
+      type: object
+      properties:
+        member_id:
+          type: string
+          description: Who did it; default the caller.
+
+    AssignTaskRequest:
+      type: object
+      required: [member_id]
+      properties:
+        member_id:
+          type: string
+
+    TallyPeriod:
+      type: string
+      description: When the counts start again from zero.
+      enum: [week, month]
+
+    TallyCount:
+      type: object
+      required: [member_id, count]
+      properties:
+        member_id:
+          type: string
+        count:
+          type: integer
+
+    Tally:
+      type: object
+      required: [id, name, period, period_start, period_end, counts, previous_counts, created_at, updated_at, version]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        period:
+          $ref: '#/components/schemas/TallyPeriod'
+        period_start:
+          $ref: '#/components/schemas/Date'
+        period_end:
+          $ref: '#/components/schemas/Date'
+        counts:
+          type: array
+          description: This period; every current member (also with 0), plus people who left but have strokes.
+          items:
+            $ref: '#/components/schemas/TallyCount'
+        previous_counts:
+          type: array
+          description: The period before, for "last week" / "last month"; only people with strokes.
+          items:
+            $ref: '#/components/schemas/TallyCount'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+
+    TallyRequest:
+      type: object
+      required: [name, period]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        period:
+          $ref: '#/components/schemas/TallyPeriod'
+
+    TallyMarkRequest:
+      type: object
+      properties:
+        member_id:
+          type: string
+          description: Who did it; default the caller.
+
+    TallyMarkResult:
+      type: object
+      required: [mark_id, tally]
+      properties:
+        mark_id:
+          type: string
+        tally:
+          $ref: '#/components/schemas/Tally'

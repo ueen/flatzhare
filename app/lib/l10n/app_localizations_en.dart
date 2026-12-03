@@ -341,10 +341,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cleaningAwayToggle => 'Away';
 
   @override
-  String get cleaningPlanSoon =>
-      'The cleaning plan itself arrives in a later build.';
-
-  @override
   String get flatNameLabel => 'Flat name';
 
   @override
@@ -681,5 +677,373 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String historyUnknown(String who) {
     return '$who changed something (update the app to see what)';
+  }
+
+  @override
+  String get edit => 'Edit';
+
+  @override
+  String get dayToday => 'today';
+
+  @override
+  String get dayYesterday => 'yesterday';
+
+  @override
+  String get cleaningYou => 'You';
+
+  @override
+  String get cleaningPlansTitle => 'Plans';
+
+  @override
+  String get cleaningPlanAdd => 'Add another plan';
+
+  @override
+  String get cleaningSetupTitle => 'Set up your cleaning plan';
+
+  @override
+  String get cleaningSetupBody =>
+      'Pick your flat\'s chores and how to share them: the app takes turns for you, or everyone picks freely. You can change everything later.';
+
+  @override
+  String get cleaningSetupAction => 'Set up plan';
+
+  @override
+  String get cleaningDone => 'Done';
+
+  @override
+  String get cleaningMarkDone => 'Mark as done';
+
+  @override
+  String get cleaningSomeoneElseDidIt => 'Someone else did it';
+
+  @override
+  String get cleaningWhoDidIt => 'Who did it?';
+
+  @override
+  String get cleaningTakeOver => 'Take it over';
+
+  @override
+  String get cleaningTakeOverHint => 'It\'s assigned to you instead.';
+
+  @override
+  String get cleaningHandOver => 'Hand over to someone else';
+
+  @override
+  String get cleaningHandOverTo => 'Hand over to';
+
+  @override
+  String get cleaningUndoDone => 'Undo “done”';
+
+  @override
+  String get cleaningNeverDone => 'Not done yet';
+
+  @override
+  String get cleaningNobodyHome => 'Nobody at home';
+
+  @override
+  String cleaningDoneSnack(String task) {
+    return '$task done';
+  }
+
+  @override
+  String cleaningDoneBy(String name, String day) {
+    return 'Done: $name, $day';
+  }
+
+  @override
+  String cleaningLastDone(String name, String day) {
+    return 'Last done: $name, $day';
+  }
+
+  @override
+  String cleaningRoundProgress(int done, int total) {
+    return '$done of $total done';
+  }
+
+  @override
+  String cleaningOverdueBy(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Overdue by $n days',
+      one: 'Overdue by 1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cleaningDueToday => 'Due today';
+
+  @override
+  String get cleaningDueTomorrow => 'Due tomorrow';
+
+  @override
+  String cleaningDueOn(String date) {
+    return 'Due $date';
+  }
+
+  @override
+  String cleaningScheduleInterval(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Every $n days',
+      one: 'Every day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cleaningScheduleWeekdays(int n, String days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Every $n weeks on $days',
+      one: 'Weekly on $days',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cleaningEffort1 => 'Very light';
+
+  @override
+  String get cleaningEffort2 => 'Light';
+
+  @override
+  String get cleaningEffort3 => 'Medium';
+
+  @override
+  String get cleaningEffort4 => 'Heavy';
+
+  @override
+  String get cleaningEffort5 => 'Very heavy';
+
+  @override
+  String cleaningEffortLabel(String effort) {
+    return 'Effort: $effort';
+  }
+
+  @override
+  String cleaningEffortShort(String effort) {
+    return 'effort: $effort';
+  }
+
+  @override
+  String get cleaningEffortHelp =>
+      'Heavier tasks count more. Over time everyone at home ends up with about the same total effort. Days away don\'t count.';
+
+  @override
+  String get cleaningModeLabel => 'How tasks are shared';
+
+  @override
+  String get cleaningModeRotation => 'Rotation';
+
+  @override
+  String get cleaningModePool => 'Pool';
+
+  @override
+  String get cleaningModeRotationHelp =>
+      'When a task is due, the app gives it to whoever is at home and has done the least so far. Heavier tasks count more, days away don\'t count. You can always hand a task over or take it over.';
+
+  @override
+  String get cleaningModePoolHelp =>
+      'Everyone sees all tasks. Whoever does one ticks it off, so nobody does it twice. When everything is done, a new round starts. A task also comes back on its own when its time is up.';
+
+  @override
+  String get cleaningTaskNew => 'New task';
+
+  @override
+  String get cleaningTaskEdit => 'Edit task';
+
+  @override
+  String get cleaningTaskName => 'Task';
+
+  @override
+  String get cleaningTaskNameHint => 'e.g. Clean the bathroom';
+
+  @override
+  String get cleaningTaskNameMissing => 'Give the task a name.';
+
+  @override
+  String get cleaningScheduleLabel => 'When';
+
+  @override
+  String get cleaningScheduleIntervalLabel => 'Every N days';
+
+  @override
+  String get cleaningScheduleWeekdaysLabel => 'On weekdays';
+
+  @override
+  String get cleaningIntervalLabel => 'Every';
+
+  @override
+  String get cleaningIntervalSuffix => 'days';
+
+  @override
+  String get cleaningIntervalHelp => 'Counted from the day it was last done.';
+
+  @override
+  String get cleaningIntervalInvalid => 'Enter a number from 1 to 365.';
+
+  @override
+  String get cleaningWeekdaysMissing => 'Pick at least one day.';
+
+  @override
+  String get cleaningRepeatLabel => 'Repeat';
+
+  @override
+  String cleaningEveryWeeks(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Every $n weeks',
+      one: 'Every week',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cleaningNextDue => 'Next due';
+
+  @override
+  String get cleaningChangeDate => 'Change';
+
+  @override
+  String get cleaningSuggestBathroom => 'Clean the bathroom';
+
+  @override
+  String get cleaningSuggestKitchen => 'Clean the kitchen';
+
+  @override
+  String get cleaningSuggestTrash => 'Take out the trash';
+
+  @override
+  String get cleaningSuggestVacuum => 'Vacuum';
+
+  @override
+  String get cleaningSuggestFloors => 'Mop the floors';
+
+  @override
+  String get cleaningSuggestionsHint =>
+      'Untick what you don\'t need. Tap a task to change it.';
+
+  @override
+  String get cleaningPlanDefaultName => 'Cleaning plan';
+
+  @override
+  String get cleaningPlanNew => 'New plan';
+
+  @override
+  String get cleaningPlanEdit => 'Edit plan';
+
+  @override
+  String get cleaningPlanName => 'Plan name';
+
+  @override
+  String get cleaningPlanNameHint => 'e.g. Weekly cleaning';
+
+  @override
+  String get cleaningPlanNameMissing => 'Give the plan a name.';
+
+  @override
+  String get cleaningPlanNeedsTask => 'Tick at least one task.';
+
+  @override
+  String cleaningPlanDeleteTitle(String name) {
+    return 'Delete “$name”?';
+  }
+
+  @override
+  String get cleaningPlanDeleteBody =>
+      'Its tasks and their history are deleted for everyone.';
+
+  @override
+  String get cleaningTasksLabel => 'Tasks';
+
+  @override
+  String cleaningTasksChosen(int n) {
+    return '$n chosen';
+  }
+
+  @override
+  String get cleaningTaskAdd => 'Add task';
+
+  @override
+  String get cleaningTaskRemovedOnSave => 'Will be removed when you save';
+
+  @override
+  String get tallyTitle => 'Tally';
+
+  @override
+  String get tallyHint => 'Tap + when someone did it.';
+
+  @override
+  String get tallyEmpty => 'No tally yet';
+
+  @override
+  String get tallyHelp =>
+      'Add a mark each time someone does a small chore, like emptying the dishwasher. The count starts again every week or month.';
+
+  @override
+  String get tallyNew => 'New tally';
+
+  @override
+  String get tallyEdit => 'Edit tally';
+
+  @override
+  String get tallyName => 'What is counted';
+
+  @override
+  String get tallyNameHint => 'e.g. Empty the dishwasher';
+
+  @override
+  String get tallyNameMissing => 'Give the list a name.';
+
+  @override
+  String get tallyPeriodLabel => 'Count per';
+
+  @override
+  String get tallyPeriodWeek => 'Week';
+
+  @override
+  String get tallyPeriodMonth => 'Month';
+
+  @override
+  String tallyDeleteTitle(String name) {
+    return 'Delete “$name”?';
+  }
+
+  @override
+  String get tallyDeleteBody => 'All its marks are deleted for everyone.';
+
+  @override
+  String tallyThisWeek(String start, String end) {
+    return 'This week, $start – $end';
+  }
+
+  @override
+  String tallyThisMonth(String end) {
+    return 'This month, until $end';
+  }
+
+  @override
+  String tallyLastWeek(String list) {
+    return 'Last week: $list';
+  }
+
+  @override
+  String tallyLastMonth(String list) {
+    return 'Last month: $list';
+  }
+
+  @override
+  String tallyAddFor(String name) {
+    return '+1 for $name';
+  }
+
+  @override
+  String tallyMarked(String tally, String name) {
+    return '$tally: +1 for $name';
   }
 }

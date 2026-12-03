@@ -1,4 +1,5 @@
 import 'package:flatzhare/core/api/generated/export.dart';
+import 'package:flatzhare/features/cleaning/data/cleaning_repository.dart';
 import 'package:flatzhare/features/flat/data/flat_repository.dart';
 import 'package:flatzhare/features/money/data/money_repository.dart';
 import 'package:flatzhare/features/sync/application/sync_controller.dart';
@@ -12,6 +13,8 @@ class MockTodoRepository extends Mock implements TodoRepository {}
 
 class MockMoneyRepository extends Mock implements MoneyRepository {}
 
+class MockCleaningRepository extends Mock implements CleaningRepository {}
+
 class MockSyncController extends Mock implements SyncController {}
 
 /// Overrides for pumping the whole app: [repo] for the flat, no network sync,
@@ -21,6 +24,8 @@ List<Override> appOverrides(
   List<Todo> todos = const [],
   MoneyOverview? money,
   MoneyRepository? moneyRepo,
+  CleaningOverview? cleaning,
+  CleaningRepository? cleaningRepo,
 }) {
   final sync = MockSyncController();
   when(sync.sync).thenAnswer((_) async {});
@@ -33,6 +38,11 @@ List<Override> appOverrides(
     ),
     moneyOverviewProvider.overrideWith((ref) => Stream.value(money)),
     if (moneyRepo != null) moneyRepositoryProvider.overrideWithValue(moneyRepo),
+    cleaningOverviewProvider.overrideWith(
+      (ref) => Stream.value(cleaning ?? cleaningOverview()),
+    ),
+    if (cleaningRepo != null)
+      cleaningRepositoryProvider.overrideWithValue(cleaningRepo),
   ];
 }
 
@@ -154,3 +164,89 @@ Settlement settlement(String id, String from, String to, int cents) =>
       createdAt: _t,
       version: 1,
     );
+
+const people = [
+  Person(id: 'me', name: 'Anna', removed: false),
+  Person(id: 'jonas', name: 'Jonas', removed: false),
+];
+
+CleaningOverview cleaningOverview({
+  String today = '2026-11-27',
+  List<CleaningPlan> plans = const [],
+  List<Tally> tallies = const [],
+}) => CleaningOverview(
+  today: today,
+  plans: plans,
+  tallies: tallies,
+  people: people,
+);
+
+CleaningTask cleaningTask(
+  String id,
+  String name, {
+  int weight = 1,
+  int intervalDays = 7,
+  String dueOn = '2026-11-27',
+  TaskState state = TaskState.due,
+  String? assigneeId = 'me',
+  String? lastDoneOn,
+  String? lastDoneBy,
+  String? lastCompletionId,
+  int version = 1,
+}) => CleaningTask(
+  id: id,
+  name: name,
+  weight: weight,
+  schedule: TaskSchedule.interval,
+  intervalDays: intervalDays,
+  weekdays: const [],
+  everyWeeks: null,
+  dueOn: dueOn,
+  state: state,
+  assigneeId: assigneeId,
+  lastDoneOn: lastDoneOn,
+  lastDoneBy: lastDoneBy,
+  lastCompletionId: lastCompletionId,
+  version: version,
+);
+
+CleaningPlan cleaningPlan(
+  String id,
+  String name,
+  List<CleaningTask> tasks, {
+  CleaningMode mode = CleaningMode.rotation,
+  int version = 1,
+}) => CleaningPlan(
+  id: id,
+  name: name,
+  mode: mode,
+  tasks: tasks,
+  createdAt: _t,
+  updatedAt: _t,
+  version: version,
+);
+
+Tally tally(
+  String id,
+  String name, {
+  Map<String, int> counts = const {'me': 0, 'jonas': 0},
+  Map<String, int> previous = const {},
+  TallyPeriod period = TallyPeriod.week,
+  int version = 1,
+}) => Tally(
+  id: id,
+  name: name,
+  period: period,
+  periodStart: '2026-11-23',
+  periodEnd: '2026-11-29',
+  counts: [
+    for (final e in counts.entries) TallyCount(memberId: e.key, count: e.value),
+  ],
+  previousCounts: [
+    for (final e in previous.entries)
+      TallyCount(memberId: e.key, count: e.value),
+  ],
+  createdAt: _t,
+  updatedAt: _t,
+  version: version,
+);

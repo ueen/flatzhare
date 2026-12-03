@@ -179,7 +179,6 @@
   "cleaningWhoIsHomeHint": "Away members get no cleaning tasks. Anyone can set this for anyone, e.g. when a flatmate forgot.",
   "cleaningPresent": "In the flat",
   "cleaningAwayToggle": "Away",
-  "cleaningPlanSoon": "The cleaning plan itself arrives in a later build.",
   "flatNameLabel": "Flat name",
   "flatNameHint": "e.g. Sunny Side",
   "flatNameHelper": "Shown on top of every screen. Don't use your address: it protects your flat info.",
@@ -526,6 +525,263 @@
   "@historyUnknown": {
     "placeholders": {
       "who": {
+        "type": "String"
+      }
+    }
+  },
+  "edit": "Edit",
+  "dayToday": "today",
+  "dayYesterday": "yesterday",
+  "cleaningYou": "You",
+  "cleaningPlansTitle": "Plans",
+  "cleaningPlanAdd": "Add another plan",
+  "cleaningSetupTitle": "Set up your cleaning plan",
+  "cleaningSetupBody": "Pick your flat's chores and how to share them: the app takes turns for you, or everyone picks freely. You can change everything later.",
+  "cleaningSetupAction": "Set up plan",
+  "cleaningDone": "Done",
+  "cleaningMarkDone": "Mark as done",
+  "cleaningSomeoneElseDidIt": "Someone else did it",
+  "cleaningWhoDidIt": "Who did it?",
+  "cleaningTakeOver": "Take it over",
+  "cleaningTakeOverHint": "It's assigned to you instead.",
+  "cleaningHandOver": "Hand over to someone else",
+  "cleaningHandOverTo": "Hand over to",
+  "cleaningUndoDone": "Undo “done”",
+  "cleaningNeverDone": "Not done yet",
+  "cleaningNobodyHome": "Nobody at home",
+  "cleaningDoneSnack": "{task} done",
+  "@cleaningDoneSnack": {
+    "placeholders": {
+      "task": {
+        "type": "String"
+      }
+    }
+  },
+  "cleaningDoneBy": "Done: {name}, {day}",
+  "@cleaningDoneBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "cleaningLastDone": "Last done: {name}, {day}",
+  "@cleaningLastDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "cleaningRoundProgress": "{done} of {total} done",
+  "@cleaningRoundProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "cleaningOverdueBy": "{n, plural, =1{Overdue by 1 day} other{Overdue by {n} days}}",
+  "@cleaningOverdueBy": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cleaningDueToday": "Due today",
+  "cleaningDueTomorrow": "Due tomorrow",
+  "cleaningDueOn": "Due {date}",
+  "@cleaningDueOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cleaningScheduleInterval": "{n, plural, =1{Every day} other{Every {n} days}}",
+  "@cleaningScheduleInterval": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cleaningScheduleWeekdays": "{n, plural, =1{Weekly on {days}} other{Every {n} weeks on {days}}}",
+  "@cleaningScheduleWeekdays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "cleaningEffort1": "Very light",
+  "cleaningEffort2": "Light",
+  "cleaningEffort3": "Medium",
+  "cleaningEffort4": "Heavy",
+  "cleaningEffort5": "Very heavy",
+  "cleaningEffortLabel": "Effort: {effort}",
+  "@cleaningEffortLabel": {
+    "placeholders": {
+      "effort": {
+        "type": "String"
+      }
+    }
+  },
+  "cleaningEffortShort": "effort: {effort}",
+  "@cleaningEffortShort": {
+    "placeholders": {
+      "effort": {
+        "type": "String"
+      }
+    }
+  },
+  "cleaningEffortHelp": "Heavier tasks count more. Over time everyone at home ends up with about the same total effort. Days away don't count.",
+  "cleaningModeLabel": "How tasks are shared",
+  "cleaningModeRotation": "Rotation",
+  "cleaningModePool": "Pool",
+  "cleaningModeRotationHelp": "When a task is due, the app gives it to whoever is at home and has done the least so far. Heavier tasks count more, days away don't count. You can always hand a task over or take it over.",
+  "cleaningModePoolHelp": "Everyone sees all tasks. Whoever does one ticks it off, so nobody does it twice. When everything is done, a new round starts. A task also comes back on its own when its time is up.",
+  "cleaningTaskNew": "New task",
+  "cleaningTaskEdit": "Edit task",
+  "cleaningTaskName": "Task",
+  "cleaningTaskNameHint": "e.g. Clean the bathroom",
+  "cleaningTaskNameMissing": "Give the task a name.",
+  "cleaningScheduleLabel": "When",
+  "cleaningScheduleIntervalLabel": "Every N days",
+  "cleaningScheduleWeekdaysLabel": "On weekdays",
+  "cleaningIntervalLabel": "Every",
+  "cleaningIntervalSuffix": "days",
+  "cleaningIntervalHelp": "Counted from the day it was last done.",
+  "cleaningIntervalInvalid": "Enter a number from 1 to 365.",
+  "cleaningWeekdaysMissing": "Pick at least one day.",
+  "cleaningRepeatLabel": "Repeat",
+  "cleaningEveryWeeks": "{n, plural, =1{Every week} other{Every {n} weeks}}",
+  "@cleaningEveryWeeks": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cleaningNextDue": "Next due",
+  "cleaningChangeDate": "Change",
+  "cleaningSuggestBathroom": "Clean the bathroom",
+  "cleaningSuggestKitchen": "Clean the kitchen",
+  "cleaningSuggestTrash": "Take out the trash",
+  "cleaningSuggestVacuum": "Vacuum",
+  "cleaningSuggestFloors": "Mop the floors",
+  "cleaningSuggestionsHint": "Untick what you don't need. Tap a task to change it.",
+  "cleaningPlanDefaultName": "Cleaning plan",
+  "cleaningPlanNew": "New plan",
+  "cleaningPlanEdit": "Edit plan",
+  "cleaningPlanName": "Plan name",
+  "cleaningPlanNameHint": "e.g. Weekly cleaning",
+  "cleaningPlanNameMissing": "Give the plan a name.",
+  "cleaningPlanNeedsTask": "Tick at least one task.",
+  "cleaningPlanDeleteTitle": "Delete “{name}”?",
+  "@cleaningPlanDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cleaningPlanDeleteBody": "Its tasks and their history are deleted for everyone.",
+  "cleaningTasksLabel": "Tasks",
+  "cleaningTasksChosen": "{n} chosen",
+  "@cleaningTasksChosen": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cleaningTaskAdd": "Add task",
+  "cleaningTaskRemovedOnSave": "Will be removed when you save",
+  "tallyTitle": "Tally",
+  "tallyHint": "Tap + when someone did it.",
+  "tallyEmpty": "No tally yet",
+  "tallyHelp": "Add a mark each time someone does a small chore, like emptying the dishwasher. The count starts again every week or month.",
+  "tallyNew": "New tally",
+  "tallyEdit": "Edit tally",
+  "tallyName": "What is counted",
+  "tallyNameHint": "e.g. Empty the dishwasher",
+  "tallyNameMissing": "Give the list a name.",
+  "tallyPeriodLabel": "Count per",
+  "tallyPeriodWeek": "Week",
+  "tallyPeriodMonth": "Month",
+  "tallyDeleteTitle": "Delete “{name}”?",
+  "@tallyDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tallyDeleteBody": "All its marks are deleted for everyone.",
+  "tallyThisWeek": "This week, {start} – {end}",
+  "@tallyThisWeek": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "tallyThisMonth": "This month, until {end}",
+  "@tallyThisMonth": {
+    "placeholders": {
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "tallyLastWeek": "Last week: {list}",
+  "@tallyLastWeek": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "tallyLastMonth": "Last month: {list}",
+  "@tallyLastMonth": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "tallyAddFor": "+1 for {name}",
+  "@tallyAddFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tallyMarked": "{tally}: +1 for {name}",
+  "@tallyMarked": {
+    "placeholders": {
+      "tally": {
+        "type": "String"
+      },
+      "name": {
         "type": "String"
       }
     }

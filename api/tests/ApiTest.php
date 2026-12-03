@@ -661,7 +661,7 @@ final class ApiTest extends TestCase
         $token = $owner['token'];
 
         $all = self::changes($token, null);
-        self::assertSame(['flat', 'todos', 'money'], $all['changed']);
+        self::assertSame(['flat', 'todos', 'money', 'cleaning'], $all['changed']);
         $cursor = $all['cursor'];
         self::assertSame([], self::changes($token, $cursor)['changed']);
 
@@ -681,7 +681,7 @@ final class ApiTest extends TestCase
         self::assertSame(['flat'], self::changes($token, $cursor)['changed']);
 
         // A cursor from the future (e.g. after a restore) gets everything.
-        self::assertSame(['flat', 'todos', 'money'], self::changes($token, $cursor + 1000)['changed']);
+        self::assertSame(['flat', 'todos', 'money', 'cleaning'], self::changes($token, $cursor + 1000)['changed']);
         self::assertError(self::call('GET', '/v1/flat/changes?since=abc', null, $token), 422, 'validation_failed');
     }
 
@@ -1067,5 +1067,317 @@ final class ApiTest extends TestCase
         $cursor = self::changes($token, null)['cursor'];
         self::addExpense($token, ['title' => 'Soap', 'amount_cents' => 300, 'paid_by' => $a]);
         self::assertSame(['money'], self::changes($token, $cursor)['changed']);
+    }
+
+    // ------------------------------------------------------------------ cleaning
+
+    /** @return array<string, mixed> */
+    private static function cleaning(string $token): array
+    {
+        $res = self::call('GET', '/v1/cleaning', null, $token);
+        self::assertMatches('CleaningOverview', $res, 200);
+        self::assertIsArray($res['body']);
+
+        return $res['body'];
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     * @return array<string, mixed>
+     */
+    private static function addPlan(string $token, array $body): array
+    {
+        $res = self::call('POST', '/v1/cleaning/plans', $body, $token);
+        self::assertMatches('CleaningPlan', $res, 201);
+        self::assertIsArray($res['body']);
+
+        return $res['body'];
+    }
+
+    /**
+     * @param array<string, mixed> $plan
+     * @return array<string, array<string, mixed>> tasks by name
+     */
+    private static function tasksByName(array $plan): array
+    {
+        return array_column($plan['tasks'], null, 'name');
+    }
+
+    /**
+     * @param array<string, mixed> $task
+     * @param array<string, mixed>|null $body
+     * @return array<string, mixed> the plan
+     */
+    private static function done(string $token, array $task, ?array $body = null): array
+    {
+        $res = self::call('POST', '/v1/cleaning/tasks/' . $task['id'] . '/done', $body, $token, ['If-Match' => (string) $task['version']]);
+        self::assertMatches('CleaningPlan', $res, 200);
+        self::assertIsArray($res['body']);
+
+        return $res['body'];
+    }
+
+    public function testCleaningPlanCrud(): void
+    {
+        [$anna, $a, $b, $c] = self::flatOfThree();
+        $token = $anna['token'];
+        $empty = self::cleaning($token);
+        self::assertSame(date('Y-m-d'), $empty['today']);
+        self::assertSame([[], []], [$empty['plans'], $empty['tallies']]);
+        self::assertCount(3, $empty['people']);
+
+        $plan = self::addPlan($token, ['name' => 'Weekly', 'mode' => 'rotation', 'tasks' => [
+            ['name' => 'Bathroom', 'weight' => 3, 'schedule' => 'interval', 'interval_days' => 7],
+            ['name' => 'Trash', 'schedule' => 'weekdays', 'weekdays' => [4, 1]],
+            ['name' => 'Floors', 'weight' => 2, 'schedule' => 'interval', 'interval_days' => 14, 'next_due' => date('Y-m-d', strtotime('+3 days'))],
+        ]]);
+        $tasks = self::tasksByName($plan);
+        self::assertSame(['rotation', 1], [$plan['mode'], $plan['version']]);
+        self::assertSame([3, 'interval', 7, [], null, date('Y-m-d'), 'due'], [
+            $tasks['Bathroom']['weight'], $tasks['Bathroom']['schedule'], $tasks['Bathroom']['interval_days'],
+            $tasks['Bathroom']['weekdays'], $tasks['Bathroom']['every_weeks'], $tasks['Bathroom']['due_on'], $tasks['Bathroom']['state'],
+        ]);
+        self::assertSame([1, [1, 4], 1], [$tasks['Trash']['weight'], $tasks['Trash']['weekdays'], $tasks['Trash']['every_weeks']]);
+        self::assertContains((int) date('N', (int) strtotime($tasks['Trash']['due_on'])), [1, 4]);
+        self::assertSame([date('Y-m-d', strtotime('+3 days')), 'upcoming'], [$tasks['Floors']['due_on'], $tasks['Floors']['state']]);
+        // Every rotation task has someone, and the work is spread out.
+        $assignees = array_column($plan['tasks'], 'assignee_id');
+        self::assertNotContains(null, $assignees);
+        self::assertCount(3, array_unique($assignees));
+        foreach ($assignees as $id) {
+            self::assertContains($id, [$a, $b, $c]);
+        }
+
+        // Edit: rename, drop Trash, add Kitchen, switch Bathroom to weekly on Saturday.
+        $put = ['name' => 'Our plan', 'mode' => 'rotation', 'tasks' => [
+            ['id' => $tasks['Bathroom']['id'], 'name' => 'Bath', 'weight' => 3, 'schedule' => 'weekdays', 'weekdays' => [6]],
+            ['id' => $tasks['Floors']['id'], 'name' => 'Floors', 'weight' => 2, 'schedule' => 'interval', 'interval_days' => 14],
+            ['name' => 'Kitchen', 'schedule' => 'interval', 'interval_days' => 3],
+        ]];
+        $path = '/v1/cleaning/plans/' . $plan['id'];
+        $res = self::call('PUT', $path, $put, $token, ['If-Match' => '1']);
+        self::assertMatches('CleaningPlan', $res, 200);
+        self::assertIsArray($res['body']);
+        $edited = self::tasksByName($res['body']);
+        $names = array_keys($edited);
+        sort($names);
+        self::assertSame(['Bath', 'Floors', 'Kitchen'], $names);
+        self::assertSame(['Our plan', 2], [$res['body']['name'], $res['body']['version']]);
+        self::assertSame($tasks['Bathroom']['id'], $edited['Bath']['id']);
+        self::assertSame(6, (int) date('N', (int) strtotime($edited['Bath']['due_on'])));
+        // Unchanged schedule keeps its due date.
+        self::assertSame($tasks['Floors']['due_on'], $edited['Floors']['due_on']);
+        self::assertArrayNotHasKey('Trash', $edited);
+
+        self::assertError(self::call('PUT', $path, $put, $token, ['If-Match' => '1']), 409, 'conflict');
+        self::assertCount(1, self::cleaning($token)['plans']);
+
+        self::assertError(self::call('DELETE', $path, null, $token, ['If-Match' => '1']), 409, 'conflict');
+        self::assertSame(204, self::call('DELETE', $path, null, $token, ['If-Match' => '2'])['status']);
+        self::assertSame([], self::cleaning($token)['plans']);
+        self::assertError(self::call('DELETE', $path, null, $token), 404, 'not_found');
+
+        // Other flats see nothing of it.
+        $stranger = self::createFlat();
+        self::assertError(self::call('PUT', $path, $put, $stranger['token']), 404, 'not_found');
+    }
+
+    public function testCleaningValidation(): void
+    {
+        [$anna] = self::flatOfThree();
+        $token = $anna['token'];
+        $task = ['name' => 'Bath', 'schedule' => 'interval', 'interval_days' => 7];
+        $cases = [
+            'name' => ['name' => ' ', 'mode' => 'rotation', 'tasks' => [$task]],
+            'mode' => ['name' => 'P', 'mode' => 'chaos', 'tasks' => [$task]],
+            'tasks' => ['name' => 'P', 'mode' => 'pool', 'tasks' => []],
+            'tasks[1].name' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [$task, ['name' => '', 'schedule' => 'interval', 'interval_days' => 7]]],
+            'tasks[0].interval_days' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [['name' => 'X', 'schedule' => 'interval', 'interval_days' => 0]]],
+            'tasks[0].weekdays' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [['name' => 'X', 'schedule' => 'weekdays', 'weekdays' => [1, 1]]]],
+            'tasks[0].every_weeks' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [['name' => 'X', 'schedule' => 'weekdays', 'weekdays' => [2], 'every_weeks' => 13]]],
+            'tasks[0].weight' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [$task + ['weight' => 6]]],
+            'tasks[0].next_due' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [$task + ['next_due' => date('Y-m-d', strtotime('-1 day'))]]],
+            'tasks[0].id' => ['name' => 'P', 'mode' => 'pool', 'tasks' => [$task + ['id' => '01ARZ3NDEKTSV4RRFFQ69G5FAV']]],
+        ];
+        foreach ($cases as $field => $body) {
+            $res = self::call('POST', '/v1/cleaning/plans', $body, $token);
+            self::assertError($res, 422, 'validation_failed');
+            self::assertIsArray($res['body']);
+            self::assertSame($field, $res['body']['error']['field'] ?? null, $res['raw']);
+        }
+    }
+
+    public function testRotationDoneTakeOverAndUndo(): void
+    {
+        [$anna, $a, $b] = self::flatOfThree();
+        $token = $anna['token'];
+        $plan = self::addPlan($token, ['name' => 'Weekly', 'mode' => 'rotation', 'tasks' => [
+            ['name' => 'Bathroom', 'weight' => 3, 'schedule' => 'interval', 'interval_days' => 7],
+        ]]);
+        $task = $plan['tasks'][0];
+        $assignee = $task['assignee_id'];
+
+        // Anyone can do it, also for someone else; the effort counts for the doer.
+        $after = self::done($token, $task, ['member_id' => $b]);
+        $t = $after['tasks'][0];
+        self::assertSame([date('Y-m-d', strtotime('+7 days')), 'upcoming', $b, date('Y-m-d')], [$t['due_on'], $t['state'], $t['last_done_by'], $t['last_done_on']]);
+        self::assertNotNull($t['last_completion_id']);
+        // Ben did it, so it goes to someone else next time.
+        self::assertNotSame($b, $t['assignee_id']);
+        self::assertError(self::call('POST', '/v1/cleaning/tasks/' . $task['id'] . '/done', null, $token, ['If-Match' => (string) $task['version']]), 409, 'conflict');
+
+        // Hand over to Anna.
+        $res = self::call('POST', '/v1/cleaning/tasks/' . $t['id'] . '/assign', ['member_id' => $a], $token, ['If-Match' => (string) $t['version']]);
+        self::assertMatches('CleaningPlan', $res, 200);
+        self::assertIsArray($res['body']);
+        self::assertSame($a, $res['body']['tasks'][0]['assignee_id']);
+        self::assertError(self::call('POST', '/v1/cleaning/tasks/' . $t['id'] . '/assign', [], $token), 422, 'validation_failed');
+
+        // Undo puts it back as it was before "done".
+        $res = self::call('DELETE', '/v1/cleaning/completions/' . $t['last_completion_id'], null, $token);
+        self::assertMatches('CleaningPlan', $res, 200);
+        self::assertIsArray($res['body']);
+        $u = $res['body']['tasks'][0];
+        self::assertSame([date('Y-m-d'), 'due', $assignee, null, null], [$u['due_on'], $u['state'], $u['assignee_id'], $u['last_done_by'], $u['last_completion_id']]);
+        self::assertError(self::call('DELETE', '/v1/cleaning/completions/' . $t['last_completion_id'], null, $token), 404, 'not_found');
+    }
+
+    public function testOnlyTheLatestDoneCanBeUndone(): void
+    {
+        [$anna] = self::flatOfThree();
+        $token = $anna['token'];
+        $plan = self::addPlan($token, ['name' => 'P', 'mode' => 'rotation', 'tasks' => [['name' => 'Trash', 'schedule' => 'interval', 'interval_days' => 1]]]);
+        $first = self::done($token, $plan['tasks'][0])['tasks'][0];
+        $second = self::done($token, $first)['tasks'][0];
+        self::assertError(self::call('DELETE', '/v1/cleaning/completions/' . $first['last_completion_id'], null, $token), 409, 'conflict');
+        self::assertSame(200, self::call('DELETE', '/v1/cleaning/completions/' . $second['last_completion_id'], null, $token)['status']);
+    }
+
+    public function testPoolRoundResetsWhenAllAreDone(): void
+    {
+        [$anna, , $b] = self::flatOfThree();
+        $token = $anna['token'];
+        $plan = self::addPlan($token, ['name' => 'Pool', 'mode' => 'pool', 'tasks' => [
+            ['name' => 'Kitchen', 'schedule' => 'interval', 'interval_days' => 7],
+            ['name' => 'Bath', 'schedule' => 'interval', 'interval_days' => 7],
+        ]]);
+        self::assertSame([null, null], array_column($plan['tasks'], 'assignee_id'));
+        $tasks = self::tasksByName($plan);
+
+        $after = self::tasksByName(self::done($token, $tasks['Kitchen']));
+        self::assertSame(['done', 'due'], [$after['Kitchen']['state'], $after['Bath']['state']]);
+        self::assertSame($anna['state']['me_id'], $after['Kitchen']['last_done_by']);
+
+        // Last one done → new round: both show as open again (and due in a week).
+        $after = self::tasksByName(self::done($token, $after['Bath'], ['member_id' => $b]));
+        self::assertSame(['upcoming', 'upcoming'], [$after['Kitchen']['state'], $after['Bath']['state']]);
+
+        // Undo the last one → back in the old round.
+        $res = self::call('DELETE', '/v1/cleaning/completions/' . $after['Bath']['last_completion_id'], null, $token);
+        self::assertIsArray($res['body']);
+        $undone = self::tasksByName($res['body']);
+        self::assertSame(['done', 'due'], [$undone['Kitchen']['state'], $undone['Bath']['state']]);
+
+        // Pool tasks have nobody assigned.
+        self::assertError(self::call('POST', '/v1/cleaning/tasks/' . $undone['Bath']['id'] . '/assign', ['member_id' => $b], $token), 422, 'validation_failed');
+    }
+
+    public function testAwayMembersGetNoRotationTasks(): void
+    {
+        [$anna, $a, $b, $c] = self::flatOfThree();
+        $token = $anna['token'];
+        $plan = self::addPlan($token, ['name' => 'P', 'mode' => 'rotation', 'tasks' => [
+            ['name' => 'One', 'schedule' => 'interval', 'interval_days' => 7],
+            ['name' => 'Two', 'schedule' => 'interval', 'interval_days' => 7],
+            ['name' => 'Three', 'schedule' => 'interval', 'interval_days' => 7],
+        ]]);
+        self::assertContains($b, array_column($plan['tasks'], 'assignee_id'));
+        $until = date('Y-m-d', strtotime('+10 days'));
+        self::assertSame(200, self::call('PATCH', '/v1/members/' . $b, ['status' => 'away', 'away_until' => $until], $token)['status']);
+
+        $assignees = array_column(self::cleaning($token)['plans'][0]['tasks'], 'assignee_id');
+        self::assertNotContains($b, $assignees);
+        foreach ($assignees as $id) {
+            self::assertContains($id, [$a, $c]);
+        }
+        $task = self::cleaning($token)['plans'][0]['tasks'][0];
+        self::assertError(self::call('POST', '/v1/cleaning/tasks/' . $task['id'] . '/assign', ['member_id' => $b], $token), 422, 'validation_failed');
+
+        // Removed members' tasks move on too.
+        self::assertSame(204, self::call('DELETE', '/v1/members/' . $c, null, $token)['status']);
+        self::assertSame([$a, $a, $a], array_column(self::cleaning($token)['plans'][0]['tasks'], 'assignee_id'));
+    }
+
+    public function testTallies(): void
+    {
+        [$anna, $a, $b, $c] = self::flatOfThree();
+        $token = $anna['token'];
+        $res = self::call('POST', '/v1/cleaning/tallies', ['name' => 'Dishwasher', 'period' => 'week'], $token);
+        self::assertMatches('Tally', $res, 201);
+        self::assertIsArray($res['body']);
+        $tally = $res['body'];
+        self::assertSame(date('Y-m-d', strtotime('monday this week')), $tally['period_start']);
+        self::assertSame([[$a, 0], [$b, 0], [$c, 0]], array_map(static fn(array $x): array => [$x['member_id'], $x['count']], $tally['counts']));
+        self::assertSame([], $tally['previous_counts']);
+
+        $mark = static function (?array $body) use ($token, $tally): array {
+            $res = self::call('POST', '/v1/cleaning/tallies/' . $tally['id'] . '/marks', $body, $token);
+            self::assertMatches('TallyMarkResult', $res, 201);
+            self::assertIsArray($res['body']);
+
+            return $res['body'];
+        };
+        $mark(null);
+        $mark(['member_id' => $b]);
+        $last = $mark(null);
+        self::assertSame([2, 1, 0], array_column($last['tally']['counts'], 'count'));
+
+        $res = self::call('DELETE', '/v1/cleaning/tally-marks/' . $last['mark_id'], null, $token);
+        self::assertMatches('Tally', $res, 200);
+        self::assertIsArray($res['body']);
+        self::assertSame([1, 1, 0], array_column($res['body']['counts'], 'count'));
+        self::assertError(self::call('DELETE', '/v1/cleaning/tally-marks/' . $last['mark_id'], null, $token), 404, 'not_found');
+
+        // Strokes from last week show as the previous period.
+        self::pdo()->prepare('UPDATE tally_marks SET done_on = ? WHERE member_id = ?')
+            ->execute([date('Y-m-d', strtotime('monday this week -2 days')), $b]);
+        $listed = self::cleaning($token)['tallies'][0];
+        self::assertSame([1, 0, 0], array_column($listed['counts'], 'count'));
+        self::assertSame([['member_id' => $b, 'count' => 1]], $listed['previous_counts']);
+
+        // Monthly, renamed.
+        $res = self::call('PUT', '/v1/cleaning/tallies/' . $tally['id'], ['name' => 'Dishes', 'period' => 'month'], $token, ['If-Match' => (string) $tally['version']]);
+        self::assertMatches('Tally', $res, 200);
+        self::assertIsArray($res['body']);
+        self::assertSame(['Dishes', 'month', date('Y-m-01')], [$res['body']['name'], $res['body']['period'], $res['body']['period_start']]);
+        self::assertError(self::call('PUT', '/v1/cleaning/tallies/' . $tally['id'], ['name' => 'X', 'period' => 'week'], $token, ['If-Match' => (string) $tally['version']]), 409, 'conflict');
+
+        foreach ([['name' => '', 'period' => 'week'], ['name' => 'X', 'period' => 'day'], ['name' => 'X']] as $body) {
+            self::assertError(self::call('POST', '/v1/cleaning/tallies', $body, $token), 422, 'validation_failed');
+        }
+        $stranger = self::createFlat();
+        self::assertError(self::call('POST', '/v1/cleaning/tallies/' . $tally['id'] . '/marks', null, $stranger['token']), 404, 'not_found');
+
+        self::assertSame(204, self::call('DELETE', '/v1/cleaning/tallies/' . $tally['id'], null, $token)['status']);
+        self::assertSame([], self::cleaning($token)['tallies']);
+    }
+
+    public function testCleaningChangesScope(): void
+    {
+        [$anna] = self::flatOfThree();
+        $token = $anna['token'];
+        $cursor = self::changes($token, null)['cursor'];
+        $plan = self::addPlan($token, ['name' => 'P', 'mode' => 'pool', 'tasks' => [['name' => 'Bath', 'schedule' => 'interval', 'interval_days' => 7]]]);
+        $next = self::changes($token, $cursor);
+        self::assertSame(['cleaning'], $next['changed']);
+        self::done($token, $plan['tasks'][0]);
+        self::assertSame(['cleaning'], self::changes($token, $next['cursor'])['changed']);
+
+        // A new day marks the scope changed once (due states move on).
+        $cursor = self::changes($token, null)['cursor'];
+        self::pdo()->prepare('UPDATE flats SET cleaning_day = ? WHERE id = ?')->execute(['2000-01-01', $anna['state']['flat']['id']]);
+        $next = self::changes($token, $cursor);
+        self::assertSame(['cleaning'], $next['changed']);
+        self::assertSame([], self::changes($token, $next['cursor'])['changed']);
     }
 }

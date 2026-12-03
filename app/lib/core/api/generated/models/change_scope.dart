@@ -13,6 +13,8 @@ enum ChangeScope {
   todos('todos'),
   @JsonValue('money')
   money('money'),
+  @JsonValue('cleaning')
+  cleaning('cleaning'),
 
   /// Default value for all unparsed values, allows backward compatibility when adding new values on the backend.
   $unknown(null);

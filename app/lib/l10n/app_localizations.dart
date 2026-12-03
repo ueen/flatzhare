@@ -674,12 +674,6 @@ abstract class AppLocalizations {
   /// **'Away'**
   String get cleaningAwayToggle;
 
-  /// No description provided for @cleaningPlanSoon.
-  ///
-  /// In en, this message translates to:
-  /// **'The cleaning plan itself arrives in a later build.'**
-  String get cleaningPlanSoon;
-
   /// No description provided for @flatNameLabel.
   ///
   /// In en, this message translates to:
@@ -1192,6 +1186,600 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{who} changed something (update the app to see what)'**
   String historyUnknown(String who);
+
+  /// No description provided for @edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get edit;
+
+  /// No description provided for @dayToday.
+  ///
+  /// In en, this message translates to:
+  /// **'today'**
+  String get dayToday;
+
+  /// No description provided for @dayYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'yesterday'**
+  String get dayYesterday;
+
+  /// No description provided for @cleaningYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get cleaningYou;
+
+  /// No description provided for @cleaningPlansTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Plans'**
+  String get cleaningPlansTitle;
+
+  /// No description provided for @cleaningPlanAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add another plan'**
+  String get cleaningPlanAdd;
+
+  /// No description provided for @cleaningSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up your cleaning plan'**
+  String get cleaningSetupTitle;
+
+  /// No description provided for @cleaningSetupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick your flat\'s chores and how to share them: the app takes turns for you, or everyone picks freely. You can change everything later.'**
+  String get cleaningSetupBody;
+
+  /// No description provided for @cleaningSetupAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up plan'**
+  String get cleaningSetupAction;
+
+  /// No description provided for @cleaningDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get cleaningDone;
+
+  /// No description provided for @cleaningMarkDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as done'**
+  String get cleaningMarkDone;
+
+  /// No description provided for @cleaningSomeoneElseDidIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone else did it'**
+  String get cleaningSomeoneElseDidIt;
+
+  /// No description provided for @cleaningWhoDidIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Who did it?'**
+  String get cleaningWhoDidIt;
+
+  /// No description provided for @cleaningTakeOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Take it over'**
+  String get cleaningTakeOver;
+
+  /// No description provided for @cleaningTakeOverHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s assigned to you instead.'**
+  String get cleaningTakeOverHint;
+
+  /// No description provided for @cleaningHandOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand over to someone else'**
+  String get cleaningHandOver;
+
+  /// No description provided for @cleaningHandOverTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand over to'**
+  String get cleaningHandOverTo;
+
+  /// No description provided for @cleaningUndoDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo “done”'**
+  String get cleaningUndoDone;
+
+  /// No description provided for @cleaningNeverDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not done yet'**
+  String get cleaningNeverDone;
+
+  /// No description provided for @cleaningNobodyHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody at home'**
+  String get cleaningNobodyHome;
+
+  /// No description provided for @cleaningDoneSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'{task} done'**
+  String cleaningDoneSnack(String task);
+
+  /// No description provided for @cleaningDoneBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Done: {name}, {day}'**
+  String cleaningDoneBy(String name, String day);
+
+  /// No description provided for @cleaningLastDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Last done: {name}, {day}'**
+  String cleaningLastDone(String name, String day);
+
+  /// No description provided for @cleaningRoundProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} done'**
+  String cleaningRoundProgress(int done, int total);
+
+  /// No description provided for @cleaningOverdueBy.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Overdue by 1 day} other{Overdue by {n} days}}'**
+  String cleaningOverdueBy(int n);
+
+  /// No description provided for @cleaningDueToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Due today'**
+  String get cleaningDueToday;
+
+  /// No description provided for @cleaningDueTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Due tomorrow'**
+  String get cleaningDueTomorrow;
+
+  /// No description provided for @cleaningDueOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Due {date}'**
+  String cleaningDueOn(String date);
+
+  /// No description provided for @cleaningScheduleInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Every day} other{Every {n} days}}'**
+  String cleaningScheduleInterval(int n);
+
+  /// No description provided for @cleaningScheduleWeekdays.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Weekly on {days}} other{Every {n} weeks on {days}}}'**
+  String cleaningScheduleWeekdays(int n, String days);
+
+  /// No description provided for @cleaningEffort1.
+  ///
+  /// In en, this message translates to:
+  /// **'Very light'**
+  String get cleaningEffort1;
+
+  /// No description provided for @cleaningEffort2.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get cleaningEffort2;
+
+  /// No description provided for @cleaningEffort3.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get cleaningEffort3;
+
+  /// No description provided for @cleaningEffort4.
+  ///
+  /// In en, this message translates to:
+  /// **'Heavy'**
+  String get cleaningEffort4;
+
+  /// No description provided for @cleaningEffort5.
+  ///
+  /// In en, this message translates to:
+  /// **'Very heavy'**
+  String get cleaningEffort5;
+
+  /// No description provided for @cleaningEffortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Effort: {effort}'**
+  String cleaningEffortLabel(String effort);
+
+  /// No description provided for @cleaningEffortShort.
+  ///
+  /// In en, this message translates to:
+  /// **'effort: {effort}'**
+  String cleaningEffortShort(String effort);
+
+  /// No description provided for @cleaningEffortHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Heavier tasks count more. Over time everyone at home ends up with about the same total effort. Days away don\'t count.'**
+  String get cleaningEffortHelp;
+
+  /// No description provided for @cleaningModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'How tasks are shared'**
+  String get cleaningModeLabel;
+
+  /// No description provided for @cleaningModeRotation.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotation'**
+  String get cleaningModeRotation;
+
+  /// No description provided for @cleaningModePool.
+  ///
+  /// In en, this message translates to:
+  /// **'Pool'**
+  String get cleaningModePool;
+
+  /// No description provided for @cleaningModeRotationHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'When a task is due, the app gives it to whoever is at home and has done the least so far. Heavier tasks count more, days away don\'t count. You can always hand a task over or take it over.'**
+  String get cleaningModeRotationHelp;
+
+  /// No description provided for @cleaningModePoolHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone sees all tasks. Whoever does one ticks it off, so nobody does it twice. When everything is done, a new round starts. A task also comes back on its own when its time is up.'**
+  String get cleaningModePoolHelp;
+
+  /// No description provided for @cleaningTaskNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New task'**
+  String get cleaningTaskNew;
+
+  /// No description provided for @cleaningTaskEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit task'**
+  String get cleaningTaskEdit;
+
+  /// No description provided for @cleaningTaskName.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get cleaningTaskName;
+
+  /// No description provided for @cleaningTaskNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Clean the bathroom'**
+  String get cleaningTaskNameHint;
+
+  /// No description provided for @cleaningTaskNameMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Give the task a name.'**
+  String get cleaningTaskNameMissing;
+
+  /// No description provided for @cleaningScheduleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'When'**
+  String get cleaningScheduleLabel;
+
+  /// No description provided for @cleaningScheduleIntervalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Every N days'**
+  String get cleaningScheduleIntervalLabel;
+
+  /// No description provided for @cleaningScheduleWeekdaysLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'On weekdays'**
+  String get cleaningScheduleWeekdaysLabel;
+
+  /// No description provided for @cleaningIntervalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Every'**
+  String get cleaningIntervalLabel;
+
+  /// No description provided for @cleaningIntervalSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'days'**
+  String get cleaningIntervalSuffix;
+
+  /// No description provided for @cleaningIntervalHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted from the day it was last done.'**
+  String get cleaningIntervalHelp;
+
+  /// No description provided for @cleaningIntervalInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number from 1 to 365.'**
+  String get cleaningIntervalInvalid;
+
+  /// No description provided for @cleaningWeekdaysMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick at least one day.'**
+  String get cleaningWeekdaysMissing;
+
+  /// No description provided for @cleaningRepeatLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat'**
+  String get cleaningRepeatLabel;
+
+  /// No description provided for @cleaningEveryWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Every week} other{Every {n} weeks}}'**
+  String cleaningEveryWeeks(int n);
+
+  /// No description provided for @cleaningNextDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Next due'**
+  String get cleaningNextDue;
+
+  /// No description provided for @cleaningChangeDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get cleaningChangeDate;
+
+  /// No description provided for @cleaningSuggestBathroom.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean the bathroom'**
+  String get cleaningSuggestBathroom;
+
+  /// No description provided for @cleaningSuggestKitchen.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean the kitchen'**
+  String get cleaningSuggestKitchen;
+
+  /// No description provided for @cleaningSuggestTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Take out the trash'**
+  String get cleaningSuggestTrash;
+
+  /// No description provided for @cleaningSuggestVacuum.
+  ///
+  /// In en, this message translates to:
+  /// **'Vacuum'**
+  String get cleaningSuggestVacuum;
+
+  /// No description provided for @cleaningSuggestFloors.
+  ///
+  /// In en, this message translates to:
+  /// **'Mop the floors'**
+  String get cleaningSuggestFloors;
+
+  /// No description provided for @cleaningSuggestionsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Untick what you don\'t need. Tap a task to change it.'**
+  String get cleaningSuggestionsHint;
+
+  /// No description provided for @cleaningPlanDefaultName.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleaning plan'**
+  String get cleaningPlanDefaultName;
+
+  /// No description provided for @cleaningPlanNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New plan'**
+  String get cleaningPlanNew;
+
+  /// No description provided for @cleaningPlanEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit plan'**
+  String get cleaningPlanEdit;
+
+  /// No description provided for @cleaningPlanName.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan name'**
+  String get cleaningPlanName;
+
+  /// No description provided for @cleaningPlanNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Weekly cleaning'**
+  String get cleaningPlanNameHint;
+
+  /// No description provided for @cleaningPlanNameMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Give the plan a name.'**
+  String get cleaningPlanNameMissing;
+
+  /// No description provided for @cleaningPlanNeedsTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Tick at least one task.'**
+  String get cleaningPlanNeedsTask;
+
+  /// No description provided for @cleaningPlanDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}”?'**
+  String cleaningPlanDeleteTitle(String name);
+
+  /// No description provided for @cleaningPlanDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its tasks and their history are deleted for everyone.'**
+  String get cleaningPlanDeleteBody;
+
+  /// No description provided for @cleaningTasksLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks'**
+  String get cleaningTasksLabel;
+
+  /// No description provided for @cleaningTasksChosen.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} chosen'**
+  String cleaningTasksChosen(int n);
+
+  /// No description provided for @cleaningTaskAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add task'**
+  String get cleaningTaskAdd;
+
+  /// No description provided for @cleaningTaskRemovedOnSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Will be removed when you save'**
+  String get cleaningTaskRemovedOnSave;
+
+  /// No description provided for @tallyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tally'**
+  String get tallyTitle;
+
+  /// No description provided for @tallyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap + when someone did it.'**
+  String get tallyHint;
+
+  /// No description provided for @tallyEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No tally yet'**
+  String get tallyEmpty;
+
+  /// No description provided for @tallyHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a mark each time someone does a small chore, like emptying the dishwasher. The count starts again every week or month.'**
+  String get tallyHelp;
+
+  /// No description provided for @tallyNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New tally'**
+  String get tallyNew;
+
+  /// No description provided for @tallyEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit tally'**
+  String get tallyEdit;
+
+  /// No description provided for @tallyName.
+  ///
+  /// In en, this message translates to:
+  /// **'What is counted'**
+  String get tallyName;
+
+  /// No description provided for @tallyNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Empty the dishwasher'**
+  String get tallyNameHint;
+
+  /// No description provided for @tallyNameMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Give the list a name.'**
+  String get tallyNameMissing;
+
+  /// No description provided for @tallyPeriodLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Count per'**
+  String get tallyPeriodLabel;
+
+  /// No description provided for @tallyPeriodWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get tallyPeriodWeek;
+
+  /// No description provided for @tallyPeriodMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get tallyPeriodMonth;
+
+  /// No description provided for @tallyDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}”?'**
+  String tallyDeleteTitle(String name);
+
+  /// No description provided for @tallyDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All its marks are deleted for everyone.'**
+  String get tallyDeleteBody;
+
+  /// No description provided for @tallyThisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This week, {start} – {end}'**
+  String tallyThisWeek(String start, String end);
+
+  /// No description provided for @tallyThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month, until {end}'**
+  String tallyThisMonth(String end);
+
+  /// No description provided for @tallyLastWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Last week: {list}'**
+  String tallyLastWeek(String list);
+
+  /// No description provided for @tallyLastMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last month: {list}'**
+  String tallyLastMonth(String list);
+
+  /// No description provided for @tallyAddFor.
+  ///
+  /// In en, this message translates to:
+  /// **'+1 for {name}'**
+  String tallyAddFor(String name);
+
+  /// No description provided for @tallyMarked.
+  ///
+  /// In en, this message translates to:
+  /// **'{tally}: +1 for {name}'**
+  String tallyMarked(String tally, String name);
 }
 
 class _AppLocalizationsDelegate
