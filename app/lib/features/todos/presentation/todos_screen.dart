@@ -90,7 +90,10 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
     });
   }
 
-  Future<void> _openSheet([Todo? todo]) => showTodoSheet(context, todo: todo);
+  Future<void> _openSheet([Todo? todo]) async {
+    final delete = await showTodoSheet(context, todo: todo);
+    if (delete && todo != null && mounted) _delete(todo);
+  }
 
   /// [newIndex] as [SliverReorderableList] reports it (before removal). Items
   /// only move within their group: priority stays on top.

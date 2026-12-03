@@ -7,17 +7,20 @@ import '../../../l10n/app_localizations.dart';
 import '../data/todo_repository.dart';
 import 'priority_icon.dart';
 
-/// Adds a to-do, or edits [todo]: just the text, the priority toggle and Save.
-/// To-dos are for everyone; deleting is a swipe in the list (with undo).
-Future<void> showTodoSheet(BuildContext context, {Todo? todo}) =>
-    showModalBottomSheet<void>(
+/// Adds a to-do, or edits [todo]: the text, the priority toggle and Save.
+/// When editing there is also a delete button (swiping is hard to find on a
+/// desktop). The sheet doesn't delete itself; it returns `true` so the list
+/// deletes with the usual undo snackbar.
+Future<bool> showTodoSheet(BuildContext context, {Todo? todo}) async =>
+    await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
       constraints: const BoxConstraints(maxWidth: 560),
       builder: (_) => TodoSheet(todo: todo),
-    );
+    ) ??
+    false;
 
 class TodoSheet extends ConsumerStatefulWidget {
   const TodoSheet({super.key, this.todo});
@@ -113,6 +116,17 @@ class _TodoSheetState extends ConsumerState<TodoSheet> {
                   onSelected: (v) => setState(() => _priority = v),
                 ),
                 const Spacer(),
+                if (widget.todo != null) ...[
+                  IconButton(
+                    tooltip: l.delete,
+                    icon: const Icon(Icons.delete_outline),
+                    color: theme.colorScheme.error,
+                    onPressed: _busy
+                        ? null
+                        : () => Navigator.pop(context, true),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 ListenableBuilder(
                   listenable: _text,
                   builder: (context, _) => FilledButton(
