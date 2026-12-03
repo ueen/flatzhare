@@ -30,6 +30,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
   /// Swiped away and waiting for the overview to catch up.
   final _dismissed = <String>{};
 
+  /// Whether the settle-up transfers are shown.
+  bool _settleOpen = false;
+
   MoneyRepository get _repo => ref.read(moneyRepositoryProvider);
 
   Future<void> _act(Future<void> Function() action) async {
@@ -163,32 +166,14 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
     final hasAny =
         rows.isNotEmpty || o.balances.any((b) => b.balanceCents != 0);
 
-    Widget header(String text, {Widget? action}) => Padding(
-      padding: EdgeInsets.fromLTRB(16, 20, action == null ? 16 : 8, 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              text,
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ),
-          ?action,
-        ],
+    Widget header(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+      child: Text(
+        text,
+        style: theme.textTheme.titleSmall?.copyWith(
+          color: theme.colorScheme.primary,
+        ),
       ),
-    );
-
-    final history = TextButton.icon(
-      onPressed: () => context.push(Routes.moneyHistory),
-      style: TextButton.styleFrom(
-        visualDensity: VisualDensity.compact,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        textStyle: theme.textTheme.labelMedium,
-      ),
-      icon: const Icon(Icons.history, size: 18),
-      label: Text(l.moneyHistoryTitle),
     );
 
     final myFixed =
@@ -229,33 +214,37 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                 ),
               ),
             ),
-            if (!hasAny) ...[
-              _EmptyHint(title: l.moneyEmptyTitle, body: l.moneyEmptyBody),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: history,
-                ),
-              ),
-            ] else ...[
-              header(l.moneyBalances, action: history),
+            if (!hasAny)
+              _EmptyHint(title: l.moneyEmptyTitle, body: l.moneyEmptyBody)
+            else ...[
+              header(l.moneyBalances),
               for (final b in _sortedBalances(o.balances, flat.meId))
                 _BalanceTile(balance: b, names: names),
-              header(l.moneySettleUp),
-              if (o.transfers.isEmpty)
+              // Settling up stays folded away so the balances and the list
+              // below get the attention.
+              if (o.transfers.isNotEmpty) ...[
                 ListTile(
-                  leading: const Icon(Icons.celebration_outlined),
-                  title: Text(l.moneyAllSquare),
-                )
-              else
-                for (final t in o.transfers)
-                  _TransferTile(
-                    transfer: t,
-                    names: names,
-                    meId: flat.meId,
-                    onPaid: () => _settle(t, names),
+                  leading: const Icon(Icons.swap_horiz),
+                  title: Text(
+                    l.moneySettleUp,
+                    style: TextStyle(color: theme.colorScheme.primary),
                   ),
+                  trailing: AnimatedRotation(
+                    turns: _settleOpen ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(Icons.expand_more),
+                  ),
+                  onTap: () => setState(() => _settleOpen = !_settleOpen),
+                ),
+                if (_settleOpen)
+                  for (final t in o.transfers)
+                    _TransferTile(
+                      transfer: t,
+                      names: names,
+                      meId: flat.meId,
+                      onPaid: () => _settle(t, names),
+                    ),
+              ],
             ],
             if (rows.isNotEmpty) header(l.moneyExpensesAndPayments),
             for (final row in rows)

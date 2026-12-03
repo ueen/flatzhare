@@ -459,9 +459,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moneySettleUp => 'Settle up';
 
   @override
-  String get moneyAllSquare => 'All square, nobody owes anything.';
-
-  @override
   String get moneyExpensesAndPayments => 'Expenses and payments';
 
   @override

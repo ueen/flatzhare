@@ -61,6 +61,10 @@ void main() {
     expect(find.text('Balances'), findsOneWidget);
     expect(find.text('gets back 12.50'), findsOneWidget);
     expect(find.text('owes 12.50'), findsOneWidget);
+    // Settling up is folded away until tapped.
+    expect(find.text('Jonas pays you 12.50'), findsNothing);
+    await tester.tap(find.text('Settle up'));
+    await tester.pumpAndSettle();
     expect(find.text('Jonas pays you 12.50'), findsOneWidget);
     expect(find.text('Groceries'), findsOneWidget);
     expect(find.textContaining('your share 12.50'), findsOneWidget);
@@ -74,6 +78,8 @@ void main() {
     ).thenAnswer((_) async => settlement('s', 'jonas', 'me', 1250));
     await pump(tester, owed);
 
+    await tester.tap(find.text('Settle up'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Mark as paid'));
     await tester.pumpAndSettle();
     expect(find.text('Mark as paid?'), findsOneWidget);

@@ -461,9 +461,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get moneySettleUp => 'Ausgleichen';
 
   @override
-  String get moneyAllSquare => 'Alles ausgeglichen, niemand schuldet etwas.';
-
-  @override
   String get moneyExpensesAndPayments => 'Ausgaben und Zahlungen';
 
   @override

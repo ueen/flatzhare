@@ -866,12 +866,6 @@ abstract class AppLocalizations {
   /// **'Settle up'**
   String get moneySettleUp;
 
-  /// No description provided for @moneyAllSquare.
-  ///
-  /// In en, this message translates to:
-  /// **'All square, nobody owes anything.'**
-  String get moneyAllSquare;
-
   /// No description provided for @moneyExpensesAndPayments.
   ///
   /// In en, this message translates to:
