@@ -92,6 +92,15 @@ class $CachedTodosTable extends CachedTodos
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _sortAtMeta = const VerificationMeta('sortAt');
+  @override
+  late final GeneratedColumn<DateTime> sortAt = GeneratedColumn<DateTime>(
+    'sort_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _versionMeta = const VerificationMeta(
     'version',
   );
@@ -113,6 +122,7 @@ class $CachedTodosTable extends CachedTodos
     updatedAt,
     doneAt,
     doneBy,
+    sortAt,
     version,
   ];
   @override
@@ -182,6 +192,12 @@ class $CachedTodosTable extends CachedTodos
         doneBy.isAcceptableOrUnknown(data['done_by']!, _doneByMeta),
       );
     }
+    if (data.containsKey('sort_at')) {
+      context.handle(
+        _sortAtMeta,
+        sortAt.isAcceptableOrUnknown(data['sort_at']!, _sortAtMeta),
+      );
+    }
     if (data.containsKey('version')) {
       context.handle(
         _versionMeta,
@@ -231,6 +247,10 @@ class $CachedTodosTable extends CachedTodos
         DriftSqlType.string,
         data['${effectivePrefix}done_by'],
       ),
+      sortAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}sort_at'],
+      ),
       version: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}version'],
@@ -253,6 +273,7 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
   final DateTime updatedAt;
   final DateTime? doneAt;
   final String? doneBy;
+  final DateTime? sortAt;
   final int version;
   const CachedTodo({
     required this.id,
@@ -263,6 +284,7 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
     required this.updatedAt,
     this.doneAt,
     this.doneBy,
+    this.sortAt,
     required this.version,
   });
   @override
@@ -281,6 +303,9 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
     }
     if (!nullToAbsent || doneBy != null) {
       map['done_by'] = Variable<String>(doneBy);
+    }
+    if (!nullToAbsent || sortAt != null) {
+      map['sort_at'] = Variable<DateTime>(sortAt);
     }
     map['version'] = Variable<int>(version);
     return map;
@@ -302,6 +327,9 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
       doneBy: doneBy == null && nullToAbsent
           ? const Value.absent()
           : Value(doneBy),
+      sortAt: sortAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sortAt),
       version: Value(version),
     );
   }
@@ -320,6 +348,7 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       doneAt: serializer.fromJson<DateTime?>(json['doneAt']),
       doneBy: serializer.fromJson<String?>(json['doneBy']),
+      sortAt: serializer.fromJson<DateTime?>(json['sortAt']),
       version: serializer.fromJson<int>(json['version']),
     );
   }
@@ -335,6 +364,7 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'doneAt': serializer.toJson<DateTime?>(doneAt),
       'doneBy': serializer.toJson<String?>(doneBy),
+      'sortAt': serializer.toJson<DateTime?>(sortAt),
       'version': serializer.toJson<int>(version),
     };
   }
@@ -348,6 +378,7 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
     DateTime? updatedAt,
     Value<DateTime?> doneAt = const Value.absent(),
     Value<String?> doneBy = const Value.absent(),
+    Value<DateTime?> sortAt = const Value.absent(),
     int? version,
   }) => CachedTodo(
     id: id ?? this.id,
@@ -358,6 +389,7 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
     updatedAt: updatedAt ?? this.updatedAt,
     doneAt: doneAt.present ? doneAt.value : this.doneAt,
     doneBy: doneBy.present ? doneBy.value : this.doneBy,
+    sortAt: sortAt.present ? sortAt.value : this.sortAt,
     version: version ?? this.version,
   );
   CachedTodo copyWithCompanion(CachedTodosCompanion data) {
@@ -370,6 +402,7 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       doneAt: data.doneAt.present ? data.doneAt.value : this.doneAt,
       doneBy: data.doneBy.present ? data.doneBy.value : this.doneBy,
+      sortAt: data.sortAt.present ? data.sortAt.value : this.sortAt,
       version: data.version.present ? data.version.value : this.version,
     );
   }
@@ -385,6 +418,7 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
           ..write('updatedAt: $updatedAt, ')
           ..write('doneAt: $doneAt, ')
           ..write('doneBy: $doneBy, ')
+          ..write('sortAt: $sortAt, ')
           ..write('version: $version')
           ..write(')'))
         .toString();
@@ -400,6 +434,7 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
     updatedAt,
     doneAt,
     doneBy,
+    sortAt,
     version,
   );
   @override
@@ -414,6 +449,7 @@ class CachedTodo extends DataClass implements Insertable<CachedTodo> {
           other.updatedAt == this.updatedAt &&
           other.doneAt == this.doneAt &&
           other.doneBy == this.doneBy &&
+          other.sortAt == this.sortAt &&
           other.version == this.version);
 }
 
@@ -426,6 +462,7 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
   final Value<DateTime> updatedAt;
   final Value<DateTime?> doneAt;
   final Value<String?> doneBy;
+  final Value<DateTime?> sortAt;
   final Value<int> version;
   final Value<int> rowid;
   const CachedTodosCompanion({
@@ -437,6 +474,7 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
     this.updatedAt = const Value.absent(),
     this.doneAt = const Value.absent(),
     this.doneBy = const Value.absent(),
+    this.sortAt = const Value.absent(),
     this.version = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -449,6 +487,7 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
     required DateTime updatedAt,
     this.doneAt = const Value.absent(),
     this.doneBy = const Value.absent(),
+    this.sortAt = const Value.absent(),
     required int version,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -466,6 +505,7 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? doneAt,
     Expression<String>? doneBy,
+    Expression<DateTime>? sortAt,
     Expression<int>? version,
     Expression<int>? rowid,
   }) {
@@ -478,6 +518,7 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
       if (updatedAt != null) 'updated_at': updatedAt,
       if (doneAt != null) 'done_at': doneAt,
       if (doneBy != null) 'done_by': doneBy,
+      if (sortAt != null) 'sort_at': sortAt,
       if (version != null) 'version': version,
       if (rowid != null) 'rowid': rowid,
     });
@@ -492,6 +533,7 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
     Value<DateTime>? updatedAt,
     Value<DateTime?>? doneAt,
     Value<String?>? doneBy,
+    Value<DateTime?>? sortAt,
     Value<int>? version,
     Value<int>? rowid,
   }) {
@@ -504,6 +546,7 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
       updatedAt: updatedAt ?? this.updatedAt,
       doneAt: doneAt ?? this.doneAt,
       doneBy: doneBy ?? this.doneBy,
+      sortAt: sortAt ?? this.sortAt,
       version: version ?? this.version,
       rowid: rowid ?? this.rowid,
     );
@@ -536,6 +579,9 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
     if (doneBy.present) {
       map['done_by'] = Variable<String>(doneBy.value);
     }
+    if (sortAt.present) {
+      map['sort_at'] = Variable<DateTime>(sortAt.value);
+    }
     if (version.present) {
       map['version'] = Variable<int>(version.value);
     }
@@ -556,6 +602,7 @@ class CachedTodosCompanion extends UpdateCompanion<CachedTodo> {
           ..write('updatedAt: $updatedAt, ')
           ..write('doneAt: $doneAt, ')
           ..write('doneBy: $doneBy, ')
+          ..write('sortAt: $sortAt, ')
           ..write('version: $version, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -781,6 +828,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [cachedTodos, cacheMeta];
+  @override
+  DriftDatabaseOptions get options =>
+      const DriftDatabaseOptions(storeDateTimeAsText: true);
 }
 
 typedef $$CachedTodosTableCreateCompanionBuilder =
@@ -793,6 +843,7 @@ typedef $$CachedTodosTableCreateCompanionBuilder =
       required DateTime updatedAt,
       Value<DateTime?> doneAt,
       Value<String?> doneBy,
+      Value<DateTime?> sortAt,
       required int version,
       Value<int> rowid,
     });
@@ -806,6 +857,7 @@ typedef $$CachedTodosTableUpdateCompanionBuilder =
       Value<DateTime> updatedAt,
       Value<DateTime?> doneAt,
       Value<String?> doneBy,
+      Value<DateTime?> sortAt,
       Value<int> version,
       Value<int> rowid,
     });
@@ -856,6 +908,11 @@ class $$CachedTodosTableFilterComposer
 
   ColumnFilters<String> get doneBy => $composableBuilder(
     column: $table.doneBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get sortAt => $composableBuilder(
+    column: $table.sortAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -914,6 +971,11 @@ class $$CachedTodosTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get sortAt => $composableBuilder(
+    column: $table.sortAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get version => $composableBuilder(
     column: $table.version,
     builder: (column) => ColumnOrderings(column),
@@ -952,6 +1014,9 @@ class $$CachedTodosTableAnnotationComposer
 
   GeneratedColumn<String> get doneBy =>
       $composableBuilder(column: $table.doneBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get sortAt =>
+      $composableBuilder(column: $table.sortAt, builder: (column) => column);
 
   GeneratedColumn<int> get version =>
       $composableBuilder(column: $table.version, builder: (column) => column);
@@ -996,6 +1061,7 @@ class $$CachedTodosTableTableManager
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> doneAt = const Value.absent(),
                 Value<String?> doneBy = const Value.absent(),
+                Value<DateTime?> sortAt = const Value.absent(),
                 Value<int> version = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CachedTodosCompanion(
@@ -1007,6 +1073,7 @@ class $$CachedTodosTableTableManager
                 updatedAt: updatedAt,
                 doneAt: doneAt,
                 doneBy: doneBy,
+                sortAt: sortAt,
                 version: version,
                 rowid: rowid,
               ),
@@ -1020,6 +1087,7 @@ class $$CachedTodosTableTableManager
                 required DateTime updatedAt,
                 Value<DateTime?> doneAt = const Value.absent(),
                 Value<String?> doneBy = const Value.absent(),
+                Value<DateTime?> sortAt = const Value.absent(),
                 required int version,
                 Value<int> rowid = const Value.absent(),
               }) => CachedTodosCompanion.insert(
@@ -1031,6 +1099,7 @@ class $$CachedTodosTableTableManager
                 updatedAt: updatedAt,
                 doneAt: doneAt,
                 doneBy: doneBy,
+                sortAt: sortAt,
                 version: version,
                 rowid: rowid,
               ),

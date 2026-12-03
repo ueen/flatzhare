@@ -28,6 +28,7 @@ void main() {
     registerFallbackValue(
       const UpdateTodoRequest(text: '', priority: false, done: false),
     );
+    registerFallbackValue(MoveTodoRequest(sortAt: DateTime.utc(2026)));
   });
 
   setUp(() {
@@ -158,6 +159,54 @@ void main() {
       throwsA(isA<ApiException>()),
     );
     expect((await repo.watch().first)!.items.single, before);
+  });
+
+  test('move pins the sort time and saves the server copy', () async {
+    final before = todo('a', 'Milk');
+    serverHas([before]);
+    await repo.refresh();
+    final at = DateTime.utc(2026, 11, 20, 12, 0, 0, 250);
+    final saved = before.copyWith(sortAt: at, version: 2);
+    when(
+      () => todos.moveTodo(
+        todoId: any(named: 'todoId'),
+        body: any(named: 'body'),
+        ifMatch: any(named: 'ifMatch'),
+      ),
+    ).thenAnswer((_) async => saved);
+
+    await repo.move(before, at);
+
+    final body =
+        verify(
+              () => todos.moveTodo(
+                todoId: 'a',
+                body: captureAny(named: 'body'),
+                ifMatch: '1',
+              ),
+            ).captured.single
+            as MoveTodoRequest;
+    expect(body.sortAt, at);
+    expect((await repo.watch().first)!.items.single, saved);
+  });
+
+  test('a refused move puts the to-do back', () async {
+    final before = todo('a', 'Milk');
+    serverHas([before]);
+    await repo.refresh();
+    when(
+      () => todos.moveTodo(
+        todoId: any(named: 'todoId'),
+        body: any(named: 'body'),
+        ifMatch: any(named: 'ifMatch'),
+      ),
+    ).thenThrow(_status(409));
+
+    await expectLater(
+      repo.move(before, DateTime.utc(2026, 11, 20)),
+      throwsA(isA<ApiException>()),
+    );
+    expect((await repo.watch().first)!.items.single.sortAt, isNull);
   });
 
   test('delete removes at once; 404 counts as gone', () async {

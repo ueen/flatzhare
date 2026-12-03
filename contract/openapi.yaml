@@ -317,8 +317,11 @@ paths:
       summary: The flat's to-dos
       description: |
         Open to-dos and those done in the last `done_retention_days` days; older done ones are
-        deleted. Order: open before done; priority first, then newest first; done ones by
-        `done_at`, newest first.
+        deleted. Order: open before done; priority first, then by sort time, latest first; done
+        ones by `done_at`, newest first. The sort time of an open to-do is its `sort_at` when
+        someone moved it by hand, otherwise `created_at` moved forward by whole weeks of its age
+        (`created_at + 7 days × floor(age / 7 days)`), so an old to-do comes back to the top once a
+        week until it is done.
       responses:
         '200':
           description: The to-do list.
@@ -404,6 +407,41 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /todos/{todoId}/position:
+    put:
+      tags: [todos]
+      operationId: moveTodo
+      summary: Move a to-do by hand
+      description: |
+        Pins the to-do at `sort_at` (the client picks a time between the sort times of its new
+        neighbours). A moved to-do no longer comes back to the top every week.
+      parameters:
+        - $ref: '#/components/parameters/TodoId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveTodoRequest'
+      responses:
+        '200':
+          description: The moved to-do.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/UpdateRequired'
 
@@ -1314,7 +1352,7 @@ components:
 
     Todo:
       type: object
-      required: [id, text, priority, created_by, created_at, updated_at, done_at, done_by, version]
+      required: [id, text, priority, created_by, created_at, updated_at, done_at, done_by, sort_at, version]
       properties:
         id:
           type: string
@@ -1338,6 +1376,11 @@ components:
         done_by:
           type: [string, 'null']
           description: The member who ticked it off (null once that member left the flat).
+        sort_at:
+          type: [string, 'null']
+          format: date-time
+          description: Set when someone moved the to-do by hand; it then sorts here instead of
+            coming back to the top every week. Millisecond precision.
         version:
           type: integer
 
@@ -1377,6 +1420,15 @@ components:
           type: boolean
         done:
           type: boolean
+
+    MoveTodoRequest:
+      type: object
+      required: [sort_at]
+      properties:
+        sort_at:
+          type: string
+          format: date-time
+          description: Where the to-do sorts now (within ten years of today).
 
     Cents:
       type: integer

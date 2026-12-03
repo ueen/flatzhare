@@ -16,6 +16,7 @@ class CachedTodos extends Table {
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get doneAt => dateTime().nullable()();
   TextColumn get doneBy => text().nullable()();
+  DateTimeColumn get sortAt => dateTime().nullable()();
   IntColumn get version => integer()();
 
   @override
@@ -38,7 +39,18 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  /// The cache is disposable: on a schema change, start empty and refetch.
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      for (final table in allTables) {
+        await m.deleteTable(table.actualTableName);
+        await m.createTable(table);
+      }
+    },
+  );
 
   static QueryExecutor _open() => driftDatabase(
     name: 'flatzhare',

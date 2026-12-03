@@ -70,6 +70,26 @@ class TodoRepository {
     }
   }
 
+  /// Moves [todo] by hand to [sortAt] (see `TodoSections.sortAtForMove`);
+  /// from then on it no longer bumps up every week.
+  Future<void> move(Todo todo, DateTime sortAt) async {
+    await _upsert(todo.copyWith(sortAt: sortAt.toUtc()));
+    try {
+      final saved = await guardApi(
+        () => _api.todos.moveTodo(
+          todoId: todo.id,
+          ifMatch: '${todo.version}',
+          body: MoveTodoRequest(sortAt: sortAt.toUtc()),
+        ),
+      );
+      await _upsert(saved);
+    } on ApiException {
+      await _upsert(todo);
+      await _tryRefresh();
+      rethrow;
+    }
+  }
+
   /// Deletes at once; if the server refuses, the to-do comes back.
   Future<void> delete(Todo todo) async {
     await _remove(todo.id);
@@ -129,6 +149,7 @@ class TodoRepository {
     updatedAt: t.updatedAt,
     doneAt: Value(t.doneAt),
     doneBy: Value(t.doneBy),
+    sortAt: Value(t.sortAt),
     version: t.version,
   );
 
@@ -141,6 +162,7 @@ class TodoRepository {
     updatedAt: r.updatedAt.toUtc(),
     doneAt: r.doneAt?.toUtc(),
     doneBy: r.doneBy,
+    sortAt: r.sortAt?.toUtc(),
     version: r.version,
   );
 }

@@ -574,6 +574,43 @@ final class ApiTest extends TestCase
         self::assertSame([$d['id'], $b['id'], $c['id'], $a['id'], $f['id'], $e['id']], $ids);
     }
 
+    public function testOldTodosComeBackToTheTopWeeklyUnlessMoved(): void
+    {
+        $owner = self::createFlat();
+        $token = $owner['token'];
+        $old = self::addTodo($token, 'Old');
+        $mid = self::addTodo($token, 'Mid');
+        $new = self::addTodo($token, 'New');
+        $set = self::pdo()->prepare('UPDATE todos SET created_at = ? WHERE id = ?');
+        // 15 days old → sorts like 1 day old; 3 days old stays 3 days old.
+        $set->execute([gmdate('Y-m-d\TH:i:s\Z', strtotime('-15 days')), $old['id']]);
+        $set->execute([gmdate('Y-m-d\TH:i:s\Z', strtotime('-3 days')), $mid['id']]);
+        self::assertSame([$new['id'], $old['id'], $mid['id']], array_column(self::todos($token), 'id'));
+
+        // Moved by hand below "Mid": it stays there and no longer bumps.
+        $sortAt = gmdate('Y-m-d\TH:i:s', strtotime('-4 days')) . '.250Z';
+        $res = self::call('PUT', '/v1/todos/' . $new['id'] . '/position', ['sort_at' => $sortAt], $token, ['If-Match' => (string) $new['version']]);
+        self::assertMatches('Todo', $res, 200);
+        self::assertIsArray($res['body']);
+        self::assertSame($sortAt, $res['body']['sort_at']);
+        self::assertSame($new['version'] + 1, $res['body']['version']);
+        self::assertSame([$old['id'], $mid['id'], $new['id']], array_column(self::todos($token), 'id'));
+
+        // Stale version, bad values.
+        self::assertError(
+            self::call('PUT', '/v1/todos/' . $new['id'] . '/position', ['sort_at' => $sortAt], $token, ['If-Match' => (string) $new['version']]),
+            409,
+            'conflict',
+        );
+        foreach (['yesterday', '2026-12-03', '1990-01-01T00:00:00Z', null, 5] as $bad) {
+            self::assertError(
+                self::call('PUT', '/v1/todos/' . $new['id'] . '/position', ['sort_at' => $bad], $token),
+                422,
+                'validation_failed',
+            );
+        }
+    }
+
     public function testTodoValidation(): void
     {
         $owner = self::createFlat();

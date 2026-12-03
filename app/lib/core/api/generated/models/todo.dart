@@ -24,6 +24,9 @@ abstract class Todo with _$Todo {
 
     /// The member who ticked it off (null once that member left the flat).
     @JsonKey(name: 'done_by') required String? doneBy,
+
+    /// Set when someone moved the to-do by hand; it then sorts here instead of coming back to the top every week. Millisecond precision.
+    @JsonKey(name: 'sort_at') required DateTime? sortAt,
     required int version,
   }) = _Todo;
 

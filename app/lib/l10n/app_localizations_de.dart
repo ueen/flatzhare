@@ -1049,4 +1049,33 @@ class AppLocalizationsDe extends AppLocalizations {
   String tallyMarked(String tally, String name) {
     return '$tally: +1 für $name';
   }
+
+  @override
+  String todoAge(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'vor $days Tagen',
+      one: 'gestern',
+      zero: 'heute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoMetaWithAge(String who, String age) {
+    return '$who · $age';
+  }
+
+  @override
+  String todoMetaAddedAge(String age) {
+    return 'Hinzugefügt $age';
+  }
+
+  @override
+  String get todoReorderHint => 'Lange drücken zum Verschieben';
+
+  @override
+  String get todoMoveOnlyInGroup =>
+      'Prioritäten bleiben oben. Tippe aufs Feuer, um das zu ändern.';
 }

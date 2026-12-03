@@ -16,8 +16,10 @@ import 'priority_icon.dart';
 import 'todo_sheet.dart';
 
 /// Tab 1: the flat's shared to-do list, for everyone. Priority first, then
-/// newest; ticked-off items stay visible (greyed out, below a divider) so all
-/// see they're done, until the server clears them after a few days.
+/// newest; an old item comes back to the top every week since it was added,
+/// unless someone moved it by hand (long-press and drag). Ticked-off items
+/// stay visible (greyed out, below a divider) so all see they're done, until
+/// the server clears them after a few days.
 class TodosScreen extends ConsumerStatefulWidget {
   const TodosScreen({super.key});
 
@@ -29,6 +31,10 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
   /// Swiped away and waiting for the cache to catch up (a Dismissible must
   /// leave the tree at once).
   final _dismissed = <String>{};
+
+  /// Dropped here by hand and not yet back from the cache, so the row doesn't
+  /// jump back for a frame.
+  final _moved = <String, DateTime>{};
 
   TodoRepository get _repo => ref.read(todoRepositoryProvider);
 
@@ -86,6 +92,42 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
 
   Future<void> _openSheet([Todo? todo]) => showTodoSheet(context, todo: todo);
 
+  /// [newIndex] as [SliverReorderableList] reports it (before removal). Items
+  /// only move within their group: priority stays on top.
+  void _reorder(List<Todo> open, int oldIndex, int newIndex, DateTime now) {
+    var target = newIndex > oldIndex ? newIndex - 1 : newIndex;
+    final todo = open[oldIndex];
+    final priorities = open.where((t) => t.priority).length;
+    final lo = todo.priority ? 0 : priorities;
+    final hi = todo.priority ? priorities - 1 : open.length - 1;
+    if (target < lo || target > hi) {
+      target = target.clamp(lo, hi);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context).todoMoveOnlyInGroup),
+          ),
+        );
+    }
+    final group = open.sublist(lo, hi + 1);
+    final sortAt = TodoSections.sortAtForMove(
+      group,
+      oldIndex - lo,
+      target - lo,
+      now,
+    );
+    if (sortAt == null) return;
+    setState(() => _moved[todo.id] = sortAt);
+    _act(() async {
+      try {
+        await _repo.move(todo, sortAt);
+      } finally {
+        if (mounted) setState(() => _moved.remove(todo.id));
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -94,6 +136,7 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
     if (flat == null) return const SizedBox.shrink();
 
     final cached = list.value;
+    final now = DateTime.now();
     final Widget body;
     if (cached == null) {
       body = list.hasError
@@ -103,16 +146,18 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
             )
           : const Center(child: CircularProgressIndicator());
     } else {
-      final sections = TodoSections.of(
-        cached.items.where((t) => !_dismissed.contains(t.id)),
-      );
+      final sections = TodoSections.of([
+        for (final t in cached.items)
+          if (!_dismissed.contains(t.id))
+            _moved.containsKey(t.id) ? t.copyWith(sortAt: _moved[t.id]) : t,
+      ], now: now);
       body = sections.isEmpty
           ? MessageView(
               icon: Icons.checklist,
               title: l.todosEmptyTitle,
               body: l.todosEmptyBody,
             )
-          : _buildList(context, flat, sections, cached.doneRetentionDays);
+          : _buildList(context, flat, sections, cached.doneRetentionDays, now);
     }
 
     return Scaffold(
@@ -130,6 +175,7 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
     FlatState flat,
     TodoSections sections,
     int retentionDays,
+    DateTime now,
   ) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
@@ -137,42 +183,76 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
       key: ValueKey(todo.id),
       todo: todo,
       flat: flat,
+      now: now,
       onToggleDone: () => _toggleDone(todo, flat.meId),
       onTogglePriority: () => _togglePriority(todo),
       onTap: () => _openSheet(todo),
       onDelete: () => _delete(todo),
     );
+    final open = sections.open;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         // Mobile-first: phone-width column, but the whole width scrolls.
         final side = math.max(0.0, (constraints.maxWidth - 560) / 2);
-        return ListView(
+        return CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(side, 8, side, 96),
-          children: [
-            for (final todo in sections.open) tile(todo),
-            if (sections.done.isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: Row(
-                  children: [
-                    const Expanded(child: Divider()),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        l.todosDoneHint(retentionDays),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.outline,
-                        ),
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(side, 8, side, 0),
+              sliver: SliverReorderableList(
+                itemCount: open.length,
+                onReorder: (from, to) => _reorder(open, from, to, now),
+                proxyDecorator: (child, _, animation) => AnimatedBuilder(
+                  animation: animation,
+                  builder: (context, child) => Material(
+                    elevation: 6 * Curves.easeOut.transform(animation.value),
+                    color: theme.colorScheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(12),
+                    clipBehavior: Clip.antiAlias,
+                    child: child,
+                  ),
+                  child: child,
+                ),
+                itemBuilder: (context, i) =>
+                    ReorderableDelayedDragStartListener(
+                      key: ValueKey(open[i].id),
+                      index: i,
+                      child: Semantics(
+                        onLongPressHint: l.todoReorderHint,
+                        child: tile(open[i]),
                       ),
                     ),
-                    const Expanded(child: Divider()),
-                  ],
-                ),
               ),
-              for (final todo in sections.done) tile(todo),
-            ],
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(side, 0, side, 96),
+              sliver: SliverList.list(
+                children: [
+                  if (sections.done.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                      child: Row(
+                        children: [
+                          const Expanded(child: Divider()),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(
+                              l.todosDoneHint(retentionDays),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.outline,
+                              ),
+                            ),
+                          ),
+                          const Expanded(child: Divider()),
+                        ],
+                      ),
+                    ),
+                    for (final todo in sections.done) tile(todo),
+                  ],
+                ],
+              ),
+            ),
           ],
         );
       },
@@ -185,6 +265,7 @@ class _TodoTile extends StatelessWidget {
     super.key,
     required this.todo,
     required this.flat,
+    required this.now,
     required this.onToggleDone,
     required this.onTogglePriority,
     required this.onTap,
@@ -193,6 +274,7 @@ class _TodoTile extends StatelessWidget {
 
   final Todo todo;
   final FlatState flat;
+  final DateTime now;
   final VoidCallback onToggleDone;
   final VoidCallback onTogglePriority;
   final VoidCallback onTap;
@@ -212,9 +294,16 @@ class _TodoTile extends StatelessWidget {
       final by = _name(todo.doneBy);
       return by == null ? null : l.todoMetaDoneBy(by);
     }
-    if (todo.createdBy == me) return l.todoMetaAddedByMe;
-    final creator = _name(todo.createdBy);
-    return creator == null ? null : l.todoMetaAddedBy(creator);
+    final age = l.todoAge(TodoSections.daysSinceAdded(todo, now));
+    final creator = todo.createdBy == me
+        ? l.todoMetaAddedByMe
+        : switch (_name(todo.createdBy)) {
+            final String name => l.todoMetaAddedBy(name),
+            null => null,
+          };
+    return creator == null
+        ? l.todoMetaAddedAge(age)
+        : l.todoMetaWithAge(creator, age);
   }
 
   @override

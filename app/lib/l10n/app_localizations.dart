@@ -1780,6 +1780,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{tally}: +1 for {name}'**
   String tallyMarked(String tally, String name);
+
+  /// How long ago a to-do was added
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =0{today} =1{yesterday} other{{days} days ago}}'**
+  String todoAge(int days);
+
+  /// No description provided for @todoMetaWithAge.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} · {age}'**
+  String todoMetaWithAge(String who, String age);
+
+  /// No description provided for @todoMetaAddedAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {age}'**
+  String todoMetaAddedAge(String age);
+
+  /// No description provided for @todoReorderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press to move'**
+  String get todoReorderHint;
+
+  /// No description provided for @todoMoveOnlyInGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority items stay on top. Tap the fire icon to change that.'**
+  String get todoMoveOnlyInGroup;
 }
 
 class _AppLocalizationsDelegate

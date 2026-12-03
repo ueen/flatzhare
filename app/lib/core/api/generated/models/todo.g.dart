@@ -17,6 +17,9 @@ _Todo _$TodoFromJson(Map<String, dynamic> json) => _Todo(
       ? null
       : DateTime.parse(json['done_at'] as String),
   doneBy: json['done_by'] as String?,
+  sortAt: json['sort_at'] == null
+      ? null
+      : DateTime.parse(json['sort_at'] as String),
   version: (json['version'] as num).toInt(),
 );
 
@@ -29,5 +32,6 @@ Map<String, dynamic> _$TodoToJson(_Todo instance) => <String, dynamic>{
   'updated_at': instance.updatedAt.toIso8601String(),
   'done_at': instance.doneAt?.toIso8601String(),
   'done_by': instance.doneBy,
+  'sort_at': instance.sortAt?.toIso8601String(),
   'version': instance.version,
 };

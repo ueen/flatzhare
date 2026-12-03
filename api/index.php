@@ -561,6 +561,10 @@ function migrations(): array
             // The day the cleaning scope was last marked changed, so due states roll over once a day.
             'ALTER TABLE flats ADD COLUMN cleaning_day VARCHAR(10) NULL',
         ],
+        6 => [
+            // To-dos moved by hand keep their place (ISO date-time with milliseconds); others bump weekly.
+            'ALTER TABLE todos ADD COLUMN sort_at VARCHAR(24) NULL',
+        ],
     ];
 }
 
@@ -966,6 +970,7 @@ function todo_json(array $row): array
         'updated_at' => as_string($row['updated_at']),
         'done_at' => $str($row['done_at']),
         'done_by' => $str($row['done_by']),
+        'sort_at' => $str($row['sort_at'] ?? null),
         'version' => as_int($row['version']),
     ];
 }
@@ -1309,15 +1314,48 @@ function body_member(Ctx $ctx, array $body, string $field, bool $required): ?str
     return $value;
 }
 
+const WEEK_MS = 7 * 86_400_000;
+
+/** Milliseconds since the epoch of an ISO 8601 date-time. */
+function iso_ms(string $iso): int
+{
+    return (int) (new \DateTimeImmutable($iso))->format('Uv');
+}
+
+/** An ISO 8601 UTC date-time with milliseconds, e.g. 2026-12-03T10:15:00.500Z. */
+function ms_iso(int $ms): string
+{
+    $dt = \DateTimeImmutable::createFromFormat('U.v', sprintf('%d.%03d', intdiv($ms, 1000), $ms % 1000));
+    \assert($dt !== false);
+
+    return $dt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\\TH:i:s.v\\Z');
+}
+
 /**
- * Open first (priority, then newest), then done (most recently ticked off first).
+ * Where an open to-do sorts (latest first): where someone moved it by hand, or else its creation
+ * time moved forward by whole weeks of its age, so it comes back to the top once a week.
+ *
+ * @param array<string, mixed> $row
+ */
+function todo_sort_ms(array $row, int $nowMs): int
+{
+    if (($row['sort_at'] ?? null) !== null) {
+        return iso_ms(as_string($row['sort_at']));
+    }
+    $created = iso_ms(as_string($row['created_at']));
+
+    return $created + intdiv(max(0, $nowMs - $created), WEEK_MS) * WEEK_MS;
+}
+
+/**
+ * Open first (priority, then by sort time, latest first), then done (most recently ticked off first).
  *
  * @param list<array<string, mixed>> $rows
  * @return list<array<string, mixed>>
  */
-function sort_todos(array $rows): array
+function sort_todos(array $rows, int $nowMs): array
 {
-    usort($rows, static function (array $a, array $b): int {
+    usort($rows, static function (array $a, array $b) use ($nowMs): int {
         $aDone = $a['done_at'] !== null;
         $bDone = $b['done_at'] !== null;
         if ($aDone !== $bDone) {
@@ -1327,8 +1365,8 @@ function sort_todos(array $rows): array
             return [as_string($b['done_at']), as_string($b['id'])] <=> [as_string($a['done_at']), as_string($a['id'])];
         }
 
-        return [as_int($b['priority']), as_string($b['created_at']), as_string($b['id'])]
-            <=> [as_int($a['priority']), as_string($a['created_at']), as_string($a['id'])];
+        return [as_int($b['priority']), todo_sort_ms($b, $nowMs), as_string($b['id'])]
+            <=> [as_int($a['priority']), todo_sort_ms($a, $nowMs), as_string($a['id'])];
     });
 
     return $rows;
@@ -1341,7 +1379,7 @@ function list_todos(Ctx $ctx): Response
     $rows = $ctx->db->all('SELECT * FROM todos WHERE flat_id = ?', [$flatId]);
 
     return new Response(200, [
-        'items' => array_map(todo_json(...), sort_todos($rows)),
+        'items' => array_map(todo_json(...), sort_todos($rows, (int) floor(microtime(true) * 1000))),
         'done_retention_days' => $ctx->config->todoDoneDays,
     ]);
 }
@@ -1393,6 +1431,41 @@ function update_todo(Ctx $ctx, array $params): Response
         audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'todo.update', 'todo', $id, [
             'text' => $text, 'priority' => $priority, 'done' => $done,
         ]);
+        touch($ctx->db, $ctx->flatId(), 'todos');
+    });
+
+    return new Response(200, todo_json(find_todo($ctx, $id)));
+}
+
+/** @param array<string, string> $params */
+function move_todo(Ctx $ctx, array $params): Response
+{
+    $todo = find_todo($ctx, $params['todoId'] ?? '');
+    check_if_match($ctx->req, $todo['version']);
+    $value = $ctx->req->json()['sort_at'] ?? null;
+    $ms = null;
+    if (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/', $value) === 1) {
+        try {
+            $ms = iso_ms($value);
+        } catch (\Exception) {
+        }
+    }
+    $tenYears = 3653 * 86_400_000;
+    if ($ms === null || abs($ms - (int) floor(microtime(true) * 1000)) > $tenYears) {
+        throw invalid('sort_at', 'sort_at must be a date-time within ten years of today.');
+    }
+    $sortAt = ms_iso($ms);
+
+    $id = as_string($todo['id']);
+    $ctx->db->tx(static function () use ($ctx, $todo, $id, $sortAt): void {
+        $changed = $ctx->db->run(
+            'UPDATE todos SET sort_at = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?',
+            [$sortAt, now_iso(), $id, as_int($todo['version'])],
+        );
+        if ($changed === 0) {
+            throw conflict();
+        }
+        audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'todo.move', 'todo', $id, ['sort_at' => $sortAt]);
         touch($ctx->db, $ctx->flatId(), 'todos');
     });
 
@@ -3293,6 +3366,7 @@ function routes(): array
         ['POST', '#^/v1/todos$#', create_todo(...), true],
         ['PUT', '#^/v1/todos/(?<todoId>[0-9A-Za-z]{26})$#', update_todo(...), true],
         ['DELETE', '#^/v1/todos/(?<todoId>[0-9A-Za-z]{26})$#', delete_todo(...), true],
+        ['PUT', '#^/v1/todos/(?<todoId>[0-9A-Za-z]{26})/position$#', move_todo(...), true],
         ['GET', '#^/v1/money$#', get_money(...), true],
         ['POST', '#^/v1/expenses$#', create_expense(...), true],
         ['PUT', '#^/v1/expenses/(?<expenseId>[0-9A-Za-z]{26})$#', update_expense(...), true],

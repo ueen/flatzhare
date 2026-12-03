@@ -785,5 +785,35 @@
         "type": "String"
       }
     }
-  }
+  },
+  "todoAge": "{days, plural, =0{today} =1{yesterday} other{{days} days ago}}",
+  "@todoAge": {
+    "description": "How long ago a to-do was added",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "todoMetaWithAge": "{who} · {age}",
+  "@todoMetaWithAge": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "todoMetaAddedAge": "Added {age}",
+  "@todoMetaAddedAge": {
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "todoReorderHint": "Long-press to move",
+  "todoMoveOnlyInGroup": "Priority items stay on top. Tap the fire icon to change that."
 }

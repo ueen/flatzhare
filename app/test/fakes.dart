@@ -22,6 +22,7 @@ class MockSyncController extends Mock implements SyncController {}
 List<Override> appOverrides(
   FlatRepository repo, {
   List<Todo> todos = const [],
+  TodoRepository? todoRepo,
   MoneyOverview? money,
   MoneyRepository? moneyRepo,
   CleaningOverview? cleaning,
@@ -36,6 +37,7 @@ List<Override> appOverrides(
     todoListProvider.overrideWith(
       (ref) => Stream.value(TodoList(items: todos, doneRetentionDays: 7)),
     ),
+    if (todoRepo != null) todoRepositoryProvider.overrideWithValue(todoRepo),
     moneyOverviewProvider.overrideWith((ref) => Stream.value(money)),
     if (moneyRepo != null) moneyRepositoryProvider.overrideWithValue(moneyRepo),
     cleaningOverviewProvider.overrideWith(
@@ -88,6 +90,7 @@ Todo todo(
   DateTime? doneAt,
   String? createdBy = 'me',
   String? doneBy,
+  DateTime? sortAt,
   int version = 1,
 }) => Todo(
   id: id,
@@ -98,6 +101,7 @@ Todo todo(
   updatedAt: createdAt ?? _t,
   doneAt: doneAt,
   doneBy: doneBy ?? (doneAt == null ? null : 'me'),
+  sortAt: sortAt,
   version: version,
 );
 

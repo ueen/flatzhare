@@ -23,6 +23,8 @@ use function Flatzhare\pick_assignee;
 use function Flatzhare\settle_up;
 use function Flatzhare\tally_period;
 use function Flatzhare\task_state;
+use function Flatzhare\todo_sort_ms;
+use function Flatzhare\ms_iso;
 use function Flatzhare\ulid;
 use function Flatzhare\weekday_occurs;
 
@@ -313,5 +315,19 @@ final class UnitTest extends TestCase
         // D did less in total (two weeks away), the others about the same.
         self::assertLessThan(min($doneBy['A'], $doneBy['B'], $doneBy['C']), $doneBy['D']);
         self::assertLessThanOrEqual(4, max($doneBy['A'], $doneBy['B'], $doneBy['C']) - min($doneBy['A'], $doneBy['B'], $doneBy['C']));
+    }
+
+    public function testTodoSortTimeBumpsWeekly(): void
+    {
+        $created = '2026-11-01T12:00:00Z';
+        $ms = static fn(string $iso): int => (int) (new \DateTimeImmutable($iso))->format('Uv');
+        $at = static fn(string $now): int => todo_sort_ms(['created_at' => $created, 'sort_at' => null], $ms($now));
+        self::assertSame($ms($created), $at('2026-11-08T11:59:59Z'));
+        self::assertSame($ms('2026-11-08T12:00:00Z'), $at('2026-11-08T12:00:00Z'));
+        self::assertSame($ms('2026-11-29T12:00:00Z'), $at('2026-12-03T09:00:00Z'));
+        // Moved by hand: fixed, whatever the time.
+        $moved = ['created_at' => $created, 'sort_at' => '2026-11-02T00:00:00.500Z'];
+        self::assertSame($ms('2026-11-02T00:00:00.500Z'), todo_sort_ms($moved, $ms('2026-12-30T00:00:00Z')));
+        self::assertSame('2026-11-02T00:00:00.500Z', ms_iso($ms('2026-11-02T00:00:00.500Z')));
     }
 }

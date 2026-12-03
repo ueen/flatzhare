@@ -33,6 +33,7 @@ export 'models/todo.dart';
 export 'models/todo_list.dart';
 export 'models/create_todo_request.dart';
 export 'models/update_todo_request.dart';
+export 'models/move_todo_request.dart';
 export 'models/cents.dart';
 export 'models/expense.dart';
 export 'models/expense_share.dart';

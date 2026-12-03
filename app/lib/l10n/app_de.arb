@@ -277,5 +277,10 @@
   "tallyLastWeek": "Letzte Woche: {list}",
   "tallyLastMonth": "Letzter Monat: {list}",
   "tallyAddFor": "+1 für {name}",
-  "tallyMarked": "{tally}: +1 für {name}"
+  "tallyMarked": "{tally}: +1 für {name}",
+  "todoAge": "{days, plural, =0{heute} =1{gestern} other{vor {days} Tagen}}",
+  "todoMetaWithAge": "{who} · {age}",
+  "todoMetaAddedAge": "Hinzugefügt {age}",
+  "todoReorderHint": "Lange drücken zum Verschieben",
+  "todoMoveOnlyInGroup": "Prioritäten bleiben oben. Tippe aufs Feuer, um das zu ändern."
 }
