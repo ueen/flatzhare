@@ -266,7 +266,6 @@
   "moneyAllSquare": "All square, nobody owes anything.",
   "moneyExpensesAndPayments": "Expenses and payments",
   "moneyHistoryTitle": "History",
-  "moneyHistoryHint": "Who added, changed or deleted what",
   "moneyHistoryEmpty": "No changes yet.",
   "balanceGetsBack": "gets back {amount}",
   "@balanceGetsBack": {

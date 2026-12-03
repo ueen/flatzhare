@@ -17,7 +17,8 @@ import 'expense_sheet.dart';
 import 'money_format.dart';
 
 /// Tab 3: who owes whom, the fewest transfers to settle up, and the list of
-/// expenses and payments. Fixed costs and the change history are one tap away.
+/// expenses and payments. Fixed costs sit on top, one tap away; the change
+/// history is a small button by the balances.
 class MoneyScreen extends ConsumerStatefulWidget {
   const MoneyScreen({super.key});
 
@@ -162,14 +163,32 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
     final hasAny =
         rows.isNotEmpty || o.balances.any((b) => b.balanceCents != 0);
 
-    Widget header(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-      child: Text(
-        text,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.primary,
-        ),
+    Widget header(String text, {Widget? action}) => Padding(
+      padding: EdgeInsets.fromLTRB(16, 20, action == null ? 16 : 8, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+          ?action,
+        ],
       ),
+    );
+
+    final history = TextButton.icon(
+      onPressed: () => context.push(Routes.moneyHistory),
+      style: TextButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: theme.textTheme.labelMedium,
+      ),
+      icon: const Icon(Icons.history, size: 18),
+      label: Text(l.moneyHistoryTitle),
     );
 
     final myFixed =
@@ -189,10 +208,38 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(side, 0, side, 96),
           children: [
-            if (!hasAny)
-              _EmptyHint(title: l.moneyEmptyTitle, body: l.moneyEmptyBody)
-            else ...[
-              header(l.moneyBalances),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+              child: Card(
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  leading: const Icon(Icons.event_repeat_outlined),
+                  title: Text(l.fixedCostsTitle),
+                  subtitle: Text(
+                    myFixed > 0
+                        ? l.fixedCostsYouPay(amountText(context, myFixed))
+                        : o.fixedCosts.isEmpty
+                        ? l.fixedCostsNone
+                        : l.fixedCostsTogether(
+                            amountText(context, fixedTogether),
+                          ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(Routes.fixedCosts),
+                ),
+              ),
+            ),
+            if (!hasAny) ...[
+              _EmptyHint(title: l.moneyEmptyTitle, body: l.moneyEmptyBody),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: history,
+                ),
+              ),
+            ] else ...[
+              header(l.moneyBalances, action: history),
               for (final b in _sortedBalances(o.balances, flat.meId))
                 _BalanceTile(balance: b, names: names),
               header(l.moneySettleUp),
@@ -210,29 +257,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                     onPaid: () => _settle(t, names),
                   ),
             ],
-            const SizedBox(height: 8),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.event_repeat_outlined),
-              title: Text(l.fixedCostsTitle),
-              subtitle: Text(
-                myFixed > 0
-                    ? l.fixedCostsYouPay(amountText(context, myFixed))
-                    : o.fixedCosts.isEmpty
-                    ? l.fixedCostsNone
-                    : l.fixedCostsTogether(amountText(context, fixedTogether)),
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push(Routes.fixedCosts),
-            ),
-            ListTile(
-              leading: const Icon(Icons.history),
-              title: Text(l.moneyHistoryTitle),
-              subtitle: Text(l.moneyHistoryHint),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push(Routes.moneyHistory),
-            ),
-            const Divider(),
             if (rows.isNotEmpty) header(l.moneyExpensesAndPayments),
             for (final row in rows)
               switch (row) {

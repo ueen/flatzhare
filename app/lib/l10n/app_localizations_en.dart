@@ -468,9 +468,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moneyHistoryTitle => 'History';
 
   @override
-  String get moneyHistoryHint => 'Who added, changed or deleted what';
-
-  @override
   String get moneyHistoryEmpty => 'No changes yet.';
 
   @override

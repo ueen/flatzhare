@@ -131,7 +131,6 @@
   "moneyAllSquare": "Alles ausgeglichen, niemand schuldet etwas.",
   "moneyExpensesAndPayments": "Ausgaben und Zahlungen",
   "moneyHistoryTitle": "Verlauf",
-  "moneyHistoryHint": "Wer was erfasst, geändert oder gelöscht hat",
   "moneyHistoryEmpty": "Noch keine Änderungen.",
   "balanceGetsBack": "bekommt {amount}",
   "balanceOwes": "schuldet {amount}",

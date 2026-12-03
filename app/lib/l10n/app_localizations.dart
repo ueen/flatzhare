@@ -884,12 +884,6 @@ abstract class AppLocalizations {
   /// **'History'**
   String get moneyHistoryTitle;
 
-  /// No description provided for @moneyHistoryHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Who added, changed or deleted what'**
-  String get moneyHistoryHint;
-
   /// No description provided for @moneyHistoryEmpty.
   ///
   /// In en, this message translates to:
