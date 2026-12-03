@@ -38,6 +38,7 @@ class FixedCostSheet extends ConsumerStatefulWidget {
 class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
   late final _title = TextEditingController(text: widget.cost?.title);
   final _amount = TextEditingController();
+  final _buffer = TextEditingController();
   late String _paidBy;
 
   /// null = everyone in the flat, also members who join later.
@@ -76,6 +77,7 @@ class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
     _draft.fill(context);
     if (c != null && _amount.text.isEmpty) {
       _amount.text = amountText(context, c.amountCents);
+      if (c.bufferCents > 0) _buffer.text = amountText(context, c.bufferCents);
       for (final part in c.parts) {
         _addPart(part.label, amountText(context, part.amountCents));
       }
@@ -86,6 +88,7 @@ class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
   void dispose() {
     _title.dispose();
     _amount.dispose();
+    _buffer.dispose();
     _draft.dispose();
     for (final (label, amount) in _parts) {
       label.dispose();
@@ -144,11 +147,21 @@ class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
     for (final m in ref.read(sessionControllerProvider).value!.members) m.id,
   ];
 
-  SplitCheck _check(AppLocalizations l) => _draft.check(l, _memberIds);
+  SplitCheck _check(AppLocalizations l) =>
+      _draft.check(l, _memberIds, amountCents: _cents);
+
+  /// The buffer per person: empty is 0, null when it isn't a valid amount.
+  int? get _bufferCents {
+    final text = _buffer.text.trim();
+    if (text.isEmpty || RegExp(r'^0+([.,]0{1,2})?$').hasMatch(text)) return 0;
+    final cents = parseCents(text);
+    return cents == null || cents > maxBufferCents ? null : cents;
+  }
 
   bool _valid(AppLocalizations l) =>
       _title.text.trim().isNotEmpty &&
       _cents != null &&
+      _bufferCents != null &&
       _partsValid &&
       _check(l).split != null &&
       (_draft.mode != CostSplitMode.equal ||
@@ -179,6 +192,7 @@ class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
             FixedCostRequest(
               title: _title.text.trim(),
               amountCents: _cents!,
+              bufferCents: _bufferCents!,
               paidBy: _paidBy,
               active: _active,
               splitBetween: !equal || _split == null
@@ -249,7 +263,11 @@ class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
     final check = _check(l);
     final current = [for (final m in flat.members) m.id];
     final cents = _cents;
-    final shares = cents == null
+    // Without the buffer: the editor adds it where a total shows. No preview
+    // while the split has a mistake.
+    final shares =
+        cents == null ||
+            (check.split == null && _draft.mode != CostSplitMode.equal)
         ? null
         : fixedCostShares(
             cents,
@@ -441,11 +459,29 @@ class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
               onChanged: (v) => setState(() => _paidBy = v ?? _paidBy),
             ),
             const SizedBox(height: 24),
+            TextField(
+              controller: _buffer,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [amountInput],
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: l.fixedCostBufferLabel,
+                hintText: amountText(context, 0),
+                helperText: l.fixedCostBufferHint,
+                helperMaxLines: 3,
+                errorText: _bufferCents == null ? l.amountInvalid : null,
+              ),
+            ),
+            const SizedBox(height: 24),
             CostSplitEditor(
               draft: _draft,
               check: check,
               names: {for (final m in flat.members) m.id: m.name},
               shares: shares,
+              amountCents: cents,
+              bufferCents: _bufferCents ?? 0,
               showErrors: _tried,
               equalPicker: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -492,10 +528,16 @@ class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
                       child: Text(
                         equalShares.length == 1
                             ? l.expenseSplitEach(
-                                amountText(context, equalShares.first),
+                                amountText(
+                                  context,
+                                  equalShares.first + (_bufferCents ?? 0),
+                                ),
                               )
                             : l.expenseSplitAbout(
-                                amountText(context, shares!.values.first),
+                                amountText(
+                                  context,
+                                  shares!.values.first + (_bufferCents ?? 0),
+                                ),
                               ),
                         style: theme.textTheme.bodyMedium,
                       ),

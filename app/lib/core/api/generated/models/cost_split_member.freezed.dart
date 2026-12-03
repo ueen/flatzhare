@@ -15,10 +15,10 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CostSplitMember {
 
-@JsonKey(name: 'member_id') String get memberId;/// Area mode. Weighs a room up or down (balcony, light, own bathroom). Two decimals.
- num get factor;/// Area mode. One decimal.
-@JsonKey(name: 'room_m2') num? get roomM2;/// Percent mode. Two decimals.
- num? get percent;/// Income mode. Visible to everyone in the flat.
+@JsonKey(name: 'member_id') String get memberId;/// Area mode. One decimal. Missing = 0.
+@JsonKey(name: 'room_m2') num? get roomM2;/// Percent mode: the share, two decimals. Area mode: optional, this member's share of the whole amount set by hand (room_m2 is then ignored).
+ num? get percent;/// Area mode only, optional. This member's share set by hand as an amount; not with percent.
+@JsonKey(name: 'amount_cents') int? get amountCents;/// Income mode. Visible to everyone in the flat.
 @JsonKey(name: 'net_income_cents') int? get netIncomeCents;
 /// Create a copy of CostSplitMember
 /// with the given fields replaced by the non-null parameter values.
@@ -32,16 +32,16 @@ $CostSplitMemberCopyWith<CostSplitMember> get copyWith => _$CostSplitMemberCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CostSplitMember&&(identical(other.memberId, memberId) || other.memberId == memberId)&&(identical(other.factor, factor) || other.factor == factor)&&(identical(other.roomM2, roomM2) || other.roomM2 == roomM2)&&(identical(other.percent, percent) || other.percent == percent)&&(identical(other.netIncomeCents, netIncomeCents) || other.netIncomeCents == netIncomeCents));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CostSplitMember&&(identical(other.memberId, memberId) || other.memberId == memberId)&&(identical(other.roomM2, roomM2) || other.roomM2 == roomM2)&&(identical(other.percent, percent) || other.percent == percent)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.netIncomeCents, netIncomeCents) || other.netIncomeCents == netIncomeCents));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,memberId,factor,roomM2,percent,netIncomeCents);
+int get hashCode => Object.hash(runtimeType,memberId,roomM2,percent,amountCents,netIncomeCents);
 
 @override
 String toString() {
-  return 'CostSplitMember(memberId: $memberId, factor: $factor, roomM2: $roomM2, percent: $percent, netIncomeCents: $netIncomeCents)';
+  return 'CostSplitMember(memberId: $memberId, roomM2: $roomM2, percent: $percent, amountCents: $amountCents, netIncomeCents: $netIncomeCents)';
 }
 
 
@@ -52,7 +52,7 @@ abstract mixin class $CostSplitMemberCopyWith<$Res>  {
   factory $CostSplitMemberCopyWith(CostSplitMember value, $Res Function(CostSplitMember) _then) = _$CostSplitMemberCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'member_id') String memberId, num factor,@JsonKey(name: 'room_m2') num? roomM2, num? percent,@JsonKey(name: 'net_income_cents') int? netIncomeCents
+@JsonKey(name: 'member_id') String memberId,@JsonKey(name: 'room_m2') num? roomM2, num? percent,@JsonKey(name: 'amount_cents') int? amountCents,@JsonKey(name: 'net_income_cents') int? netIncomeCents
 });
 
 
@@ -69,13 +69,13 @@ class _$CostSplitMemberCopyWithImpl<$Res>
 
 /// Create a copy of CostSplitMember
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? memberId = null,Object? factor = null,Object? roomM2 = freezed,Object? percent = freezed,Object? netIncomeCents = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? memberId = null,Object? roomM2 = freezed,Object? percent = freezed,Object? amountCents = freezed,Object? netIncomeCents = freezed,}) {
   return _then(_self.copyWith(
 memberId: null == memberId ? _self.memberId : memberId // ignore: cast_nullable_to_non_nullable
-as String,factor: null == factor ? _self.factor : factor // ignore: cast_nullable_to_non_nullable
-as num,roomM2: freezed == roomM2 ? _self.roomM2 : roomM2 // ignore: cast_nullable_to_non_nullable
+as String,roomM2: freezed == roomM2 ? _self.roomM2 : roomM2 // ignore: cast_nullable_to_non_nullable
 as num?,percent: freezed == percent ? _self.percent : percent // ignore: cast_nullable_to_non_nullable
-as num?,netIncomeCents: freezed == netIncomeCents ? _self.netIncomeCents : netIncomeCents // ignore: cast_nullable_to_non_nullable
+as num?,amountCents: freezed == amountCents ? _self.amountCents : amountCents // ignore: cast_nullable_to_non_nullable
+as int?,netIncomeCents: freezed == netIncomeCents ? _self.netIncomeCents : netIncomeCents // ignore: cast_nullable_to_non_nullable
 as int?,
   ));
 }
@@ -161,10 +161,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'member_id')  String memberId,  num factor, @JsonKey(name: 'room_m2')  num? roomM2,  num? percent, @JsonKey(name: 'net_income_cents')  int? netIncomeCents)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'member_id')  String memberId, @JsonKey(name: 'room_m2')  num? roomM2,  num? percent, @JsonKey(name: 'amount_cents')  int? amountCents, @JsonKey(name: 'net_income_cents')  int? netIncomeCents)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CostSplitMember() when $default != null:
-return $default(_that.memberId,_that.factor,_that.roomM2,_that.percent,_that.netIncomeCents);case _:
+return $default(_that.memberId,_that.roomM2,_that.percent,_that.amountCents,_that.netIncomeCents);case _:
   return orElse();
 
 }
@@ -182,10 +182,10 @@ return $default(_that.memberId,_that.factor,_that.roomM2,_that.percent,_that.net
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'member_id')  String memberId,  num factor, @JsonKey(name: 'room_m2')  num? roomM2,  num? percent, @JsonKey(name: 'net_income_cents')  int? netIncomeCents)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'member_id')  String memberId, @JsonKey(name: 'room_m2')  num? roomM2,  num? percent, @JsonKey(name: 'amount_cents')  int? amountCents, @JsonKey(name: 'net_income_cents')  int? netIncomeCents)  $default,) {final _that = this;
 switch (_that) {
 case _CostSplitMember():
-return $default(_that.memberId,_that.factor,_that.roomM2,_that.percent,_that.netIncomeCents);case _:
+return $default(_that.memberId,_that.roomM2,_that.percent,_that.amountCents,_that.netIncomeCents);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -202,10 +202,10 @@ return $default(_that.memberId,_that.factor,_that.roomM2,_that.percent,_that.net
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'member_id')  String memberId,  num factor, @JsonKey(name: 'room_m2')  num? roomM2,  num? percent, @JsonKey(name: 'net_income_cents')  int? netIncomeCents)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'member_id')  String memberId, @JsonKey(name: 'room_m2')  num? roomM2,  num? percent, @JsonKey(name: 'amount_cents')  int? amountCents, @JsonKey(name: 'net_income_cents')  int? netIncomeCents)?  $default,) {final _that = this;
 switch (_that) {
 case _CostSplitMember() when $default != null:
-return $default(_that.memberId,_that.factor,_that.roomM2,_that.percent,_that.netIncomeCents);case _:
+return $default(_that.memberId,_that.roomM2,_that.percent,_that.amountCents,_that.netIncomeCents);case _:
   return null;
 
 }
@@ -217,16 +217,16 @@ return $default(_that.memberId,_that.factor,_that.roomM2,_that.percent,_that.net
 @JsonSerializable()
 
 class _CostSplitMember implements CostSplitMember {
-  const _CostSplitMember({@JsonKey(name: 'member_id') required this.memberId, this.factor = 1, @JsonKey(name: 'room_m2') this.roomM2, this.percent, @JsonKey(name: 'net_income_cents') this.netIncomeCents});
+  const _CostSplitMember({@JsonKey(name: 'member_id') required this.memberId, @JsonKey(name: 'room_m2') this.roomM2, this.percent, @JsonKey(name: 'amount_cents') this.amountCents, @JsonKey(name: 'net_income_cents') this.netIncomeCents});
   factory _CostSplitMember.fromJson(Map<String, dynamic> json) => _$CostSplitMemberFromJson(json);
 
 @override@JsonKey(name: 'member_id') final  String memberId;
-/// Area mode. Weighs a room up or down (balcony, light, own bathroom). Two decimals.
-@override@JsonKey() final  num factor;
-/// Area mode. One decimal.
+/// Area mode. One decimal. Missing = 0.
 @override@JsonKey(name: 'room_m2') final  num? roomM2;
-/// Percent mode. Two decimals.
+/// Percent mode: the share, two decimals. Area mode: optional, this member's share of the whole amount set by hand (room_m2 is then ignored).
 @override final  num? percent;
+/// Area mode only, optional. This member's share set by hand as an amount; not with percent.
+@override@JsonKey(name: 'amount_cents') final  int? amountCents;
 /// Income mode. Visible to everyone in the flat.
 @override@JsonKey(name: 'net_income_cents') final  int? netIncomeCents;
 
@@ -243,16 +243,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CostSplitMember&&(identical(other.memberId, memberId) || other.memberId == memberId)&&(identical(other.factor, factor) || other.factor == factor)&&(identical(other.roomM2, roomM2) || other.roomM2 == roomM2)&&(identical(other.percent, percent) || other.percent == percent)&&(identical(other.netIncomeCents, netIncomeCents) || other.netIncomeCents == netIncomeCents));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CostSplitMember&&(identical(other.memberId, memberId) || other.memberId == memberId)&&(identical(other.roomM2, roomM2) || other.roomM2 == roomM2)&&(identical(other.percent, percent) || other.percent == percent)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.netIncomeCents, netIncomeCents) || other.netIncomeCents == netIncomeCents));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,memberId,factor,roomM2,percent,netIncomeCents);
+int get hashCode => Object.hash(runtimeType,memberId,roomM2,percent,amountCents,netIncomeCents);
 
 @override
 String toString() {
-  return 'CostSplitMember(memberId: $memberId, factor: $factor, roomM2: $roomM2, percent: $percent, netIncomeCents: $netIncomeCents)';
+  return 'CostSplitMember(memberId: $memberId, roomM2: $roomM2, percent: $percent, amountCents: $amountCents, netIncomeCents: $netIncomeCents)';
 }
 
 
@@ -263,7 +263,7 @@ abstract mixin class _$CostSplitMemberCopyWith<$Res> implements $CostSplitMember
   factory _$CostSplitMemberCopyWith(_CostSplitMember value, $Res Function(_CostSplitMember) _then) = __$CostSplitMemberCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'member_id') String memberId, num factor,@JsonKey(name: 'room_m2') num? roomM2, num? percent,@JsonKey(name: 'net_income_cents') int? netIncomeCents
+@JsonKey(name: 'member_id') String memberId,@JsonKey(name: 'room_m2') num? roomM2, num? percent,@JsonKey(name: 'amount_cents') int? amountCents,@JsonKey(name: 'net_income_cents') int? netIncomeCents
 });
 
 
@@ -280,13 +280,13 @@ class __$CostSplitMemberCopyWithImpl<$Res>
 
 /// Create a copy of CostSplitMember
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? memberId = null,Object? factor = null,Object? roomM2 = freezed,Object? percent = freezed,Object? netIncomeCents = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? memberId = null,Object? roomM2 = freezed,Object? percent = freezed,Object? amountCents = freezed,Object? netIncomeCents = freezed,}) {
   return _then(_CostSplitMember(
 memberId: null == memberId ? _self.memberId : memberId // ignore: cast_nullable_to_non_nullable
-as String,factor: null == factor ? _self.factor : factor // ignore: cast_nullable_to_non_nullable
-as num,roomM2: freezed == roomM2 ? _self.roomM2 : roomM2 // ignore: cast_nullable_to_non_nullable
+as String,roomM2: freezed == roomM2 ? _self.roomM2 : roomM2 // ignore: cast_nullable_to_non_nullable
 as num?,percent: freezed == percent ? _self.percent : percent // ignore: cast_nullable_to_non_nullable
-as num?,netIncomeCents: freezed == netIncomeCents ? _self.netIncomeCents : netIncomeCents // ignore: cast_nullable_to_non_nullable
+as num?,amountCents: freezed == amountCents ? _self.amountCents : amountCents // ignore: cast_nullable_to_non_nullable
+as int?,netIncomeCents: freezed == netIncomeCents ? _self.netIncomeCents : netIncomeCents // ignore: cast_nullable_to_non_nullable
 as int?,
   ));
 }

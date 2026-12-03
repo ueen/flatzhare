@@ -1666,7 +1666,7 @@ components:
 
     FixedCost:
       type: object
-      required: [id, title, amount_cents, paid_by, split_between, interval, start_month, active, next_period, parts, split, shares, created_at, updated_at, version]
+      required: [id, title, amount_cents, paid_by, split_between, interval, start_month, active, next_period, parts, split, buffer_cents, shares, created_at, updated_at, version]
       properties:
         id:
           type: string
@@ -1703,9 +1703,12 @@ components:
             $ref: '#/components/schemas/FixedCostPart'
         split:
           $ref: '#/components/schemas/CostSplit'
+        buffer_cents:
+          type: integer
+          description: Added to every share each period; the booked expense is amount_cents plus all buffers.
         shares:
           type: array
-          description: What each current member would pay for one period, as it would be booked now.
+          description: What each current member would pay for one period (buffer included), as it would be booked now.
           items:
             $ref: '#/components/schemas/ExpenseShare'
         created_at:
@@ -1756,6 +1759,12 @@ components:
         split:
           $ref: '#/components/schemas/CostSplit'
           description: Missing = equal.
+        buffer_cents:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+          default: 0
+          description: Added to every share each period, e.g. towards a utilities top-up later.
 
     FixedCostPart:
       type: object
@@ -1773,9 +1782,10 @@ components:
     CostSplitMode:
       type: string
       description: >-
-        equal: split_between share equally. area: equal_share_pct % equally (common rooms), the
-        rest by room_m2 × factor. percent: by fixed percentages (adding up to 100). income: by net
-        income. Shares are rounded to cents by the largest remainder. Members listed who have left
+        equal: split_between share equally. area: members set by hand (amount_cents or percent of
+        the whole amount) keep that share; of the rest, equal_share_pct % is split equally (common
+        rooms) between the others and the remainder by room_m2. percent: by fixed percentages
+        (adding up to 100). income: by net income. Shares are rounded to cents by the largest remainder. Members listed who have left
         drop out and the others share their part.
       enum: [equal, area, percent, income]
 
@@ -1807,18 +1817,19 @@ components:
           type: number
           minimum: 0
           maximum: 999.9
-          description: Area mode. One decimal.
-        factor:
-          type: number
-          minimum: 0.01
-          maximum: 10
-          default: 1
-          description: Area mode. Weighs a room up or down (balcony, light, own bathroom). Two decimals.
+          description: Area mode. One decimal. Missing = 0.
         percent:
           type: number
           minimum: 0
           maximum: 100
-          description: Percent mode. Two decimals.
+          description: >-
+            Percent mode: the share, two decimals. Area mode: optional, this member's share of the
+            whole amount set by hand (room_m2 is then ignored).
+        amount_cents:
+          type: integer
+          minimum: 0
+          maximum: 100000000
+          description: Area mode only, optional. This member's share set by hand as an amount; not with percent.
         net_income_cents:
           type: integer
           minimum: 0

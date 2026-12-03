@@ -12,6 +12,7 @@ _FixedCostRequest _$FixedCostRequestFromJson(Map<String, dynamic> json) =>
       amountCents: (json['amount_cents'] as num).toInt(),
       paidBy: json['paid_by'] as String,
       active: json['active'] as bool? ?? true,
+      bufferCents: (json['buffer_cents'] as num?)?.toInt() ?? 0,
       splitBetween: (json['split_between'] as List<dynamic>?)
           ?.map((e) => e as String)
           .toList(),
@@ -33,6 +34,7 @@ Map<String, dynamic> _$FixedCostRequestToJson(_FixedCostRequest instance) =>
       'amount_cents': instance.amountCents,
       'paid_by': instance.paidBy,
       'active': instance.active,
+      'buffer_cents': instance.bufferCents,
       'split_between': instance.splitBetween,
       'interval': instance.interval?.toJson(),
       'start_month': instance.startMonth,

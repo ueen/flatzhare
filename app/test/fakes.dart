@@ -176,10 +176,12 @@ FixedCost fixedCost(
   ),
   List<ExpenseShare> shares = const [],
   List<FixedCostPart> parts = const [],
+  int bufferCents = 0,
 }) => FixedCost(
   id: id,
   title: title,
   amountCents: cents,
+  bufferCents: bufferCents,
   paidBy: paidBy,
   splitBetween: null,
   interval: FixedCostInterval.monthly,

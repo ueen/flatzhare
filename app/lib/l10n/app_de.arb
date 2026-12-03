@@ -315,12 +315,8 @@
   "splitEqualShareLabel": "Gleich geteilt",
   "splitEqualShareHint": "Für die Räume, die alle nutzen. Üblich sind 50 %; mit 0 % zählt nur die Zimmergrösse.",
   "splitEqualShareInvalid": "0 bis 100",
-  "splitFactorsSwitch": "Zimmer gewichten",
-  "splitFactorsHint": "1 ist ein normales Zimmer. 1,2 zählt es 20 % grösser (Balkon, eigenes Bad), 0,8 kleiner (dunkel, Dachschräge).",
   "splitRoomLabel": "Zimmer",
   "splitRoomInvalid": "Eine Grösse bis 999,9",
-  "splitFactorLabel": "Faktor",
-  "splitFactorInvalid": "0,01 bis 10",
   "splitPercentLabel": "Anteil",
   "splitPercentInvalid": "0 bis 100, höchstens zwei Nachkommastellen",
   "splitPercentSum": "Zusammen: {total} %",
@@ -329,5 +325,14 @@
   "splitIncomeInvalid": "Bis 500.000",
   "splitIncomePrivacy": "Alle in der WG sehen diese Beträge, und sie liegen auf dem Server. Gerundete Zahlen reichen.",
   "splitLeaveEmpty": "Ein leeres Feld lässt die Person aus. Wer später einzieht, ist erst dabei, wenn ihr die Person hier eintragt.",
-  "splitNobody": "Trag mindestens eine Person ein."
+  "splitNobody": "Trag mindestens eine Person ein.",
+  "splitAmountLabel": "Betrag",
+  "splitSetByHand": "von Hand",
+  "splitHandSetHint": "Anteil und Betrag zeigen, was jede Person zahlt. Tippt ihr eins davon ein, gilt es fest, etwa für einen Balkon oder ein Zimmer, das auch Büro ist. Die anderen teilen den Rest nach Zimmergrösse.",
+  "splitAreaLeaveEmpty": "Lasst alle Felder einer Person leer, um sie auszulassen. Wer später einzieht, ist erst dabei, wenn ihr die Person hier eintragt.",
+  "splitHandSetTooMuch": "Die von Hand gesetzten Anteile sind höher als der Betrag.",
+  "splitHandSetAll": "Wenn alle von Hand gesetzt sind, müssen die Anteile zusammen den Betrag ergeben.",
+  "fixedCostBufferLabel": "Puffer pro Person",
+  "fixedCostBufferHint": "Kommt jede Periode zu allen Anteilen dazu, etwa um für die jährliche Nebenkostenabrechnung etwas zurückzulegen. Leer lassen für keinen.",
+  "fixedCostBufferEach": "+ {amount} Puffer pro Person"
 }

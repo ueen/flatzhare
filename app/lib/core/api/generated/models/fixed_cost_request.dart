@@ -19,6 +19,9 @@ abstract class FixedCostRequest with _$FixedCostRequest {
     @JsonKey(name: 'paid_by') required String paidBy,
     @Default(true) bool active,
 
+    /// Added to every share each period, e.g. towards a utilities top-up later.
+    @JsonKey(name: 'buffer_cents') @Default(0) int bufferCents,
+
     /// Member ids; null or missing = everyone. Ignored unless the split mode is equal.
     @JsonKey(name: 'split_between') List<String>? splitBetween,
     FixedCostInterval? interval,

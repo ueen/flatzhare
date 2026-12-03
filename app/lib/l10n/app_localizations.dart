@@ -2003,18 +2003,6 @@ abstract class AppLocalizations {
   /// **'0 to 100'**
   String get splitEqualShareInvalid;
 
-  /// No description provided for @splitFactorsSwitch.
-  ///
-  /// In en, this message translates to:
-  /// **'Adjust for the room itself'**
-  String get splitFactorsSwitch;
-
-  /// No description provided for @splitFactorsHint.
-  ///
-  /// In en, this message translates to:
-  /// **'1 is a normal room. 1.2 counts it 20 % bigger (balcony, own bathroom), 0.8 smaller (dark, sloped ceiling).'**
-  String get splitFactorsHint;
-
   /// No description provided for @splitRoomLabel.
   ///
   /// In en, this message translates to:
@@ -2026,18 +2014,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A size up to 999.9'**
   String get splitRoomInvalid;
-
-  /// No description provided for @splitFactorLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Factor'**
-  String get splitFactorLabel;
-
-  /// No description provided for @splitFactorInvalid.
-  ///
-  /// In en, this message translates to:
-  /// **'0.01 to 10'**
-  String get splitFactorInvalid;
 
   /// No description provided for @splitPercentLabel.
   ///
@@ -2092,6 +2068,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fill in at least one person.'**
   String get splitNobody;
+
+  /// No description provided for @splitAmountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get splitAmountLabel;
+
+  /// No description provided for @splitSetByHand.
+  ///
+  /// In en, this message translates to:
+  /// **'set by hand'**
+  String get splitSetByHand;
+
+  /// No description provided for @splitHandSetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Share and amount show what each person pays. Type in one of them to set it by hand, for a balcony or a room that\'s also an office. The others share the rest by room size.'**
+  String get splitHandSetHint;
+
+  /// No description provided for @splitAreaLeaveEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave all of a person\'s fields empty to leave them out. People who join later aren\'t included until you add them here.'**
+  String get splitAreaLeaveEmpty;
+
+  /// No description provided for @splitHandSetTooMuch.
+  ///
+  /// In en, this message translates to:
+  /// **'The shares set by hand are more than the amount.'**
+  String get splitHandSetTooMuch;
+
+  /// No description provided for @splitHandSetAll.
+  ///
+  /// In en, this message translates to:
+  /// **'When everyone is set by hand, the shares must add up to the amount.'**
+  String get splitHandSetAll;
+
+  /// No description provided for @fixedCostBufferLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Buffer per person'**
+  String get fixedCostBufferLabel;
+
+  /// No description provided for @fixedCostBufferHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to everyone\'s share each period, for example to put money aside for the yearly utilities bill. Leave it empty for none.'**
+  String get fixedCostBufferHint;
+
+  /// No description provided for @fixedCostBufferEach.
+  ///
+  /// In en, this message translates to:
+  /// **'+ {amount} buffer each'**
+  String fixedCostBufferEach(String amount);
 }
 
 class _AppLocalizationsDelegate

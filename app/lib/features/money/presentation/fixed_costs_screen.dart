@@ -82,6 +82,10 @@ class FixedCostsScreen extends ConsumerWidget {
                           if (c.split.mode != CostSplitMode.equal &&
                               c.split.mode != CostSplitMode.$unknown)
                             splitModeText(l, c.split.mode).toLowerCase(),
+                          if (c.bufferCents > 0)
+                            l.fixedCostBufferEach(
+                              amountText(context, c.bufferCents),
+                            ),
                           if (c.active)
                             l.fixedCostNext(monthText(context, c.nextPeriod))
                           else

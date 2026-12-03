@@ -1184,23 +1184,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get splitEqualShareInvalid => '0 to 100';
 
   @override
-  String get splitFactorsSwitch => 'Adjust for the room itself';
-
-  @override
-  String get splitFactorsHint =>
-      '1 is a normal room. 1.2 counts it 20 % bigger (balcony, own bathroom), 0.8 smaller (dark, sloped ceiling).';
-
-  @override
   String get splitRoomLabel => 'Room';
 
   @override
   String get splitRoomInvalid => 'A size up to 999.9';
-
-  @override
-  String get splitFactorLabel => 'Factor';
-
-  @override
-  String get splitFactorInvalid => '0.01 to 10';
 
   @override
   String get splitPercentLabel => 'Share';
@@ -1232,4 +1219,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get splitNobody => 'Fill in at least one person.';
+
+  @override
+  String get splitAmountLabel => 'Amount';
+
+  @override
+  String get splitSetByHand => 'set by hand';
+
+  @override
+  String get splitHandSetHint =>
+      'Share and amount show what each person pays. Type in one of them to set it by hand, for a balcony or a room that\'s also an office. The others share the rest by room size.';
+
+  @override
+  String get splitAreaLeaveEmpty =>
+      'Leave all of a person\'s fields empty to leave them out. People who join later aren\'t included until you add them here.';
+
+  @override
+  String get splitHandSetTooMuch =>
+      'The shares set by hand are more than the amount.';
+
+  @override
+  String get splitHandSetAll =>
+      'When everyone is set by hand, the shares must add up to the amount.';
+
+  @override
+  String get fixedCostBufferLabel => 'Buffer per person';
+
+  @override
+  String get fixedCostBufferHint =>
+      'Added to everyone\'s share each period, for example to put money aside for the yearly utilities bill. Leave it empty for none.';
+
+  @override
+  String fixedCostBufferEach(String amount) {
+    return '+ $amount buffer each';
+  }
 }

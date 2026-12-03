@@ -4,7 +4,7 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-/// equal: split_between share equally. area: equal_share_pct % equally (common rooms), the rest by room_m2 × factor. percent: by fixed percentages (adding up to 100). income: by net income. Shares are rounded to cents by the largest remainder. Members listed who have left drop out and the others share their part.
+/// equal: split_between share equally. area: members set by hand (amount_cents or percent of the whole amount) keep that share; of the rest, equal_share_pct % is split equally (common rooms) between the others and the remainder by room_m2. percent: by fixed percentages (adding up to 100). income: by net income. Shares are rounded to cents by the largest remainder. Members listed who have left drop out and the others share their part.
 @JsonEnum()
 enum CostSplitMode {
   @JsonValue('equal')

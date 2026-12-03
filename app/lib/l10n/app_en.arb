@@ -869,12 +869,8 @@
   "splitEqualShareLabel": "Shared equally",
   "splitEqualShareHint": "For the rooms everyone uses. 50 % is common; set 0 % to go by room size only.",
   "splitEqualShareInvalid": "0 to 100",
-  "splitFactorsSwitch": "Adjust for the room itself",
-  "splitFactorsHint": "1 is a normal room. 1.2 counts it 20 % bigger (balcony, own bathroom), 0.8 smaller (dark, sloped ceiling).",
   "splitRoomLabel": "Room",
   "splitRoomInvalid": "A size up to 999.9",
-  "splitFactorLabel": "Factor",
-  "splitFactorInvalid": "0.01 to 10",
   "splitPercentLabel": "Share",
   "splitPercentInvalid": "0 to 100, two decimals at most",
   "splitPercentSum": "Together: {total} %",
@@ -890,5 +886,21 @@
   "splitIncomeInvalid": "Up to 500,000",
   "splitIncomePrivacy": "Everyone in the flat sees these amounts, and they're stored on the server. Rounded numbers are fine.",
   "splitLeaveEmpty": "Leave a field empty to leave that person out. People who join later aren't included until you add them here.",
-  "splitNobody": "Fill in at least one person."
+  "splitNobody": "Fill in at least one person.",
+  "splitAmountLabel": "Amount",
+  "splitSetByHand": "set by hand",
+  "splitHandSetHint": "Share and amount show what each person pays. Type in one of them to set it by hand, for a balcony or a room that's also an office. The others share the rest by room size.",
+  "splitAreaLeaveEmpty": "Leave all of a person's fields empty to leave them out. People who join later aren't included until you add them here.",
+  "splitHandSetTooMuch": "The shares set by hand are more than the amount.",
+  "splitHandSetAll": "When everyone is set by hand, the shares must add up to the amount.",
+  "fixedCostBufferLabel": "Buffer per person",
+  "fixedCostBufferHint": "Added to everyone's share each period, for example to put money aside for the yearly utilities bill. Leave it empty for none.",
+  "fixedCostBufferEach": "+ {amount} buffer each",
+  "@fixedCostBufferEach": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  }
 }

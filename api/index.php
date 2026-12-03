@@ -579,6 +579,11 @@ function migrations(): array
             'ALTER TABLE fixed_costs ADD COLUMN parts TEXT NULL',
             'ALTER TABLE fixed_costs ADD COLUMN split TEXT NULL',
         ],
+        9 => [
+            // A buffer added to everyone's share of a fixed cost each period (e.g. towards a
+            // utilities top-up later); the booked expense is the amount plus all buffers.
+            'ALTER TABLE fixed_costs ADD COLUMN buffer_cents INTEGER NOT NULL DEFAULT 0',
+        ],
     ];
 }
 
@@ -1716,6 +1721,8 @@ const MAX_FIXED_COST_PARTS = 12;
 const MAX_ROOM_M2 = 999.9;
 /** Net income per member, in cents. Bounded so amount × weight stays exact in JavaScript too. */
 const MAX_INCOME_CENTS = 50_000_000;
+/** The largest buffer per person and period (10,000.00). */
+const MAX_BUFFER_CENTS = 1_000_000;
 
 /**
  * Splits $amount in proportion to $weights (largest remainder): everyone gets the rounded-down
@@ -1763,16 +1770,39 @@ function decimal_units(mixed $value, int $scale): int
  * shares equally.
  *
  * - equal: $splitBetween (null = everyone) share equally.
- * - area: equal_share_pct % is split equally (common rooms), the rest by room m² × factor.
+ * - area: members set by hand keep their share: a fixed amount_cents, or a percent of the whole
+ *   amount. What's left goes to the others: equal_share_pct % of it equally (common rooms), the
+ *   rest by room m². If everyone is set by hand, a leftover (someone listed has left) is shared in
+ *   proportion to their shares.
  * - percent: by the agreed percentages.
  * - income: by net income.
+ *
+ * $bufferCents is then added to every share.
  *
  * @param list<string>|null $splitBetween
  * @param array<string, mixed>|null $split as stored (see body_split)
  * @param list<string> $current
  * @return array<string, int>
  */
-function fixed_cost_shares(int $amount, ?array $splitBetween, ?array $split, array $current): array
+function fixed_cost_shares(int $amount, ?array $splitBetween, ?array $split, array $current, int $bufferCents = 0): array
+{
+    $shares = base_cost_shares($amount, $splitBetween, $split, $current);
+    foreach ($shares as $id => $cents) {
+        $shares[$id] = $cents + $bufferCents;
+    }
+
+    return $shares;
+}
+
+/**
+ * fixed_cost_shares without the buffer: always adds up to $amount exactly.
+ *
+ * @param list<string>|null $splitBetween
+ * @param array<string, mixed>|null $split
+ * @param list<string> $current
+ * @return array<string, int>
+ */
+function base_cost_shares(int $amount, ?array $splitBetween, ?array $split, array $current): array
 {
     $mode = $split === null ? 'equal' : as_string($split['mode'] ?? 'equal');
     if ($mode === 'equal' || $split === null) {
@@ -1780,30 +1810,75 @@ function fixed_cost_shares(int $amount, ?array $splitBetween, ?array $split, arr
 
         return equal_split($amount, $ids === [] ? $current : $ids);
     }
-    $weights = [];
+    $listed = [];
     $members = $split['members'] ?? [];
     foreach (is_array($members) ? $members : [] as $m) {
         $id = is_array($m) ? as_string($m['member_id'] ?? '') : '';
-        if (!is_array($m) || !in_array($id, $current, true)) {
-            continue;
+        if (is_array($m) && in_array($id, $current, true)) {
+            $listed[$id] = $m;
         }
-        $weights[$id] = match ($mode) {
-            'area' => decimal_units($m['room_m2'] ?? 0, 10) * decimal_units($m['factor'] ?? 1, 100),
-            'percent' => decimal_units($m['percent'] ?? 0, 100),
-            default => as_int($m['net_income_cents'] ?? 0),
-        };
     }
-    if ($weights === []) {
+    if ($listed === []) {
         return equal_split($amount, $current);
     }
-    if ($mode !== 'area') {
-        return weighted_split($amount, $weights);
+    if ($mode === 'area') {
+        return area_shares($amount, $listed, as_int($split['equal_share_pct'] ?? 50));
     }
-    $equalPart = intdiv($amount * as_int($split['equal_share_pct'] ?? 50) + 50, 100);
-    $shares = equal_split($equalPart, array_map(strval(...), array_keys($weights)));
-    foreach (weighted_split($amount - $equalPart, $weights) as $id => $cents) {
+
+    return weighted_split($amount, array_map(
+        static fn(array $m): int => $mode === 'percent' ? decimal_units($m['percent'] ?? 0, 100) : as_int($m['net_income_cents'] ?? 0),
+        $listed,
+    ));
+}
+
+/**
+ * The area split (see fixed_cost_shares) of the listed current members, keyed by id.
+ *
+ * @param array<string, array<string, mixed>> $listed
+ * @return array<string, int>
+ */
+function area_shares(int $amount, array $listed, int $equalSharePct): array
+{
+    $fixed = [];
+    $percent = [];
+    $rooms = [];
+    foreach ($listed as $id => $m) {
+        $id = (string) $id;
+        if (isset($m['amount_cents'])) {
+            $fixed[$id] = as_int($m['amount_cents']);
+        } elseif (isset($m['percent'])) {
+            $percent[$id] = decimal_units($m['percent'], 100);
+        } else {
+            $rooms[$id] = decimal_units($m['room_m2'] ?? 0, 10);
+        }
+    }
+    $left = $amount - array_sum($fixed);
+    if ($left < 0) {
+        // Only possible if the amount changed without the split being checked again.
+        return weighted_split($amount, $fixed) + array_fill_keys(array_map(strval(...), array_keys($percent + $rooms)), 0);
+    }
+    $shares = $fixed;
+    if ($percent !== []) {
+        $byPercent = min($left, intdiv($amount * array_sum($percent) + 5_000, 10_000));
+        $shares += weighted_split($byPercent, $percent);
+        $left -= $byPercent;
+    }
+    if ($rooms === []) {
+        if ($left > 0) {
+            foreach (weighted_split($left, $shares) as $id => $cents) {
+                $shares[$id] += $cents;
+            }
+        }
+        ksort($shares, SORT_STRING);
+
+        return $shares;
+    }
+    $equalPart = intdiv($left * $equalSharePct + 50, 100);
+    $shares += equal_split($equalPart, array_map(strval(...), array_keys($rooms)));
+    foreach (weighted_split($left - $equalPart, $rooms) as $id => $cents) {
         $shares[$id] += $cents;
     }
+    ksort($shares, SORT_STRING);
 
     return $shares;
 }
@@ -2093,11 +2168,16 @@ function body_split(Ctx $ctx, array $body, string $field, array $alsoAllowed = [
         }
         $seen[$id] = true;
         if ($mode === 'area') {
-            $members[] = [
-                'member_id' => $id,
-                'room_m2' => body_decimal($m['room_m2'] ?? null, 'room_m2', 0, MAX_ROOM_M2, 10),
-                'factor' => body_decimal($m['factor'] ?? 1, 'factor', 0.01, 10, 100),
-            ];
+            $member = ['member_id' => $id, 'room_m2' => body_decimal($m['room_m2'] ?? 0, 'room_m2', 0, MAX_ROOM_M2, 10)];
+            if (($m['amount_cents'] ?? null) !== null && ($m['percent'] ?? null) !== null) {
+                throw invalid($field, 'Set a member by amount or by percent, not both.');
+            }
+            if (($m['amount_cents'] ?? null) !== null) {
+                $member['amount_cents'] = body_int($m, 'amount_cents', 0, MAX_CENTS, null);
+            } elseif (($m['percent'] ?? null) !== null) {
+                $member['percent'] = body_decimal($m['percent'], 'percent', 0, 100, 100);
+            }
+            $members[] = $member;
         } elseif ($mode === 'percent') {
             $percent = body_decimal($m['percent'] ?? null, 'percent', 0, 100, 100);
             $basisPoints += decimal_units($percent, 100);
@@ -2205,12 +2285,13 @@ function fixed_cost_json(array $row, string $currentMonth, array $current): arra
 {
     $interval = as_int($row['interval_months']);
     $split = decode_json_object($row['split']);
-    $shares = fixed_cost_shares(as_int($row['amount_cents']), decode_ids($row['split_between']), $split, $current);
+    $shares = fixed_cost_shares(as_int($row['amount_cents']), decode_ids($row['split_between']), $split, $current, as_int($row['buffer_cents']));
 
     return [
         'id' => as_string($row['id']),
         'title' => as_string($row['title']),
         'amount_cents' => as_int($row['amount_cents']),
+        'buffer_cents' => as_int($row['buffer_cents']),
         'paid_by' => as_string($row['paid_by']),
         'split_between' => decode_ids($row['split_between']),
         'interval' => (string) array_search($interval, INTERVAL_MONTHS, true),
@@ -2354,8 +2435,15 @@ function book_fixed_costs(Ctx $ctx, string $flatId): void
                 continue;
             }
             $current = array_map(strval(...), array_keys(flat_member_ids($ctx)));
-            $amount = as_int($cost['amount_cents']);
-            $shares = fixed_cost_shares($amount, decode_ids($cost['split_between']), decode_json_object($cost['split']), $current);
+            $shares = fixed_cost_shares(
+                as_int($cost['amount_cents']),
+                decode_ids($cost['split_between']),
+                decode_json_object($cost['split']),
+                $current,
+                as_int($cost['buffer_cents']),
+            );
+            // The booked amount includes everyone's buffer.
+            $amount = array_sum($shares);
             try {
                 $ctx->db->tx(static function () use ($ctx, $flatId, $cost, $costId, $period, $shares, $amount): void {
                     $id = ulid();
@@ -2547,7 +2635,7 @@ function delete_expense(Ctx $ctx, array $params): Response
  * other than equal, split_between is the members the split lists.
  *
  * @param array<string, mixed>|null $existing
- * @return array{title: string, amount: int, paid_by: string, split_between: string|null, parts: string|null, split: string|null, mode: string, interval: int, start_month: string, active: bool}
+ * @return array{title: string, amount: int, buffer: int, paid_by: string, split_between: string|null, parts: string|null, split: string|null, mode: string, interval: int, start_month: string, active: bool}
  */
 function fixed_cost_input(Ctx $ctx, ?array $existing): array
 {
@@ -2559,6 +2647,9 @@ function fixed_cost_input(Ctx $ctx, ?array $existing): array
         throw invalid('amount_cents', 'amount_cents must be the sum of the parts.');
     }
     $split = body_split($ctx, $body, 'split', $onRecord);
+    if ($split !== null && $split['mode'] === 'area') {
+        check_hand_set_shares($amount, $split['members']);
+    }
     $between = $split === null
         ? body_members($ctx, $body, 'split_between', $onRecord)
         : array_column($split['members'], 'member_id');
@@ -2567,6 +2658,7 @@ function fixed_cost_input(Ctx $ctx, ?array $existing): array
     return [
         'title' => (string) body_name($body, 'title', 120, true),
         'amount' => $amount,
+        'buffer' => body_int($body, 'buffer_cents', 0, MAX_BUFFER_CENTS, 0),
         'paid_by' => body_payer($ctx, $body, 'paid_by', $existing === null ? [] : [as_string($existing['paid_by'])]),
         'split_between' => $json($between),
         'parts' => $json($parts),
@@ -2576,6 +2668,35 @@ function fixed_cost_input(Ctx $ctx, ?array $existing): array
         'start_month' => body_month($body, 'start_month', substr($ctx->today(), 0, 7)),
         'active' => body_bool($body, 'active', true),
     ];
+}
+
+/**
+ * Area split: the shares set by hand may not be more than the amount, and when everyone is set by
+ * hand they must add up to it.
+ *
+ * @param list<array<string, mixed>> $members
+ */
+function check_hand_set_shares(int $amount, array $members): void
+{
+    $fixed = 0;
+    $basisPoints = 0;
+    $byRoom = false;
+    foreach ($members as $m) {
+        if (isset($m['amount_cents'])) {
+            $fixed += as_int($m['amount_cents']);
+        } elseif (isset($m['percent'])) {
+            $basisPoints += decimal_units($m['percent'], 100);
+        } else {
+            $byRoom = true;
+        }
+    }
+    $handSet = $fixed + intdiv($amount * $basisPoints + 5_000, 10_000);
+    if ($handSet > $amount) {
+        throw invalid('split', 'The shares set by hand are more than the amount.');
+    }
+    if (!$byRoom && $handSet !== $amount) {
+        throw invalid('split', 'When everyone is set by hand, the shares must add up to the amount.');
+    }
 }
 
 /** @return array<string, mixed> */
@@ -2595,10 +2716,10 @@ function create_fixed_cost(Ctx $ctx): Response
     $ctx->db->tx(static function () use ($ctx, $id, $in): void {
         $now = now_iso();
         $ctx->db->run(
-            'INSERT INTO fixed_costs (id, flat_id, title, amount_cents, paid_by, split_between, parts, split, interval_months, start_month, active, created_by, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO fixed_costs (id, flat_id, title, amount_cents, buffer_cents, paid_by, split_between, parts, split, interval_months, start_month, active, created_by, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [
-                $id, $ctx->flatId(), $in['title'], $in['amount'], $in['paid_by'], $in['split_between'], $in['parts'], $in['split'],
+                $id, $ctx->flatId(), $in['title'], $in['amount'], $in['buffer'], $in['paid_by'], $in['split_between'], $in['parts'], $in['split'],
                 $in['interval'], $in['start_month'], $in['active'] ? 1 : 0, $ctx->memberId(), $now, $now,
             ],
         );
@@ -2624,11 +2745,11 @@ function update_fixed_cost(Ctx $ctx, array $params): Response
 
     $ctx->db->tx(static function () use ($ctx, $cost, $id, $in, $resumeFrom): void {
         $changed = $ctx->db->run(
-            'UPDATE fixed_costs SET title = ?, amount_cents = ?, paid_by = ?, split_between = ?, parts = ?, split = ?, interval_months = ?,
+            'UPDATE fixed_costs SET title = ?, amount_cents = ?, buffer_cents = ?, paid_by = ?, split_between = ?, parts = ?, split = ?, interval_months = ?,
                 start_month = ?, active = ?, resume_from = ?, updated_at = ?, version = version + 1
              WHERE id = ? AND version = ? AND deleted_at IS NULL',
             [
-                $in['title'], $in['amount'], $in['paid_by'], $in['split_between'], $in['parts'], $in['split'],
+                $in['title'], $in['amount'], $in['buffer'], $in['paid_by'], $in['split_between'], $in['parts'], $in['split'],
                 $in['interval'], $in['start_month'], $in['active'] ? 1 : 0,
                 $resumeFrom === null ? null : as_string($resumeFrom), now_iso(), $id, as_int($cost['version']),
             ],

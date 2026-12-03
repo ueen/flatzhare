@@ -22,6 +22,7 @@ _FixedCost _$FixedCostFromJson(Map<String, dynamic> json) => _FixedCost(
       .map((e) => FixedCostPart.fromJson(e as Map<String, dynamic>))
       .toList(),
   split: CostSplit.fromJson(json['split'] as Map<String, dynamic>),
+  bufferCents: (json['buffer_cents'] as num).toInt(),
   shares: (json['shares'] as List<dynamic>)
       .map((e) => ExpenseShare.fromJson(e as Map<String, dynamic>))
       .toList(),
@@ -43,6 +44,7 @@ Map<String, dynamic> _$FixedCostToJson(_FixedCost instance) =>
       'next_period': instance.nextPeriod,
       'parts': instance.parts.map((e) => e.toJson()).toList(),
       'split': instance.split.toJson(),
+      'buffer_cents': instance.bufferCents,
       'shares': instance.shares.map((e) => e.toJson()).toList(),
       'created_at': instance.createdAt.toIso8601String(),
       'updated_at': instance.updatedAt.toIso8601String(),

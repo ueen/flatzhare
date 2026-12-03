@@ -131,23 +131,44 @@ final class UnitTest extends TestCase
     public function testFixedCostSharesByRoomSize(): void
     {
         $split = ['mode' => 'area', 'equal_share_pct' => 50, 'members' => [
-            ['member_id' => 'a', 'room_m2' => 20.0, 'factor' => 1.0],
-            ['member_id' => 'b', 'room_m2' => 15, 'factor' => 1],
-            ['member_id' => 'c', 'room_m2' => 10.0, 'factor' => 1.0],
+            ['member_id' => 'a', 'room_m2' => 20.0],
+            ['member_id' => 'b', 'room_m2' => 15],
+            ['member_id' => 'c', 'room_m2' => 10.0],
         ]];
         // 1500.00: 750.00 equally (250.00 each), 750.00 as 20:15:10.
         self::assertSame(['a' => 58333, 'b' => 50000, 'c' => 41667], fixed_cost_shares(150000, ['a', 'b', 'c'], $split, ['a', 'b', 'c']));
         // All by size.
         $split['equal_share_pct'] = 0;
         self::assertSame(['a' => 66667, 'b' => 50000, 'c' => 33333], fixed_cost_shares(150000, null, $split, ['a', 'b', 'c']));
-        // A bright room counts 1.5 times: 30 : 15 : 10.
-        $split['members'][0]['factor'] = 1.5;
-        self::assertSame(['a' => 81818, 'b' => 40909, 'c' => 27273], fixed_cost_shares(150000, null, $split, ['a', 'b', 'c']));
         // Cleo left: Anna and Ben share it all; a new member not in the split pays nothing.
-        $split['members'][0]['factor'] = 1;
         self::assertSame(['a' => 85714, 'b' => 64286], fixed_cost_shares(150000, null, $split, ['a', 'b', 'd']));
         // Nobody listed is left: equal between whoever is.
         self::assertSame(['d' => 75000, 'e' => 75000], fixed_cost_shares(150000, null, $split, ['d', 'e']));
+    }
+
+    public function testFixedCostSharesSetByHandAndBuffer(): void
+    {
+        $split = ['mode' => 'area', 'equal_share_pct' => 50, 'members' => [
+            ['member_id' => 'a', 'room_m2' => 20, 'amount_cents' => 70000],
+            ['member_id' => 'b', 'room_m2' => 15],
+            ['member_id' => 'c', 'room_m2' => 10],
+        ]];
+        // Anna pays 700.00; of the 800.00 left, 400.00 equally and 400.00 as 15 : 10.
+        self::assertSame(['a' => 70000, 'b' => 44000, 'c' => 36000], fixed_cost_shares(150000, null, $split, ['a', 'b', 'c']));
+        // 40 % of the whole amount; of the 900.00 left, 450.00 equally and 450.00 as 15 : 10.
+        unset($split['members'][0]['amount_cents']);
+        $split['members'][0]['percent'] = 40;
+        self::assertSame(['a' => 60000, 'b' => 49500, 'c' => 40500], fixed_cost_shares(150000, null, $split, ['a', 'b', 'c']));
+        // Everyone set by hand, and it adds up.
+        $all = ['mode' => 'area', 'equal_share_pct' => 50, 'members' => [
+            ['member_id' => 'a', 'amount_cents' => 90000], ['member_id' => 'b', 'percent' => 40],
+        ]];
+        self::assertSame(['a' => 90000, 'b' => 60000], fixed_cost_shares(150000, null, $all, ['a', 'b']));
+        // Ben left: Anna, the only one listed who is still here, pays it all.
+        self::assertSame(['a' => 150000], fixed_cost_shares(150000, null, $all, ['a', 'c']));
+        // A buffer goes on top of every share.
+        self::assertSame(['a' => 600, 'b' => 600], fixed_cost_shares(1000, null, null, ['a', 'b'], 100));
+        self::assertSame(['a' => 90100, 'b' => 60100], fixed_cost_shares(150000, null, $all, ['a', 'b'], 100));
     }
 
     public function testFixedCostSharesByPercentAndIncome(): void

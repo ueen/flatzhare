@@ -33,7 +33,8 @@ nobody and uses the kitchen just as much.
 
 ### 4. Adjusted for the room itself
 Flats often add or subtract for features: a balcony, an own bathroom, a walk-through room, a dark
-north room, a sloped ceiling. This usually ranges from about −20 % to +20 % on the room's size.
+north room, a sloped ceiling. In practice people rarely agree on a factor; they look at what the
+formula gives and then agree on a number for that one room ("you pay 650 because of the balcony").
 
 ### 5. Hybrid: rent by room, utilities per head
 Base rent goes by one of the room formulas, while utilities, heating and internet are shared per head.
@@ -54,22 +55,28 @@ everyone to share their income, which not everyone wants.
 
 ## What Flatzhare does
 
-A fixed cost has an amount per period, an optional **breakdown into parts**, and one of four
-**split modes**. The parts (e.g. base rent 1,300 + heating 200) are only shown for information, and
-the whole amount is split the same way.
+A fixed cost has an amount per period, an optional **breakdown into parts**, an optional
+**buffer per person**, and one of four **split modes**. The parts (e.g. base rent 1,300 + heating 200)
+are only shown for information, and the whole amount is split the same way.
 
 | Mode | Entered per person | How the amount is split |
 |---|---|---|
 | Equally | who shares it (or "everyone", which includes people who join later) | equal parts |
-| By room size | room in m² (one decimal), optional factor 0.01–10 | *equal share %* (default 50) split equally among the listed people, the rest by m² × factor |
+| By room size | room in m² (one decimal); or a share set by hand, as % of the whole amount (two decimals) or as an amount | hand-set shares first; of what's left, *equal share %* (default 50) split equally among the others, the rest by m² |
 | By percent | share in % (two decimals), must total 100 | by the percentages |
 | By income | net income per month | proportional to income; 0 is allowed and pays nothing |
 
 - **Flächenformel in the app:** choose *By room size* and set *Shared equally* to common area ÷ total
   area (44 % in the example above). *0 %* gives "by room size only".
-- **Room features:** turn on *Adjust for the room itself* and enter a factor per room (1.2 = counts
-  20 % bigger).
-- **Leaving a field empty** leaves that person out of the split.
+- **Set by hand (room size mode):** each person's row shows the computed share as % and as an amount.
+  Typing into either fixes that person's share (typing one clears the other); the others share the
+  rest by the room formula. Shares set by hand can't be more than the amount, and if everyone is set by
+  hand they must add up to it. If someone set by hand leaves while everyone is set by hand, the rest
+  goes to the others in proportion to their shares.
+- **Buffer:** an amount per person and period (default 0, at most 10,000.00), added on top of every
+  share in every mode. The booked expense is the amount plus everyone's buffer, paid by the same person,
+  for example to put money aside for the yearly utilities bill.
+- **Leaving a field empty** leaves that person out of the split (in room size mode: all three fields).
 - **Who has left:** only current members share. If someone in the split has left, the others share
   their part in the same proportions. If nobody listed is left, everyone current shares equally.
 - **Who joins later** is not in a room/percent/income split until someone adds them. In *Equally* with

@@ -1211,9 +1211,9 @@ final class ApiTest extends TestCase
             'title' => 'Rent', 'amount_cents' => 150000, 'paid_by' => $a,
             'parts' => [['label' => ' Base rent ', 'amount_cents' => 130000], ['label' => 'Utilities', 'amount_cents' => 20000]],
             'split' => ['mode' => 'area', 'equal_share_pct' => 50, 'members' => [
-                ['member_id' => $a, 'room_m2' => 20, 'factor' => 1],
+                ['member_id' => $a, 'room_m2' => 20],
                 ['member_id' => $b, 'room_m2' => 15.0],
-                ['member_id' => $c, 'room_m2' => 10.0, 'factor' => 1.0],
+                ['member_id' => $c, 'room_m2' => 10.0],
             ]],
         ];
         $res = self::call('POST', '/v1/fixed-costs', $body, $token);
@@ -1222,7 +1222,8 @@ final class ApiTest extends TestCase
         $rent = $res['body'];
         self::assertSame('Base rent', $rent['parts'][0]['label']);
         self::assertSame('area', $rent['split']['mode']);
-        self::assertEquals(1, $rent['split']['members'][1]['factor']);
+        self::assertEquals(15, $rent['split']['members'][1]['room_m2']);
+        self::assertSame(0, $rent['buffer_cents']);
         self::assertEqualsCanonicalizing([$a, $b, $c], $rent['split_between']);
         $byMember = array_column($rent['shares'], 'share_cents', 'member_id');
         // 250.00 each for the common rooms, 750.00 as 20 : 15 : 10.
@@ -1256,6 +1257,31 @@ final class ApiTest extends TestCase
         self::assertSame([30000, 30000, 30000], array_column($res['body']['shares'], 'share_cents'));
     }
 
+    public function testFixedCostSetByHandWithBuffer(): void
+    {
+        [$anna, $a, $b, $c] = self::flatOfThree();
+        $token = $anna['token'];
+        $res = self::call('POST', '/v1/fixed-costs', [
+            'title' => 'Rent', 'amount_cents' => 150000, 'paid_by' => $a, 'buffer_cents' => 1000,
+            'split' => ['mode' => 'area', 'equal_share_pct' => 50, 'members' => [
+                ['member_id' => $a, 'room_m2' => 20, 'amount_cents' => 70000],
+                ['member_id' => $b, 'room_m2' => 15],
+                ['member_id' => $c, 'percent' => 20],
+            ]],
+        ], $token);
+        self::assertMatches('FixedCost', $res, 201);
+        self::assertIsArray($res['body']);
+        self::assertSame(1000, $res['body']['buffer_cents']);
+        self::assertSame(70000, $res['body']['split']['members'][0]['amount_cents']);
+        // Anna 700.00, Cleo 20 % = 300.00, Ben the remaining 500.00; plus 10.00 buffer each.
+        $byMember = array_column($res['body']['shares'], 'share_cents', 'member_id');
+        self::assertSame([$a => 71000, $b => 51000, $c => 31000], array_intersect_key($byMember, [$a => 1, $b => 1, $c => 1]));
+        // The booked expense is the amount plus everyone's buffer.
+        $expense = self::money($token)['expenses'][0];
+        self::assertSame(153000, $expense['amount_cents']);
+        self::assertSame(153000, array_sum(array_column($expense['shares'], 'share_cents')));
+    }
+
     public function testFixedCostSplitValidation(): void
     {
         [$anna, $a, $b] = self::flatOfThree();
@@ -1276,7 +1302,12 @@ final class ApiTest extends TestCase
             ['split' => ['mode' => 'income', 'members' => [['member_id' => $a, 'net_income_cents' => -1]]]],
             ['split' => ['mode' => 'income', 'members' => [['member_id' => 'nobody', 'net_income_cents' => 1]]]],
             ['split' => ['mode' => 'area', 'members' => [['member_id' => $a, 'room_m2' => 12.25]]]],
-            ['split' => ['mode' => 'area', 'members' => [['member_id' => $a, 'room_m2' => 12, 'factor' => 0]]]],
+            ['split' => ['mode' => 'area', 'members' => [['member_id' => $a, 'room_m2' => 12, 'amount_cents' => 100, 'percent' => 10]]]],
+            ['split' => ['mode' => 'area', 'members' => [['member_id' => $a, 'amount_cents' => 1001], ['member_id' => $b, 'room_m2' => 3]]]],
+            ['split' => ['mode' => 'area', 'members' => [['member_id' => $a, 'percent' => 60], ['member_id' => $b, 'amount_cents' => 500]]]],
+            ['split' => ['mode' => 'area', 'members' => [['member_id' => $a, 'percent' => 40], ['member_id' => $b, 'amount_cents' => 500]]]],
+            ['buffer_cents' => -1],
+            ['buffer_cents' => 1_000_001],
             ['split' => ['mode' => 'area', 'equal_share_pct' => 101, 'members' => [['member_id' => $a, 'room_m2' => 12]]]],
             ['split' => ['mode' => 'area', 'members' => [['member_id' => $a, 'room_m2' => 12], ['member_id' => $a, 'room_m2' => 3]]]],
         ];

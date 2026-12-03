@@ -109,6 +109,51 @@ void main() {
     );
   });
 
+  testWidgets('by room size: set by hand, and a buffer per person', (
+    tester,
+  ) async {
+    await newRent(tester);
+    await tapIn(tester, find.widgetWithText(ChoiceChip, 'By room size'));
+    await tester.enterText(rowField('Room', 0), '20');
+    await tester.enterText(rowField('Room', 1), '10');
+    await tester.enterText(rowField('Amount', 1), '500');
+    await tester.pumpAndSettle();
+    // Jonas pays 500.00, so Anna pays the other 1000.00: 66.67 %.
+    expect(find.text('66.67'), findsOneWidget);
+    expect(find.text('set by hand'), findsOneWidget);
+
+    // Everyone set by hand and it doesn't add up: said right away.
+    await tester.enterText(rowField('Share', 0), '40');
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'When everyone is set by hand, the shares must add up to the amount.',
+      ),
+      findsOneWidget,
+    );
+
+    // A percent replaces the amount.
+    await tester.enterText(rowField('Share', 1), '60');
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(rowField('Amount', 1)).controller!.text,
+      isEmpty,
+    );
+    expect(find.textContaining('must add up'), findsNothing);
+
+    await type(tester, 'Buffer per person', '10');
+    await tapIn(tester, find.widgetWithText(FilledButton, 'Save'));
+    final r = saved();
+    expect(r.bufferCents, 1000);
+    expect(
+      {
+        for (final m in r.split!.members)
+          m.memberId: (m.roomM2, m.percent, m.amountCents),
+      },
+      {'me': (20, 40, null), 'jonas': (10, 60, null)},
+    );
+  });
+
   testWidgets('by percent: Save waits until it adds up to 100', (tester) async {
     await newRent(tester);
     await tapIn(tester, find.widgetWithText(ChoiceChip, 'By percent'));

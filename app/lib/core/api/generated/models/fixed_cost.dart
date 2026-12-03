@@ -40,7 +40,10 @@ abstract class FixedCost with _$FixedCost {
     required List<FixedCostPart> parts,
     required CostSplit split,
 
-    /// What each current member would pay for one period, as it would be booked now.
+    /// Added to every share each period; the booked expense is amount_cents plus all buffers.
+    @JsonKey(name: 'buffer_cents') required int bufferCents,
+
+    /// What each current member would pay for one period (buffer included), as it would be booked now.
     required List<ExpenseShare> shares,
     @JsonKey(name: 'created_at') required DateTime createdAt,
     @JsonKey(name: 'updated_at') required DateTime updatedAt,

@@ -9,8 +9,9 @@ import '../domain/cost_split.dart';
 import 'expense_sheet.dart' show amountInput;
 import 'money_format.dart';
 
-/// The numbers a split mode asks for, one per member.
-enum SplitField { room, factor, percent, income }
+/// The numbers a split mode asks for, one per member. In area mode a share
+/// can also be set by hand, as a percent of the whole amount or as an amount.
+enum SplitField { room, areaPercent, areaAmount, percent, income }
 
 /// What the split section of the fixed-cost sheet holds while editing: the
 /// mode and one text field per member for the number that mode needs.
@@ -22,8 +23,7 @@ class CostSplitDraft extends ChangeNotifier {
       _mode = switch (split?.mode) {
         null || CostSplitMode.$unknown => CostSplitMode.equal,
         final mode => mode,
-      },
-      _factors = split?.members.any((m) => m.factor != 1) ?? false;
+      };
 
   final CostSplit? _initial;
   final equalShare = TextEditingController();
@@ -37,20 +37,31 @@ class CostSplitDraft extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Whether the per-room factors show (area mode). Off = every factor is 1.
-  bool get factors => _factors;
-  bool _factors;
-  set factors(bool value) {
-    _factors = value;
-    notifyListeners();
-  }
-
   TextEditingController field(SplitField f, String memberId) =>
       _fields.putIfAbsent((f, memberId), () {
         final c = TextEditingController();
-        c.addListener(notifyListeners);
+        c.addListener(() {
+          // A share is set by hand either as a percent or as an amount:
+          // typing one clears the other.
+          final other = switch (f) {
+            SplitField.areaPercent => SplitField.areaAmount,
+            SplitField.areaAmount => SplitField.areaPercent,
+            _ => null,
+          };
+          if (other != null && c.text.isNotEmpty) {
+            _fields[(other, memberId)]?.clear();
+          }
+          notifyListeners();
+        });
         return c;
       });
+
+  /// Whether [memberId]'s share is set by hand (area mode).
+  bool handSet(String memberId) =>
+      (_fields[(SplitField.areaPercent, memberId)]?.text.trim() ?? '')
+          .isNotEmpty ||
+      (_fields[(SplitField.areaAmount, memberId)]?.text.trim() ?? '')
+          .isNotEmpty;
 
   /// Fills the fields from the saved split, in the reader's number format.
   /// Needs a context for the locale, so the sheet calls it once it has one.
@@ -67,12 +78,20 @@ class CostSplitDraft extends ChangeNotifier {
             .format(v)
             .replaceAll(RegExp(r'[^\d.,]'), '')
             .replaceFirst(RegExp(r'[.,]?0+$'), '');
+    final area = split.mode == CostSplitMode.area;
     for (final m in split.members) {
       final id = m.memberId;
-      if (m.roomM2 case final v?) field(SplitField.room, id).text = decimal(v);
-      if (m.factor != 1) field(SplitField.factor, id).text = decimal(m.factor);
+      if (m.roomM2 case final v? when !area || v != 0 || !_pinned(m)) {
+        field(SplitField.room, id).text = decimal(v);
+      }
       if (m.percent case final v?) {
-        field(SplitField.percent, id).text = decimal(v);
+        field(area ? SplitField.areaPercent : SplitField.percent, id).text =
+            decimal(v);
+      }
+      if (m.amountCents case final v? when area) {
+        field(SplitField.areaAmount, id).text = v == 0
+            ? '0'
+            : amountText(context, v);
       }
       if (m.netIncomeCents case final v?) {
         field(SplitField.income, id).text = v == 0
@@ -91,9 +110,17 @@ class CostSplitDraft extends ChangeNotifier {
     super.dispose();
   }
 
+  static bool _pinned(CostSplitMember m) =>
+      m.percent != null || m.amountCents != null;
+
   /// Reads the fields for [memberIds] (the flat's current members, in display
-  /// order). Empty fields leave that person out.
-  SplitCheck check(AppLocalizations l, List<String> memberIds) {
+  /// order). Empty fields leave that person out. [amountCents] is the cost's
+  /// amount, to check shares set by hand against (skipped while unknown).
+  SplitCheck check(
+    AppLocalizations l,
+    List<String> memberIds, {
+    int? amountCents,
+  }) {
     final errors = <(SplitField, String), String>{};
     if (_mode == CostSplitMode.equal) {
       return const SplitCheck(
@@ -117,23 +144,45 @@ class CostSplitDraft extends ChangeNotifier {
       String text(SplitField f) => _fields[(f, id)]?.text.trim() ?? '';
       switch (_mode) {
         case CostSplitMode.area:
-          if (text(SplitField.room).isEmpty) continue;
-          final room = parseDecimal(text(SplitField.room), decimals: 1);
-          if (room == null || room > maxRoomM2) {
-            errors[(SplitField.room, id)] = l.splitRoomInvalid;
+          final roomText = text(SplitField.room);
+          final percentText = text(SplitField.areaPercent);
+          final amountRaw = text(SplitField.areaAmount);
+          if (roomText.isEmpty && percentText.isEmpty && amountRaw.isEmpty) {
             continue;
           }
-          num factor = 1;
-          if (_factors && text(SplitField.factor).isNotEmpty) {
-            final f = parseDecimal(text(SplitField.factor), decimals: 2);
-            if (f == null || f < 0.01 || f > 10) {
-              errors[(SplitField.factor, id)] = l.splitFactorInvalid;
-              continue;
-            }
-            factor = f;
+          final room = roomText.isEmpty
+              ? 0
+              : parseDecimal(roomText, decimals: 1);
+          if (room == null || room > maxRoomM2) {
+            errors[(SplitField.room, id)] = l.splitRoomInvalid;
           }
+          num? percent;
+          if (percentText.isNotEmpty) {
+            percent = parseDecimal(percentText, decimals: 2);
+            if (percent == null || percent > 100) {
+              errors[(SplitField.areaPercent, id)] = l.splitPercentInvalid;
+            }
+          }
+          int? cents;
+          if (amountRaw.isNotEmpty) {
+            cents = _zero.hasMatch(amountRaw) ? 0 : parseCents(amountRaw);
+            if (cents == null || cents > maxCents) {
+              errors[(SplitField.areaAmount, id)] = l.amountInvalid;
+            }
+          }
+          if (room == null ||
+              (percentText.isNotEmpty && percent == null) ||
+              (amountRaw.isNotEmpty && cents == null)) {
+            continue;
+          }
+          if (roomText.isEmpty && percent == null && cents == null) continue;
           members.add(
-            CostSplitMember(memberId: id, roomM2: room, factor: factor),
+            CostSplitMember(
+              memberId: id,
+              roomM2: room,
+              percent: cents == null ? percent : null,
+              amountCents: cents,
+            ),
           );
         case CostSplitMode.percent:
           if (text(SplitField.percent).isEmpty) continue;
@@ -147,9 +196,7 @@ class CostSplitDraft extends ChangeNotifier {
         default:
           final raw = text(SplitField.income);
           if (raw.isEmpty) continue;
-          final cents = RegExp(r'^0+([.,]0{1,2})?$').hasMatch(raw)
-              ? 0
-              : parseCents(raw);
+          final cents = _zero.hasMatch(raw) ? 0 : parseCents(raw);
           if (cents == null || cents > maxIncomeCents) {
             errors[(SplitField.income, id)] = l.splitIncomeInvalid;
             continue;
@@ -159,14 +206,23 @@ class CostSplitDraft extends ChangeNotifier {
     }
 
     String? error;
+    String? handSetError;
     if (errors.isEmpty && members.isEmpty) {
       error = l.splitNobody;
     } else if (_mode == CostSplitMode.percent &&
         errors.isEmpty &&
         basisPoints != 10000) {
       error = l.splitPercentTotal;
+    } else if (_mode == CostSplitMode.area &&
+        errors.isEmpty &&
+        amountCents != null) {
+      handSetError = _checkHandSet(l, amountCents, members);
     }
-    final ok = errors.isEmpty && error == null && equalShareError == null;
+    final ok =
+        errors.isEmpty &&
+        error == null &&
+        handSetError == null &&
+        equalShareError == null;
     return SplitCheck(
       split: ok
           ? CostSplit(mode: _mode, equalSharePct: equalPct, members: members)
@@ -175,9 +231,37 @@ class CostSplitDraft extends ChangeNotifier {
       // running total says enough.
       fieldErrors: errors,
       equalShareError: equalShareError,
-      error: error,
+      error: error ?? handSetError,
+      errorNow: handSetError != null,
       percentTotal: basisPoints,
     );
+  }
+
+  static final _zero = RegExp(r'^0+([.,]0{1,2})?$');
+
+  /// The API's `check_hand_set_shares`: what's set by hand can't be more than
+  /// the amount, and if everyone is set by hand it has to add up.
+  static String? _checkHandSet(
+    AppLocalizations l,
+    int amount,
+    List<CostSplitMember> members,
+  ) {
+    var fixed = 0;
+    var basisPoints = 0;
+    var byRoom = false;
+    for (final m in members) {
+      if (m.amountCents case final cents?) {
+        fixed += cents;
+      } else if (m.percent case final p?) {
+        basisPoints += decimalUnits(p, 100);
+      } else {
+        byRoom = true;
+      }
+    }
+    final handSet = fixed + handSetPercentCents(amount, basisPoints);
+    if (handSet > amount) return l.splitHandSetTooMuch;
+    if (!byRoom && handSet != amount) return l.splitHandSetAll;
+    return null;
   }
 }
 
@@ -189,6 +273,7 @@ class SplitCheck {
     this.fieldErrors = const {},
     this.equalShareError,
     this.error,
+    this.errorNow = false,
     this.percentTotal = 0,
   });
 
@@ -197,13 +282,17 @@ class SplitCheck {
   final String? equalShareError;
   final String? error;
 
+  /// Whether [error] shows right away rather than only after a save attempt.
+  final bool errorNow;
+
   /// Percent mode: the entered percentages in basis points (10000 = 100 %).
   final int percentTotal;
 }
 
 /// Picks the mode and asks for each member's number. [names] maps the flat's
 /// current members (in display order) to their names. [shares] is the
-/// preview, shown next to each person.
+/// preview without the buffer; [bufferCents] is added where a total shows.
+/// [amountCents] lets area mode show each share as a percent.
 class CostSplitEditor extends StatelessWidget {
   const CostSplitEditor({
     super.key,
@@ -213,6 +302,8 @@ class CostSplitEditor extends StatelessWidget {
     required this.shares,
     required this.showErrors,
     required this.equalPicker,
+    this.amountCents,
+    this.bufferCents = 0,
   });
 
   final CostSplitDraft draft;
@@ -220,6 +311,8 @@ class CostSplitEditor extends StatelessWidget {
   final Map<String, String> names;
   final Map<String, int>? shares;
   final bool showErrors;
+  final int? amountCents;
+  final int bufferCents;
 
   /// The "Shared by everyone" switch and chips of equal mode.
   final Widget equalPicker;
@@ -234,91 +327,160 @@ class CostSplitEditor extends StatelessWidget {
     final mode = draft.mode;
     final percentOff =
         mode == CostSplitMode.percent && check.percentTotal != 10000;
+    final percentFormat = NumberFormat.decimalPatternDigits(
+      locale: Localizations.localeOf(context).toString(),
+      decimalDigits: 2,
+    );
 
-    Widget row(String id) {
-      Widget input(SplitField f, {required String label, String? suffix}) {
-        final income = f == SplitField.income;
-        return TextField(
-          controller: draft.field(f, id),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            if (income)
-              amountInput
-            else
-              FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
-          ],
-          decoration: InputDecoration(
-            isDense: true,
-            labelText: label,
-            suffixText: suffix,
-            errorText: check.fieldErrors[(f, id)],
-            errorMaxLines: 2,
-          ),
-        );
-      }
+    Widget input(
+      String id,
+      SplitField f, {
+      required String label,
+      String? suffix,
+      String? hint,
+    }) {
+      final money = f == SplitField.income || f == SplitField.areaAmount;
+      return TextField(
+        controller: draft.field(f, id),
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [
+          if (money)
+            amountInput
+          else
+            FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
+        ],
+        decoration: InputDecoration(
+          isDense: true,
+          labelText: label,
+          // The computed value shows as a hint, so the label stays up.
+          floatingLabelBehavior: hint == null
+              ? null
+              : FloatingLabelBehavior.always,
+          hintText: hint,
+          suffixText: suffix,
+          errorText: check.fieldErrors[(f, id)],
+          errorMaxLines: 2,
+        ),
+      );
+    }
 
+    Widget name(String id) => Text(
+      names[id] ?? id,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.bodyLarge,
+    );
+
+    Widget shareText(int? share) => Text(
+      share == null ? '' : amountText(context, share + bufferCents),
+      textAlign: TextAlign.end,
+      style: theme.textTheme.bodyLarge?.copyWith(
+        color: share == 0 && bufferCents == 0
+            ? theme.colorScheme.onSurfaceVariant
+            : null,
+      ),
+    );
+
+    /// Area mode: name and share on one line, then room, % and amount. The
+    /// % and amount fields are empty unless set by hand and show the
+    /// computed share as a hint.
+    Widget areaRow(String id) {
       final share = shares?[id];
+      final amount = amountCents;
+      final handSet = draft.handSet(id);
       return Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.only(top: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              flex: 3,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  names[id] ?? id,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyLarge,
-                ),
-              ),
+            Row(
+              children: [
+                Expanded(child: name(id)),
+                if (handSet)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text(l.splitSetByHand, style: muted),
+                  ),
+                if (bufferCents > 0)
+                  SizedBox(width: 96, child: shareText(share)),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 3,
-              child: switch (mode) {
-                CostSplitMode.area => input(
-                  SplitField.room,
-                  label: l.splitRoomLabel,
-                  suffix: 'm²',
-                ),
-                CostSplitMode.percent => input(
-                  SplitField.percent,
-                  label: l.splitPercentLabel,
-                  suffix: '%',
-                ),
-                _ => input(SplitField.income, label: l.splitIncomeLabel),
-              },
-            ),
-            if (mode == CostSplitMode.area && draft.factors) ...[
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: input(SplitField.factor, label: l.splitFactorLabel),
-              ),
-            ],
-            const SizedBox(width: 12),
-            SizedBox(
-              width: 80,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  share == null ? '' : amountText(context, share),
-                  textAlign: TextAlign.end,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: share == 0
-                        ? theme.colorScheme.onSurfaceVariant
-                        : null,
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: input(
+                    id,
+                    SplitField.room,
+                    label: l.splitRoomLabel,
+                    suffix: 'm²',
                   ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: input(
+                    id,
+                    SplitField.areaPercent,
+                    label: l.splitPercentLabel,
+                    suffix: '%',
+                    hint: share == null || amount == null || amount == 0
+                        ? null
+                        : percentFormat.format(share * 100 / amount),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: input(
+                    id,
+                    SplitField.areaAmount,
+                    label: l.splitAmountLabel,
+                    hint: share == null ? null : amountText(context, share),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
       );
     }
 
+    Widget row(String id) => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 3,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: name(id),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 3,
+            child: mode == CostSplitMode.percent
+                ? input(
+                    id,
+                    SplitField.percent,
+                    label: l.splitPercentLabel,
+                    suffix: '%',
+                  )
+                : input(id, SplitField.income, label: l.splitIncomeLabel),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 80,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: shareText(shares?[id]),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final showError = check.error != null && (showErrors || check.errorNow);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -376,31 +538,27 @@ class CostSplitEditor extends StatelessWidget {
                 ),
               ],
             ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l.splitFactorsSwitch),
-              subtitle: Text(l.splitFactorsHint),
-              value: draft.factors,
-              onChanged: (v) => draft.factors = v,
-            ),
+            const SizedBox(height: 12),
+            Text(l.splitHandSetHint, style: muted),
           ],
-          for (final id in names.keys) row(id),
+          for (final id in names.keys)
+            mode == CostSplitMode.area ? areaRow(id) : row(id),
           const SizedBox(height: 12),
           if (mode == CostSplitMode.percent)
             Text(
-              l.splitPercentSum(
-                NumberFormat.decimalPatternDigits(
-                  locale: Localizations.localeOf(context).toString(),
-                  decimalDigits: 2,
-                ).format(check.percentTotal / 100),
-              ),
+              l.splitPercentSum(percentFormat.format(check.percentTotal / 100)),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: percentOff && showErrors
                     ? theme.colorScheme.error
                     : null,
               ),
             ),
-          Text(l.splitLeaveEmpty, style: muted),
+          Text(
+            mode == CostSplitMode.area
+                ? l.splitAreaLeaveEmpty
+                : l.splitLeaveEmpty,
+            style: muted,
+          ),
           if (mode == CostSplitMode.income) ...[
             const SizedBox(height: 8),
             Row(
@@ -416,7 +574,7 @@ class CostSplitEditor extends StatelessWidget {
               ],
             ),
           ],
-          if (showErrors && check.error != null) ...[
+          if (showError) ...[
             const SizedBox(height: 8),
             Text(
               check.error!,

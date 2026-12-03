@@ -1189,23 +1189,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get splitEqualShareInvalid => '0 bis 100';
 
   @override
-  String get splitFactorsSwitch => 'Zimmer gewichten';
-
-  @override
-  String get splitFactorsHint =>
-      '1 ist ein normales Zimmer. 1,2 zählt es 20 % grösser (Balkon, eigenes Bad), 0,8 kleiner (dunkel, Dachschräge).';
-
-  @override
   String get splitRoomLabel => 'Zimmer';
 
   @override
   String get splitRoomInvalid => 'Eine Grösse bis 999,9';
-
-  @override
-  String get splitFactorLabel => 'Faktor';
-
-  @override
-  String get splitFactorInvalid => '0,01 bis 10';
 
   @override
   String get splitPercentLabel => 'Anteil';
@@ -1238,4 +1225,38 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get splitNobody => 'Trag mindestens eine Person ein.';
+
+  @override
+  String get splitAmountLabel => 'Betrag';
+
+  @override
+  String get splitSetByHand => 'von Hand';
+
+  @override
+  String get splitHandSetHint =>
+      'Anteil und Betrag zeigen, was jede Person zahlt. Tippt ihr eins davon ein, gilt es fest, etwa für einen Balkon oder ein Zimmer, das auch Büro ist. Die anderen teilen den Rest nach Zimmergrösse.';
+
+  @override
+  String get splitAreaLeaveEmpty =>
+      'Lasst alle Felder einer Person leer, um sie auszulassen. Wer später einzieht, ist erst dabei, wenn ihr die Person hier eintragt.';
+
+  @override
+  String get splitHandSetTooMuch =>
+      'Die von Hand gesetzten Anteile sind höher als der Betrag.';
+
+  @override
+  String get splitHandSetAll =>
+      'Wenn alle von Hand gesetzt sind, müssen die Anteile zusammen den Betrag ergeben.';
+
+  @override
+  String get fixedCostBufferLabel => 'Puffer pro Person';
+
+  @override
+  String get fixedCostBufferHint =>
+      'Kommt jede Periode zu allen Anteilen dazu, etwa um für die jährliche Nebenkostenabrechnung etwas zurückzulegen. Leer lassen für keinen.';
+
+  @override
+  String fixedCostBufferEach(String amount) {
+    return '+ $amount Puffer pro Person';
+  }
 }
