@@ -812,9 +812,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tallyTitle => 'Tally';
 
   @override
-  String get tallyHint => 'Tap a name when they did it.';
-
-  @override
   String get tallyEmpty => 'No tally yet';
 
   @override

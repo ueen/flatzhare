@@ -205,32 +205,16 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
           Person(id: m.id, name: m.name, removed: false),
     ]);
 
-    Widget header(String text, {String? hint, Widget? action}) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 8, 8),
+    Widget header(String text, {Widget? action}) => Padding(
+      padding: EdgeInsets.fromLTRB(16, 20, 8, action == null ? 8 : 0),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  text,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-                if (hint != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      hint,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.outline,
-                      ),
-                    ),
-                  ),
-              ],
+            child: Text(
+              text,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
             ),
           ),
           ?action,
@@ -259,7 +243,14 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
       ];
     } else {
       plans = [
-        header(l.cleaningPlansTitle),
+        header(
+          l.cleaningPlansTitle,
+          action: IconButton(
+            tooltip: l.cleaningPlanAdd,
+            icon: const Icon(Icons.add),
+            onPressed: () => openPlanEditor(context, today: o.today),
+          ),
+        ),
         for (final plan in o.plans)
           _PlanCard(
             plan: plan,
@@ -271,17 +262,6 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
             onUndo: _undo,
             onTap: (task) => _taskActions(plan, task, flat, o),
           ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: TextButton.icon(
-              onPressed: () => openPlanEditor(context, today: o.today),
-              icon: const Icon(Icons.add),
-              label: Text(l.cleaningPlanAdd),
-            ),
-          ),
-        ),
       ];
     }
 
@@ -298,7 +278,6 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
             if (o != null) ...[
               header(
                 l.tallyTitle,
-                hint: o.tallies.isEmpty ? null : l.tallyHint,
                 action: IconButton(
                   tooltip: l.tallyNew,
                   icon: const Icon(Icons.add),

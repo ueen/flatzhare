@@ -1415,12 +1415,6 @@ abstract class AppLocalizations {
   /// **'Tally'**
   String get tallyTitle;
 
-  /// No description provided for @tallyHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap a name when they did it.'**
-  String get tallyHint;
-
   /// No description provided for @tallyEmpty.
   ///
   /// In en, this message translates to:

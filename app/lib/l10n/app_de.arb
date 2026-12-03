@@ -217,7 +217,6 @@
   "cleaningTaskAdd": "Aufgabe hinzufügen",
   "cleaningTaskRemovedOnSave": "Wird beim Speichern entfernt",
   "tallyTitle": "Strichliste",
-  "tallyHint": "Tippe auf einen Namen, wenn die Person es gemacht hat.",
   "tallyEmpty": "Noch keine Strichliste",
   "tallyHelp": "Mach einen Strich, wenn jemand eine kleine Aufgabe erledigt, z. B. die Spülmaschine ausräumen. Gezählt wird pro Woche oder Monat, dann geht's wieder bei null los.",
   "tallyNew": "Neue Strichliste",

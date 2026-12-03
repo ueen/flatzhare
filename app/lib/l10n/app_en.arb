@@ -618,7 +618,6 @@
   "cleaningTaskAdd": "Add task",
   "cleaningTaskRemovedOnSave": "Will be removed when you save",
   "tallyTitle": "Tally",
-  "tallyHint": "Tap a name when they did it.",
   "tallyEmpty": "No tally yet",
   "tallyHelp": "Add a mark each time someone does a small chore, like emptying the dishwasher. The count starts again every week or month.",
   "tallyNew": "New tally",

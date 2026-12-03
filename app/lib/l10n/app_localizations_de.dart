@@ -815,10 +815,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get tallyTitle => 'Strichliste';
 
   @override
-  String get tallyHint =>
-      'Tippe auf einen Namen, wenn die Person es gemacht hat.';
-
-  @override
   String get tallyEmpty => 'Noch keine Strichliste';
 
   @override
