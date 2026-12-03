@@ -6,7 +6,8 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'flat_info.freezed.dart';
 part 'flat_info.g.dart';
 
-/// What an entry is. Notes are free text; Wi-Fi entries also get a QR code.
+/// What an entry is. New entries are always notes (one text); `wifi` is
+/// only read from older copies.
 enum InfoKind { note, wifi }
 
 /// Wi-Fi security as the QR code format names it (`T:` field).
@@ -50,18 +51,26 @@ abstract class InfoEntry with _$InfoEntry {
       ? updatedAt > other.updatedAt
       : jsonEncode(toJson()).compareTo(jsonEncode(other.toJson())) > 0;
 
-  /// The text a QR code needs to join this network
-  /// (`WIFI:T:WPA;S:name;P:secret;;`, with `\ ; , : "` escaped).
-  String get wifiQr {
-    String esc(String s) =>
-        s.replaceAllMapped(RegExp(r'[\\;,:"]'), (m) => '\\${m[0]}');
-    final t = switch (security) {
-      WifiSecurity.wpa => 'WPA',
-      WifiSecurity.wep => 'WEP',
-      WifiSecurity.none => 'nopass',
-    };
-    final p = security == WifiSecurity.none ? '' : 'P:${esc(password)};';
-    return 'WIFI:T:$t;S:${esc(ssid)};$p;';
+  /// The entry as one text; its first line is the title. Older entries kept
+  /// a separate title (and Wi-Fi fields); they read as one text too and are
+  /// saved that way when edited.
+  String get content => switch (kind) {
+    InfoKind.note => [title, text].where((s) => s.isNotEmpty).join('\n'),
+    InfoKind.wifi => [
+      if (title.isNotEmpty) title,
+      if (title != ssid) ssid,
+      if (security != WifiSecurity.none) password,
+    ].where((s) => s.isNotEmpty).join('\n'),
+  }.trim();
+
+  /// The first line of [content], shown bold in the list.
+  String get headline => content.split('\n').first.trim();
+
+  /// Everything after the first line.
+  String get details {
+    final c = content;
+    final i = c.indexOf('\n');
+    return i < 0 ? '' : c.substring(i + 1).trim();
   }
 }
 
@@ -84,12 +93,11 @@ abstract class FlatInfo with _$FlatInfo {
   factory FlatInfo.fromJson(Map<String, Object?> json) =>
       _$FlatInfoFromJson(json);
 
-  /// The entries to show: Wi-Fi first, then by title.
-  List<InfoEntry> get visible =>
-      entries.where((e) => !e.deleted).toList()..sort((a, b) {
-        if (a.kind != b.kind) return a.kind == InfoKind.wifi ? -1 : 1;
-        return a.title.toLowerCase().compareTo(b.title.toLowerCase());
-      });
+  /// The entries to show, sorted by their first line.
+  List<InfoEntry> get visible => entries.where((e) => !e.deleted).toList()
+    ..sort(
+      (a, b) => a.headline.toLowerCase().compareTo(b.headline.toLowerCase()),
+    );
 
   FlatInfo put(InfoEntry entry) => copyWith(
     entries: [

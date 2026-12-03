@@ -2,10 +2,10 @@ import 'package:flatzhare/app.dart';
 import 'package:flatzhare/features/info/data/info_store.dart';
 import 'package:flatzhare/features/info/domain/flat_info.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../fakes.dart';
 
@@ -52,43 +52,56 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('empty state, then add a Wi-Fi and show its QR code', (
-    tester,
-  ) async {
+  testWidgets('empty state, then add a note as one text', (tester) async {
     await openInfo(tester);
     expect(find.text('Nothing here yet'), findsOneWidget);
 
-    await tester.tap(find.text('Add Wi-Fi'));
+    await tester.tap(find.text('Add note'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextField, 'Network name'),
-      'FlatNet',
+      find.byType(TextField),
+      'Wi-Fi\nFlatNet / hunter22\nhttps://router.example.ch',
     );
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Password'),
-      'hunter22',
-    );
+    await tester.pump();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
     final saved = store.info!.entries.single;
-    expect(saved.kind, InfoKind.wifi);
-    expect(saved.ssid, 'FlatNet');
-    expect(saved.password, 'hunter22');
+    expect(saved.kind, InfoKind.note);
+    expect(saved.title, isEmpty);
+    expect(saved.text, 'Wi-Fi\nFlatNet / hunter22\nhttps://router.example.ch');
     expect(saved.updatedBy, 'me');
     expect(find.text('Nothing here yet'), findsNothing);
-    expect(find.text('FlatNet'), findsOneWidget);
-    // The password stays hidden until asked for.
-    expect(find.text('hunter22'), findsNothing);
 
-    await tester.tap(find.byTooltip('QR code'));
-    await tester.pumpAndSettle();
-    final qr = tester.widget<QrImageView>(find.byType(QrImageView));
-    expect(qr, isNotNull);
+    // The first line is the bold title, the rest is shown with links.
+    final title = tester.widget<Linkify>(find.widgetWithText(Linkify, 'Wi-Fi'));
+    expect(title.style?.fontWeight, FontWeight.w700);
     expect(
-      find.text('Scan it with the phone camera to join the network.'),
+      find.widgetWithText(
+        Linkify,
+        'FlatNet / hunter22\nhttps://router.example.ch',
+      ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('an older note with a title opens as one text', (tester) async {
+    store.info = const FlatInfo(
+      flatId: 'flat',
+      entries: [
+        InfoEntry(id: 'a', title: 'Door code', text: '4711', updatedAt: 1),
+      ],
+    );
+    await openInfo(tester);
+    await tester.tap(find.text('Door code'));
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, 'Door code\n4711');
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final e = store.info!.entries.single;
+    expect((e.title, e.text), ('', 'Door code\n4711'));
   });
 
   testWidgets('another flat\'s copy is not shown', (tester) async {

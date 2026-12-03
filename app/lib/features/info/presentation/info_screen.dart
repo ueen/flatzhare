@@ -3,9 +3,10 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/ui/errors.dart';
 import '../../../core/widgets/content_width.dart';
@@ -16,7 +17,7 @@ import '../domain/flat_info.dart';
 import 'info_sheet.dart';
 
 /// Tab 4: the flat's shared notes (Wi-Fi, door codes, contacts, house
-/// rules). Kept only on members' devices, encrypted by the OS keystore;
+/// rules), each one text whose first line is its title. Kept only on members' devices, encrypted by the OS keystore;
 /// the server never sees it.
 class InfoScreen extends ConsumerWidget {
   const InfoScreen({super.key});
@@ -39,9 +40,7 @@ class InfoScreen extends ConsumerWidget {
               for (final e in entries)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: e.kind == InfoKind.wifi
-                      ? _WifiCard(key: ValueKey(e.id), entry: e)
-                      : _NoteCard(key: ValueKey(e.id), entry: e),
+                  child: _NoteCard(key: ValueKey(e.id), entry: e),
                 ),
             const SizedBox(height: 12),
             _AddressTile(address: info.address),
@@ -68,9 +67,8 @@ Future<void> _edit(
   BuildContext context,
   WidgetRef ref, {
   InfoEntry? entry,
-  InfoKind kind = InfoKind.note,
 }) async {
-  final delete = await showInfoSheet(context, entry: entry, kind: kind);
+  final delete = await showInfoSheet(context, entry: entry);
   if (!delete || entry == null || !context.mounted) return;
   final l = AppLocalizations.of(context);
   final ok = await confirm(
@@ -83,8 +81,15 @@ Future<void> _edit(
   if (ok) await ref.read(flatInfoProvider.notifier).remove(entry.id);
 }
 
-String _titleOf(InfoEntry e) =>
-    e.title.isNotEmpty ? e.title : (e.kind == InfoKind.wifi ? e.ssid : '…');
+String _titleOf(InfoEntry e) => e.headline.isEmpty ? '…' : e.headline;
+
+/// Opens a tapped link or e-mail address outside the app.
+Future<void> _open(LinkableElement link) async {
+  final uri = Uri.tryParse(link.url);
+  if (uri != null) await launchUrl(uri, mode: LaunchMode.externalApplication);
+}
+
+const _linkOptions = LinkifyOptions(humanize: false, defaultToHttps: true);
 
 class _Empty extends ConsumerWidget {
   const _Empty();
@@ -118,13 +123,7 @@ class _Empty extends ConsumerWidget {
           ),
           const SizedBox(height: 24),
           FilledButton.icon(
-            icon: const Icon(Icons.wifi),
-            label: Text(l.infoAddWifi),
-            onPressed: () => _edit(context, ref, kind: InfoKind.wifi),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.notes),
+            icon: const Icon(Icons.add),
             label: Text(l.infoAddNote),
             onPressed: () => _edit(context, ref),
           ),
@@ -134,23 +133,24 @@ class _Empty extends ConsumerWidget {
   }
 }
 
-/// A card's header: icon, title and trailing buttons; tapping edits.
-class _CardShell extends ConsumerWidget {
-  const _CardShell({
-    required this.entry,
-    required this.icon,
-    required this.children,
-    this.actions = const [],
-  });
+/// One note: the first line bold, the rest below with tappable links.
+/// Tapping the card edits it.
+class _NoteCard extends ConsumerWidget {
+  const _NoteCard({super.key, required this.entry});
 
   final InfoEntry entry;
-  final IconData icon;
-  final List<Widget> actions;
-  final List<Widget> children;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final details = entry.details;
+    final linkStyle = TextStyle(
+      color: theme.colorScheme.primary,
+      decoration: TextDecoration.underline,
+      decorationColor: theme.colorScheme.primary,
+    );
+
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
@@ -163,177 +163,48 @@ class _CardShell extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  Icon(icon, color: theme.colorScheme.primary),
+                  Icon(Icons.notes, color: theme.colorScheme.primary),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      _titleOf(entry),
-                      style: theme.textTheme.titleMedium,
+                    child: Linkify(
+                      text: _titleOf(entry),
+                      onOpen: _open,
+                      options: _linkOptions,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                      linkStyle: linkStyle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  ...actions,
-                  // Keeps the header as tall as one with buttons.
+                  if (details.isNotEmpty)
+                    CopyButton(
+                      text: details,
+                      tooltip: l.infoCopy,
+                      tonal: false,
+                    ),
+                  // Keeps the header as tall as one with a button.
                   const SizedBox(height: 48),
                 ],
               ),
-              ...children,
+              if (details.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(left: 36, right: 8),
+                  child: Linkify(
+                    text: details,
+                    onOpen: _open,
+                    options: _linkOptions,
+                    style: theme.textTheme.bodyLarge,
+                    linkStyle: linkStyle,
+                  ),
+                ),
             ],
           ),
         ),
       ),
     );
   }
-}
-
-class _WifiCard extends StatefulWidget {
-  const _WifiCard({super.key, required this.entry});
-
-  final InfoEntry entry;
-
-  @override
-  State<_WifiCard> createState() => _WifiCardState();
-}
-
-class _WifiCardState extends State<_WifiCard> {
-  bool _show = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final e = widget.entry;
-    final hasPassword =
-        e.security != WifiSecurity.none && e.password.isNotEmpty;
-    final muted = theme.textTheme.bodyMedium?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
-
-    return _CardShell(
-      entry: e,
-      icon: Icons.wifi,
-      actions: [
-        IconButton(
-          tooltip: l.infoQr,
-          icon: const Icon(Icons.qr_code_2),
-          onPressed: () => _showQr(context, e),
-        ),
-      ],
-      children: [
-        if (e.title.isNotEmpty && e.title != e.ssid)
-          Padding(
-            padding: const EdgeInsets.only(left: 36, bottom: 4),
-            child: Text(l.infoNetwork(e.ssid), style: muted),
-          ),
-        Padding(
-          padding: const EdgeInsets.only(left: 36),
-          child: hasPassword
-              ? Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _show ? e.password : '•' * 10,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontFamily: 'monospace',
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: _show ? 0.5 : 2,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: _show ? l.infoHidePassword : l.infoShowPassword,
-                      icon: Icon(
-                        _show
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                      ),
-                      onPressed: () => setState(() => _show = !_show),
-                    ),
-                    CopyButton(
-                      text: e.password,
-                      tooltip: l.infoCopyPassword,
-                      tonal: false,
-                    ),
-                  ],
-                )
-              : Text(l.infoNoPassword, style: muted),
-        ),
-      ],
-    );
-  }
-}
-
-class _NoteCard extends StatelessWidget {
-  const _NoteCard({super.key, required this.entry});
-
-  final InfoEntry entry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final e = entry;
-    return _CardShell(
-      entry: e,
-      icon: Icons.notes,
-      actions: [
-        if (e.text.isNotEmpty)
-          CopyButton(text: e.text, tooltip: l.infoCopy, tonal: false),
-      ],
-      children: [
-        if (e.text.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(left: 36, right: 8),
-            child: Text(e.text, style: theme.textTheme.bodyLarge),
-          ),
-      ],
-    );
-  }
-}
-
-void _showQr(BuildContext context, InfoEntry e) {
-  final l = AppLocalizations.of(context);
-  showModalBottomSheet<void>(
-    context: context,
-    useSafeArea: true,
-    showDragHandle: true,
-    constraints: const BoxConstraints(maxWidth: 560),
-    builder: (context) {
-      final theme = Theme.of(context);
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(e.ssid, style: theme.textTheme.titleLarge),
-            const SizedBox(height: 16),
-            // Dark on white whatever the theme, or cameras struggle.
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: QrImageView(
-                data: e.wifiQr,
-                size: 220,
-                semanticsLabel: l.infoQr,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              l.infoQrHint,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      );
-    },
-  );
 }
 
 class _AddressTile extends ConsumerWidget {

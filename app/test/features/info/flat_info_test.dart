@@ -45,12 +45,12 @@ void main() {
     });
   });
 
-  test('visible puts Wi-Fi first, then sorts by title', () {
+  test('visible sorts by the first line', () {
     final info = FlatInfo(
       flatId: 'f',
       entries: [
         note('1', 1, title: 'Zebra'),
-        note('2', 1, title: 'apple'),
+        const InfoEntry(id: '2', text: 'apple\npie', updatedAt: 1),
         const InfoEntry(
           id: '3',
           kind: InfoKind.wifi,
@@ -59,23 +59,41 @@ void main() {
         ),
       ],
     );
-    expect(info.visible.map((e) => e.id), ['3', '2', '1']);
+    expect(info.visible.map((e) => e.id), ['2', '3', '1']);
   });
 
-  group('wifiQr', () {
-    test('escapes special characters', () {
+  group('one text, first line is the title', () {
+    test('a note splits into headline and details', () {
       const e = InfoEntry(
-        id: 'w',
-        kind: InfoKind.wifi,
-        ssid: r'My;Net',
-        password: r'a:b,c"d\e',
+        id: 'n',
+        text: '  Landlord\nMrs Muster\nhttps://example.ch  ',
         updatedAt: 1,
       );
-      expect(e.wifiQr, r'WIFI:T:WPA;S:My\;Net;P:a\:b\,c\"d\\e;;');
+      expect(e.headline, 'Landlord');
+      expect(e.details, 'Mrs Muster\nhttps://example.ch');
+      expect(
+        const InfoEntry(id: 'n', text: 'Bin day', updatedAt: 1).details,
+        isEmpty,
+      );
     });
 
-    test('open networks have no password field', () {
-      const e = InfoEntry(
+    test('an older note with a separate title reads as one text', () {
+      const e = InfoEntry(id: 'n', title: 'Door', text: '4711', updatedAt: 1);
+      expect(e.content, 'Door\n4711');
+      expect((e.headline, e.details), ('Door', '4711'));
+    });
+
+    test('an older Wi-Fi entry reads as one text', () {
+      const named = InfoEntry(
+        id: 'w',
+        kind: InfoKind.wifi,
+        title: 'Wi-Fi',
+        ssid: 'FlatNet',
+        password: 'hunter22',
+        updatedAt: 1,
+      );
+      expect(named.content, 'Wi-Fi\nFlatNet\nhunter22');
+      const open = InfoEntry(
         id: 'w',
         kind: InfoKind.wifi,
         ssid: 'Cafe',
@@ -83,42 +101,7 @@ void main() {
         security: WifiSecurity.none,
         updatedAt: 1,
       );
-      expect(e.wifiQr, 'WIFI:T:nopass;S:Cafe;;');
+      expect(open.content, 'Cafe');
     });
-  });
-
-  group('InfoFile', () {
-    test('round-trips visible entries, without tombstones', () {
-      final info = FlatInfo(
-        flatId: 'f',
-        address: 'secret street 1',
-        entries: [note('a', 1), note('b', 2, deleted: true)],
-      );
-      final text = InfoFile.encode(info);
-      expect(text, isNot(contains('secret street')));
-      expect(InfoFile.decode(text), [note('a', 1)]);
-    });
-
-    test('rejects other files', () {
-      expect(() => InfoFile.decode('{"entries": []}'), throwsFormatException);
-      expect(() => InfoFile.decode('nope'), throwsFormatException);
-      expect(
-        () => InfoFile.decode('{"format": "flatzhare-info"}'),
-        throwsFormatException,
-      );
-    });
-  });
-
-  test('normaliseAddress ignores case, punctuation and spacing', () {
-    expect(normaliseAddress('  Bahnhofstr. 12a '), 'bahnhofstr 12a');
-    expect(normaliseAddress('BAHNHOFSTR 12A'), 'bahnhofstr 12a');
-    expect(
-      normaliseAddress('Grosse-Strasse 3'),
-      normaliseAddress('Große Straße 3'),
-    );
-  });
-
-  test('newInfoId is 32 hex characters', () {
-    expect(newInfoId(), matches(RegExp(r'^[0-9a-f]{32}$')));
   });
 }

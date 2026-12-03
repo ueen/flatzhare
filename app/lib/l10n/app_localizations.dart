@@ -2087,71 +2087,17 @@ abstract class AppLocalizations {
   /// **'New entry'**
   String get infoNew;
 
-  /// No description provided for @infoKindWifi.
-  ///
-  /// In en, this message translates to:
-  /// **'Wi-Fi'**
-  String get infoKindWifi;
-
-  /// No description provided for @infoKindNote.
+  /// No description provided for @infoNoteLabel.
   ///
   /// In en, this message translates to:
   /// **'Note'**
-  String get infoKindNote;
+  String get infoNoteLabel;
 
-  /// No description provided for @infoSsidLabel.
+  /// No description provided for @infoNoteHint.
   ///
   /// In en, this message translates to:
-  /// **'Network name'**
-  String get infoSsidLabel;
-
-  /// No description provided for @infoPasswordLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Password'**
-  String get infoPasswordLabel;
-
-  /// No description provided for @infoShowPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Show password'**
-  String get infoShowPassword;
-
-  /// No description provided for @infoHidePassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide password'**
-  String get infoHidePassword;
-
-  /// No description provided for @infoSecurityLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Security'**
-  String get infoSecurityLabel;
-
-  /// No description provided for @infoSecurityNone.
-  ///
-  /// In en, this message translates to:
-  /// **'None'**
-  String get infoSecurityNone;
-
-  /// No description provided for @infoTitleOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Title (optional)'**
-  String get infoTitleOptional;
-
-  /// No description provided for @infoTitleLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Title'**
-  String get infoTitleLabel;
-
-  /// No description provided for @infoTextLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Text'**
-  String get infoTextLabel;
+  /// **'The first line is the title. Links and e-mail addresses can be tapped.'**
+  String get infoNoteHint;
 
   /// No description provided for @infoDeleteTitle.
   ///
@@ -2177,47 +2123,11 @@ abstract class AppLocalizations {
   /// **'Keep the Wi-Fi, door codes and the landlord\'s number here, for everyone in the flat.'**
   String get infoEmptyBody;
 
-  /// No description provided for @infoAddWifi.
-  ///
-  /// In en, this message translates to:
-  /// **'Add Wi-Fi'**
-  String get infoAddWifi;
-
   /// No description provided for @infoAddNote.
   ///
   /// In en, this message translates to:
   /// **'Add note'**
   String get infoAddNote;
-
-  /// No description provided for @infoQr.
-  ///
-  /// In en, this message translates to:
-  /// **'QR code'**
-  String get infoQr;
-
-  /// No description provided for @infoQrHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan it with the phone camera to join the network.'**
-  String get infoQrHint;
-
-  /// No description provided for @infoNetwork.
-  ///
-  /// In en, this message translates to:
-  /// **'Network: {ssid}'**
-  String infoNetwork(String ssid);
-
-  /// No description provided for @infoNoPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'No password'**
-  String get infoNoPassword;
-
-  /// No description provided for @infoCopyPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy password'**
-  String get infoCopyPassword;
 
   /// No description provided for @infoCopy.
   ///

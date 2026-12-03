@@ -1255,37 +1255,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get infoNew => 'Neuer Eintrag';
 
   @override
-  String get infoKindWifi => 'WLAN';
+  String get infoNoteLabel => 'Notiz';
 
   @override
-  String get infoKindNote => 'Notiz';
-
-  @override
-  String get infoSsidLabel => 'Netzwerkname';
-
-  @override
-  String get infoPasswordLabel => 'Passwort';
-
-  @override
-  String get infoShowPassword => 'Passwort zeigen';
-
-  @override
-  String get infoHidePassword => 'Passwort verbergen';
-
-  @override
-  String get infoSecurityLabel => 'Sicherheit';
-
-  @override
-  String get infoSecurityNone => 'Keine';
-
-  @override
-  String get infoTitleOptional => 'Titel (optional)';
-
-  @override
-  String get infoTitleLabel => 'Titel';
-
-  @override
-  String get infoTextLabel => 'Text';
+  String get infoNoteHint =>
+      'Die erste Zeile ist der Titel. Links und E-Mail-Adressen lassen sich antippen.';
 
   @override
   String infoDeleteTitle(String title) {
@@ -1304,28 +1278,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Hier haben WLAN, Türcodes und die Nummer der Verwaltung Platz, für alle in der WG.';
 
   @override
-  String get infoAddWifi => 'WLAN hinzufügen';
-
-  @override
   String get infoAddNote => 'Notiz hinzufügen';
-
-  @override
-  String get infoQr => 'QR-Code';
-
-  @override
-  String get infoQrHint =>
-      'Mit der Handykamera scannen, um ins WLAN zu kommen.';
-
-  @override
-  String infoNetwork(String ssid) {
-    return 'Netzwerk: $ssid';
-  }
-
-  @override
-  String get infoNoPassword => 'Kein Passwort';
-
-  @override
-  String get infoCopyPassword => 'Passwort kopieren';
 
   @override
   String get infoCopy => 'Kopieren';

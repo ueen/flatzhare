@@ -965,17 +965,8 @@
   "memberNameTitle": "Name",
   "flatmateRemove": "Remove",
   "infoNew": "New entry",
-  "infoKindWifi": "Wi-Fi",
-  "infoKindNote": "Note",
-  "infoSsidLabel": "Network name",
-  "infoPasswordLabel": "Password",
-  "infoShowPassword": "Show password",
-  "infoHidePassword": "Hide password",
-  "infoSecurityLabel": "Security",
-  "infoSecurityNone": "None",
-  "infoTitleOptional": "Title (optional)",
-  "infoTitleLabel": "Title",
-  "infoTextLabel": "Text",
+  "infoNoteLabel": "Note",
+  "infoNoteHint": "The first line is the title. Links and e-mail addresses can be tapped.",
   "infoDeleteTitle": "Delete “{title}”?",
   "@infoDeleteTitle": {
     "placeholders": {
@@ -987,20 +978,7 @@
   "infoDeleteBody": "It is removed on every device that gets the flat info from you.",
   "infoEmptyTitle": "Nothing here yet",
   "infoEmptyBody": "Keep the Wi-Fi, door codes and the landlord's number here, for everyone in the flat.",
-  "infoAddWifi": "Add Wi-Fi",
   "infoAddNote": "Add note",
-  "infoQr": "QR code",
-  "infoQrHint": "Scan it with the phone camera to join the network.",
-  "infoNetwork": "Network: {ssid}",
-  "@infoNetwork": {
-    "placeholders": {
-      "ssid": {
-        "type": "String"
-      }
-    }
-  },
-  "infoNoPassword": "No password",
-  "infoCopyPassword": "Copy password",
   "infoCopy": "Copy",
   "infoAddressEmpty": "Not set yet",
   "infoAddressLabel": "Flat address",
