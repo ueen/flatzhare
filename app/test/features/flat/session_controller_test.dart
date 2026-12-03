@@ -115,6 +115,18 @@ void main() {
       verify(() => repo.saveState(any())).called(1);
     });
 
+    test('adding a flatmate appends them, not joined yet', () async {
+      final c = await signedIn();
+      when(
+        () => repo.addMember('Mia'),
+      ).thenAnswer((_) async => member('mia', 'Mia', joined: false));
+      await c.read(sessionControllerProvider.notifier).addMember('Mia');
+      final members = c.read(sessionControllerProvider).value!.members;
+      expect(members.last.name, 'Mia');
+      expect(members.last.joined, isFalse);
+      verify(() => repo.saveState(any())).called(1);
+    });
+
     test('pausing another member updates that member', () async {
       final c = await signedIn();
       final away = member(

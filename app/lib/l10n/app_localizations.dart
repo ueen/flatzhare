@@ -1804,6 +1804,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Priority items stay on top. Tap the ! icon to change that.'**
   String get todoMoveOnlyInGroup;
+
+  /// No description provided for @flatmatesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Who else lives here?'**
+  String get flatmatesLabel;
+
+  /// No description provided for @flatmatesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A flatmate\'s name'**
+  String get flatmatesHint;
+
+  /// No description provided for @flatmatesHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'They count in money and cleaning right away, and pick their name when they join.'**
+  String get flatmatesHelper;
+
+  /// No description provided for @flatmateAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get flatmateAdd;
+
+  /// No description provided for @joinFlatName.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re joining {flat}'**
+  String joinFlatName(String flat);
+
+  /// No description provided for @joinWhoAreYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Who are you?'**
+  String get joinWhoAreYou;
+
+  /// No description provided for @joinSomeoneNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone new'**
+  String get joinSomeoneNew;
+
+  /// No description provided for @joinPickYourself.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick your name, or Someone new.'**
+  String get joinPickYourself;
+
+  /// No description provided for @joinAlreadyJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone already joined with that name. Pick again.'**
+  String get joinAlreadyJoined;
+
+  /// No description provided for @memberNotJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'Hasn\'t joined yet'**
+  String get memberNotJoined;
+
+  /// No description provided for @addFlatmate.
+  ///
+  /// In en, this message translates to:
+  /// **'Add flatmate'**
+  String get addFlatmate;
+
+  /// No description provided for @flatmateAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} added. Send them the invitation code.'**
+  String flatmateAdded(String name);
 }
 
 class _AppLocalizationsDelegate

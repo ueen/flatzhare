@@ -1075,4 +1075,47 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get todoMoveOnlyInGroup =>
       'Prioritäten bleiben oben. Tippe aufs !-Symbol, um das zu ändern.';
+
+  @override
+  String get flatmatesLabel => 'Wer wohnt noch hier?';
+
+  @override
+  String get flatmatesHint =>
+      'Name einer Mitbewohnerin oder eines Mitbewohners';
+
+  @override
+  String get flatmatesHelper =>
+      'Sie zählen bei Geld und Putzplan gleich mit und wählen beim Beitreten ihren Namen.';
+
+  @override
+  String get flatmateAdd => 'Hinzufügen';
+
+  @override
+  String joinFlatName(String flat) {
+    return 'Du trittst $flat bei';
+  }
+
+  @override
+  String get joinWhoAreYou => 'Wer bist du?';
+
+  @override
+  String get joinSomeoneNew => 'Jemand Neues';
+
+  @override
+  String get joinPickYourself => 'Wähl deinen Namen oder Jemand Neues.';
+
+  @override
+  String get joinAlreadyJoined =>
+      'Mit diesem Namen ist schon jemand beigetreten. Wähl nochmal.';
+
+  @override
+  String get memberNotJoined => 'Noch nicht beigetreten';
+
+  @override
+  String get addFlatmate => 'Mitbewohner hinzufügen';
+
+  @override
+  String flatmateAdded(String name) {
+    return '$name hinzugefügt. Schick den Einladungscode.';
+  }
 }

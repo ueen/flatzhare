@@ -281,5 +281,17 @@
   "todoMetaWithAge": "{who}, {age}",
   "todoMetaAddedAge": "Hinzugefügt {age}",
   "todoReorderHint": "Lange drücken zum Verschieben",
-  "todoMoveOnlyInGroup": "Prioritäten bleiben oben. Tippe aufs !-Symbol, um das zu ändern."
+  "todoMoveOnlyInGroup": "Prioritäten bleiben oben. Tippe aufs !-Symbol, um das zu ändern.",
+  "flatmatesLabel": "Wer wohnt noch hier?",
+  "flatmatesHint": "Name einer Mitbewohnerin oder eines Mitbewohners",
+  "flatmatesHelper": "Sie zählen bei Geld und Putzplan gleich mit und wählen beim Beitreten ihren Namen.",
+  "flatmateAdd": "Hinzufügen",
+  "joinFlatName": "Du trittst {flat} bei",
+  "joinWhoAreYou": "Wer bist du?",
+  "joinSomeoneNew": "Jemand Neues",
+  "joinPickYourself": "Wähl deinen Namen oder Jemand Neues.",
+  "joinAlreadyJoined": "Mit diesem Namen ist schon jemand beigetreten. Wähl nochmal.",
+  "memberNotJoined": "Noch nicht beigetreten",
+  "addFlatmate": "Mitbewohner hinzufügen",
+  "flatmateAdded": "{name} hinzugefügt. Schick den Einladungscode."
 }

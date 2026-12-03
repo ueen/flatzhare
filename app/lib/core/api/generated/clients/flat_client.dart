@@ -11,6 +11,8 @@ import '../models/flat.dart';
 import '../models/flat_code.dart';
 import '../models/flat_state.dart';
 import '../models/join_flat_request.dart';
+import '../models/join_preview.dart';
+import '../models/join_preview_request.dart';
 import '../models/session.dart';
 import '../models/update_flat_request.dart';
 
@@ -31,15 +33,26 @@ abstract class FlatClient {
   /// Create a flat.
   ///
   /// Creates a flat with a code from reserveFlatCode and makes the caller its first member.
+  /// `flatmates` adds the other flatmates by name; they count as members right away and can.
+  /// pick themselves when they open the invite (see previewJoin).
   /// The reservation is used up. An expired or unknown reservation answers 409 `code_expired`;.
   /// reserve a new code and show it before retrying.
   @POST('/flats')
   Future<Session> createFlat({@Body() required CreateFlatRequest body});
 
+  /// The flat behind a code, before joining.
+  ///
+  /// The flat's name and the flatmates who were added by name but haven't joined yet, so the.
+  /// newcomer can pick themselves. Rate-limited per IP.
+  @POST('/flats/join/preview')
+  Future<JoinPreview> previewJoin({@Body() required JoinPreviewRequest body});
+
   /// Join a flat with its flat code.
   ///
-  /// Joins the flat that owns `code` (4 words, case-insensitive, any separator) under a display name.
-  /// Rate-limited per IP and per flat.
+  /// Joins the flat that owns `code` (4 words, case-insensitive, any separator), either as a new.
+  /// member (`member_name`) or as a flatmate who was added by name and hasn't joined yet.
+  /// (`member_id` from previewJoin; `member_name` then optionally renames them). Claiming a.
+  /// member that already joined answers 409 `already_joined`. Rate-limited per IP and per flat.
   @POST('/flats/join')
   Future<Session> joinFlat({@Body() required JoinFlatRequest body});
 

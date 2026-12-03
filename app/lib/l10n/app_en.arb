@@ -814,5 +814,31 @@
     }
   },
   "todoReorderHint": "Long-press to move",
-  "todoMoveOnlyInGroup": "Priority items stay on top. Tap the ! icon to change that."
+  "todoMoveOnlyInGroup": "Priority items stay on top. Tap the ! icon to change that.",
+  "flatmatesLabel": "Who else lives here?",
+  "flatmatesHint": "A flatmate's name",
+  "flatmatesHelper": "They count in money and cleaning right away, and pick their name when they join.",
+  "flatmateAdd": "Add",
+  "joinFlatName": "You're joining {flat}",
+  "@joinFlatName": {
+    "placeholders": {
+      "flat": {
+        "type": "String"
+      }
+    }
+  },
+  "joinWhoAreYou": "Who are you?",
+  "joinSomeoneNew": "Someone new",
+  "joinPickYourself": "Pick your name, or Someone new.",
+  "joinAlreadyJoined": "Someone already joined with that name. Pick again.",
+  "memberNotJoined": "Hasn't joined yet",
+  "addFlatmate": "Add flatmate",
+  "flatmateAdded": "{name} added. Send them the invitation code.",
+  "@flatmateAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

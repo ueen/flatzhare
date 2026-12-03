@@ -10,7 +10,8 @@ import '../../flat/domain/flat_code.dart';
 import 'onboarding_form.dart';
 
 /// Shows the 4-word code the server picked (read-only, it is the invite) and
-/// asks for a display name for the flat and the user's name.
+/// asks for a display name for the flat, the user's name and, optionally, the
+/// other flatmates' names (they pick their name when they join).
 class CreateFlatScreen extends ConsumerStatefulWidget {
   const CreateFlatScreen({super.key});
 
@@ -22,6 +23,8 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _memberName = TextEditingController();
+  final _flatmate = TextEditingController();
+  final _flatmates = <String>[];
   bool _busy = false;
 
   /// The reserved code, `null` while loading or after an error.
@@ -38,7 +41,21 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
   void dispose() {
     _name.dispose();
     _memberName.dispose();
+    _flatmate.dispose();
     super.dispose();
+  }
+
+  /// Moves the typed name into the list; duplicates are ignored.
+  void _addFlatmate() {
+    final name = _flatmate.text.trim();
+    if (name.isEmpty) return;
+    setState(() {
+      final taken = _flatmates.any(
+        (n) => n.toLowerCase() == name.toLowerCase(),
+      );
+      if (!taken) _flatmates.add(name);
+      _flatmate.clear();
+    });
   }
 
   Future<void> _reserve() async {
@@ -57,6 +74,8 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
   Future<void> _submit() async {
     final code = _code;
     if (code == null || !_form.currentState!.validate()) return;
+    // A name still in the field counts too.
+    _addFlatmate();
     setState(() => _busy = true);
     try {
       // On success the router moves on to the invite screen.
@@ -66,6 +85,7 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
             code: code,
             name: _name.text.trim(),
             memberName: _memberName.text.trim(),
+            flatmates: List.of(_flatmates),
           );
     } on Object catch (e) {
       if (!mounted) return;
@@ -108,14 +128,19 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
           controller: _memberName,
           maxLength: 40,
           textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.done,
+          textInputAction: TextInputAction.next,
           autofillHints: const [AutofillHints.givenName],
           decoration: InputDecoration(
             labelText: l.yourNameLabel,
             hintText: l.yourNameHint,
           ),
           validator: (v) => requiredText(v, l.fieldRequired),
-          onFieldSubmitted: (_) => _submit(),
+        ),
+        _FlatmatesField(
+          controller: _flatmate,
+          names: _flatmates,
+          onAdd: _addFlatmate,
+          onRemove: (name) => setState(() => _flatmates.remove(name)),
         ),
       ],
     );
@@ -199,6 +224,63 @@ class _CodeCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Names of the other flatmates: type a name, Enter or the + button adds it
+/// as a chip.
+class _FlatmatesField extends StatelessWidget {
+  const _FlatmatesField({
+    required this.controller,
+    required this.names,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  final TextEditingController controller;
+  final List<String> names;
+  final VoidCallback onAdd;
+  final ValueChanged<String> onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          controller: controller,
+          maxLength: 40,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+          decoration: InputDecoration(
+            labelText: l.flatmatesLabel,
+            hintText: l.flatmatesHint,
+            helperText: l.flatmatesHelper,
+            helperMaxLines: 3,
+            suffixIcon: IconButton(
+              tooltip: l.flatmateAdd,
+              icon: const Icon(Icons.add),
+              onPressed: onAdd,
+            ),
+          ),
+          // Keep the keyboard open for the next name.
+          onSubmitted: (_) => onAdd(),
+          onEditingComplete: () {},
+        ),
+        if (names.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final name in names)
+                InputChip(label: Text(name), onDeleted: () => onRemove(name)),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

@@ -11,6 +11,9 @@ _CreateFlatRequest _$CreateFlatRequestFromJson(Map<String, dynamic> json) =>
       code: json['code'] as String,
       name: json['name'] as String,
       memberName: json['member_name'] as String,
+      flatmates: (json['flatmates'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList(),
     );
 
 Map<String, dynamic> _$CreateFlatRequestToJson(_CreateFlatRequest instance) =>
@@ -18,4 +21,5 @@ Map<String, dynamic> _$CreateFlatRequestToJson(_CreateFlatRequest instance) =>
       'code': instance.code,
       'name': instance.name,
       'member_name': instance.memberName,
+      'flatmates': instance.flatmates,
     };

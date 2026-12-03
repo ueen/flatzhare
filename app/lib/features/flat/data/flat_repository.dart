@@ -25,27 +25,45 @@ class FlatRepository {
       _guard(() => _api.flat.reserveFlatCode());
 
   /// Creates a flat with a [code] from [reserveCode] and a display [name].
+  /// [flatmates] are added by name; they pick themselves when they join.
   /// An expired reservation throws a conflict with code `code_expired`.
   Future<FlatState> create({
     required String code,
     required String name,
     required String memberName,
+    List<String> flatmates = const [],
   }) async {
     final session = await _guard(
       () => _api.flat.createFlat(
-        body: CreateFlatRequest(code: code, name: name, memberName: memberName),
+        body: CreateFlatRequest(
+          code: code,
+          name: name,
+          memberName: memberName,
+          flatmates: flatmates.isEmpty ? null : flatmates,
+        ),
       ),
     );
     return _start(session);
   }
 
+  /// The flat's name and the flatmates who haven't joined yet.
+  Future<JoinPreview> previewJoin(String code) =>
+      _guard(() => _api.flat.previewJoin(body: JoinPreviewRequest(code: code)));
+
+  /// Joins as the flatmate [memberId] (from [previewJoin]) or, without it, as
+  /// someone new called [memberName].
   Future<FlatState> join({
     required String code,
-    required String memberName,
+    String? memberName,
+    String? memberId,
   }) async {
     final session = await _guard(
       () => _api.flat.joinFlat(
-        body: JoinFlatRequest(code: code, memberName: memberName),
+        body: JoinFlatRequest(
+          code: code,
+          memberName: memberName,
+          memberId: memberId,
+        ),
       ),
     );
     return _start(session);
@@ -78,6 +96,10 @@ class FlatRepository {
       ifMatch: '$version',
     ),
   );
+
+  /// Adds a flatmate by name who doesn't have the app yet.
+  Future<Member> addMember(String name) =>
+      _guard(() => _api.members.addMember(body: AddMemberRequest(name: name)));
 
   Future<void> removeMember(String memberId) =>
       _guard(() => _api.members.removeMember(memberId: memberId));

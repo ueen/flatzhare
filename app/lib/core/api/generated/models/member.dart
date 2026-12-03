@@ -18,6 +18,11 @@ abstract class Member with _$Member {
     required MemberStatus status,
     @JsonKey(name: 'away_from') required NullableDate awayFrom,
     @JsonKey(name: 'away_until') required NullableDate awayUntil,
+
+    /// False for a flatmate added by name who hasn't opened the invite yet.
+    required bool joined,
+
+    /// When the member was added to the flat.
     @JsonKey(name: 'joined_at') required DateTime joinedAt,
     @JsonKey(name: 'updated_at') required DateTime updatedAt,
     required int version,

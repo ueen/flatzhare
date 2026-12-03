@@ -305,6 +305,112 @@ final class ApiTest extends TestCase
         self::assertError(self::call('POST', '/v1/flats/join', ['code' => $code, 'member_name' => 'Guest 6']), 429, 'rate_limited');
     }
 
+    /**
+     * Name => joined, sorted by name (members added in the same second have no fixed order).
+     *
+     * @param list<array<string, mixed>> $members
+     * @return array<string, bool>
+     */
+    private static function joinedByName(array $members): array
+    {
+        $out = array_column($members, 'joined', 'name');
+        ksort($out);
+
+        return $out;
+    }
+
+    public function testFlatmatesAddedAtCreationCanBeClaimed(): void
+    {
+        $res = self::call('POST', '/v1/flats', [
+            'code' => self::reserveCode(),
+            'name' => 'Sunny Side',
+            'member_name' => 'Anna',
+            'flatmates' => ['Jonas', ' Mia ', 'jonas', 'anna'],
+        ]);
+        self::assertMatches('Session', $res, 201);
+        self::assertIsArray($res['body']);
+        $members = $res['body']['state']['members'];
+        // Duplicates and the creator's own name are dropped; everyone counts as present.
+        self::assertSame(['Anna' => true, 'Jonas' => false, 'Mia' => false], self::joinedByName($members));
+        self::assertSame(['present', 'present', 'present'], array_column($members, 'status'));
+        $code = $res['body']['state']['flat']['code'];
+
+        $preview = self::call('POST', '/v1/flats/join/preview', ['code' => strtoupper($code)]);
+        self::assertMatches('JoinPreview', $preview, 200);
+        self::assertIsArray($preview['body']);
+        self::assertSame('Sunny Side', $preview['body']['flat_name']);
+        self::assertSame(['Jonas', 'Mia'], array_column($preview['body']['open_members'], 'name'));
+        $jonasId = $preview['body']['open_members'][0]['id'];
+
+        // Jonas claims his member: same id, now joined, signed in with the new token.
+        $joined = self::call('POST', '/v1/flats/join', ['code' => $code, 'member_id' => $jonasId]);
+        self::assertMatches('Session', $joined, 200);
+        self::assertIsArray($joined['body']);
+        self::assertSame($jonasId, $joined['body']['state']['me_id']);
+        self::assertCount(3, $joined['body']['state']['members']);
+        $me = self::call('GET', '/v1/flat', null, $joined['body']['token']);
+        self::assertIsArray($me['body']);
+        self::assertSame($jonasId, $me['body']['me_id']);
+
+        // He's no longer open, and nobody can take his place again.
+        $preview = self::call('POST', '/v1/flats/join/preview', ['code' => $code]);
+        self::assertIsArray($preview['body']);
+        self::assertSame(['Mia'], array_column($preview['body']['open_members'], 'name'));
+        self::assertError(self::call('POST', '/v1/flats/join', ['code' => $code, 'member_id' => $jonasId]), 409, 'already_joined');
+
+        // Claiming can fix the name at the same time.
+        $mia = self::call('POST', '/v1/flats/join', ['code' => $code, 'member_id' => $preview['body']['open_members'][0]['id'], 'member_name' => 'Mia R.']);
+        self::assertMatches('Session', $mia, 200);
+        self::assertIsArray($mia['body']);
+        self::assertSame(['Anna' => true, 'Jonas' => true, 'Mia R.' => true], self::joinedByName($mia['body']['state']['members']));
+    }
+
+    public function testAnyMemberCanAddAFlatmate(): void
+    {
+        $anna = self::createFlat();
+        $res = self::call('POST', '/v1/members', ['name' => 'Lea'], $anna['token']);
+        self::assertMatches('Member', $res, 201);
+        self::assertIsArray($res['body']);
+        self::assertSame('Lea', $res['body']['name']);
+        self::assertFalse($res['body']['joined']);
+        self::assertError(self::call('POST', '/v1/members', ['name' => ' '], $anna['token']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/members', ['name' => 'Lea']), 401, 'unauthorized');
+
+        $flat = self::call('GET', '/v1/flat', null, $anna['token']);
+        self::assertIsArray($flat['body']);
+        self::assertSame(['Anna' => true, 'Lea' => false], self::joinedByName($flat['body']['members']));
+
+        // Someone new can still join under their own name.
+        $guest = self::join($anna['state']['flat']['code'], 'Tom');
+        self::assertSame(['Anna' => true, 'Lea' => false, 'Tom' => true], self::joinedByName($guest['state']['members']));
+    }
+
+    public function testFlatmatesCantSignInBeforeTheyJoin(): void
+    {
+        $anna = self::createFlat();
+        $lea = self::call('POST', '/v1/members', ['name' => 'Lea'], $anna['token']);
+        self::assertIsArray($lea['body']);
+        $stmt = self::pdo()->prepare('SELECT token_hash, claimed_at FROM members WHERE id = ?');
+        $stmt->execute([$lea['body']['id']]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        self::assertIsArray($row);
+        self::assertNull($row['claimed_at']);
+        self::assertSame(64, strlen((string) $row['token_hash']));
+    }
+
+    public function testJoinPreviewErrors(): void
+    {
+        self::assertError(self::call('POST', '/v1/flats/join/preview', ['code' => 'nope']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats/join/preview', ['code' => 'acid-acid-acid-acid']), 404, 'not_found');
+        $other = self::createFlat();
+        $foreign = self::call('POST', '/v1/members', ['name' => 'Lea'], $other['token']);
+        self::assertIsArray($foreign['body']);
+        // A member id from another flat can't be claimed with this flat's code.
+        $code = self::createFlat()['state']['flat']['code'];
+        self::assertError(self::call('POST', '/v1/flats/join', ['code' => $code, 'member_id' => $foreign['body']['id']]), 404, 'not_found');
+        self::assertError(self::call('POST', '/v1/flats/join', ['code' => $code]), 422, 'validation_failed');
+    }
+
     public function testTokenIsRequired(): void
     {
         self::assertError(self::call('GET', '/v1/flat'), 401, 'unauthorized');

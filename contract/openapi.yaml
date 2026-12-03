@@ -97,6 +97,8 @@ paths:
       summary: Create a flat
       description: |
         Creates a flat with a code from reserveFlatCode and makes the caller its first member.
+        `flatmates` adds the other flatmates by name; they count as members right away and can
+        pick themselves when they open the invite (see previewJoin).
         The reservation is used up. An expired or unknown reservation answers 409 `code_expired`;
         reserve a new code and show it before retrying.
       security: []
@@ -122,14 +124,47 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /flats/join/preview:
+    post:
+      tags: [flat]
+      operationId: previewJoin
+      summary: The flat behind a code, before joining
+      description: |
+        The flat's name and the flatmates who were added by name but haven't joined yet, so the
+        newcomer can pick themselves. Rate-limited per IP.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinPreviewRequest'
+      responses:
+        '200':
+          description: The flat and its open places.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinPreview'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /flats/join:
     post:
       tags: [flat]
       operationId: joinFlat
       summary: Join a flat with its flat code
       description: |
-        Joins the flat that owns `code` (4 words, case-insensitive, any separator) under a display name.
-        Rate-limited per IP and per flat.
+        Joins the flat that owns `code` (4 words, case-insensitive, any separator), either as a new
+        member (`member_name`) or as a flatmate who was added by name and hasn't joined yet
+        (`member_id` from previewJoin; `member_name` then optionally renames them). Claiming a
+        member that already joined answers 409 `already_joined`. Rate-limited per IP and per flat.
       security: []
       requestBody:
         required: true
@@ -146,6 +181,12 @@ paths:
                 $ref: '#/components/schemas/Session'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: The flatmate already joined (`already_joined`) or the flat is full (`flat_full`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
         '422':
           $ref: '#/components/responses/ValidationFailed'
         '426':
@@ -215,6 +256,41 @@ paths:
                 $ref: '#/components/schemas/FlatCode'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /members:
+    post:
+      tags: [members]
+      operationId: addMember
+      summary: Add a flatmate by name
+      description: |
+        Adds a flatmate who doesn't have the app yet. They count as a present member right away
+        (splits, cleaning) and can claim this member when they join. A flat has at most 30
+        members (409 `flat_full`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddMemberRequest'
+      responses:
+        '201':
+          description: The new member.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: The flat is full (`flat_full`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/UpdateRequired'
 
@@ -1204,7 +1280,7 @@ components:
 
     Member:
       type: object
-      required: [id, name, status, away_from, away_until, joined_at, updated_at, version]
+      required: [id, name, status, away_from, away_until, joined, joined_at, updated_at, version]
       properties:
         id:
           type: string
@@ -1216,7 +1292,11 @@ components:
           $ref: '#/components/schemas/NullableDate'
         away_until:
           $ref: '#/components/schemas/NullableDate'
+        joined:
+          type: boolean
+          description: False for a flatmate added by name who hasn't opened the invite yet.
         joined_at:
+          description: When the member was added to the flat.
           type: string
           format: date-time
         updated_at:
@@ -1285,6 +1365,14 @@ components:
           type: string
           minLength: 1
           maxLength: 40
+        flatmates:
+          type: array
+          maxItems: 29
+          description: Names of the other flatmates; they join later by picking their name.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 40
 
     UpdateFlatRequest:
       type: object
@@ -1297,12 +1385,53 @@ components:
 
     JoinFlatRequest:
       type: object
-      required: [code, member_name]
+      required: [code]
       properties:
         code:
           type: string
           description: 4 words; case and separators (space, hyphen, dot) don't matter.
+        member_id:
+          type: string
+          description: Join as this flatmate (one of JoinPreview.open_members).
         member_name:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: Required without member_id.
+
+    JoinPreviewRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+
+    JoinPreview:
+      type: object
+      required: [flat_name, open_members]
+      properties:
+        flat_name:
+          type: string
+        open_members:
+          type: array
+          description: Flatmates added by name who haven't joined yet, by name.
+          items:
+            $ref: '#/components/schemas/OpenMember'
+
+    OpenMember:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+
+    AddMemberRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
           type: string
           minLength: 1
           maxLength: 40

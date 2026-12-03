@@ -36,19 +36,37 @@ class SessionController extends AsyncNotifier<FlatState?> {
     required String code,
     required String name,
     required String memberName,
+    List<String> flatmates = const [],
   }) async {
     final next = await _repo.create(
       code: code,
       name: name,
       memberName: memberName,
+      flatmates: flatmates,
     );
     state = AsyncData(next);
   }
 
-  Future<void> join({required String code, required String memberName}) async {
-    final next = await _repo.join(code: code, memberName: memberName);
+  /// Joins as the flatmate [memberId] or as someone new called [memberName].
+  Future<void> join({
+    required String code,
+    String? memberName,
+    String? memberId,
+  }) async {
+    final next = await _repo.join(
+      code: code,
+      memberName: memberName,
+      memberId: memberId,
+    );
     state = AsyncData(next);
   }
+
+  /// Adds a flatmate by name; they count in splits and cleaning right away.
+  Future<void> addMember(String name) => _run(() async {
+    final member = await _repo.addMember(name);
+    final current = _current!;
+    await _apply(current.copyWith(members: [...current.members, member]));
+  });
 
   /// Reloads from the API. Errors are thrown to the caller; the current state stays.
   Future<void> refresh() => _run(() async {

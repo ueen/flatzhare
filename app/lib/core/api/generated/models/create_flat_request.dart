@@ -16,6 +16,9 @@ abstract class CreateFlatRequest with _$CreateFlatRequest {
     /// The flat's display name.
     required String name,
     @JsonKey(name: 'member_name') required String memberName,
+
+    /// Names of the other flatmates; they join later by picking their name.
+    List<String>? flatmates,
   }) = _CreateFlatRequest;
 
   factory CreateFlatRequest.fromJson(Map<String, Object?> json) =>

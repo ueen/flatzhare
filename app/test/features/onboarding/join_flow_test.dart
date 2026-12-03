@@ -1,5 +1,6 @@
 import 'package:flatzhare/app.dart';
 import 'package:flatzhare/core/api/api_exception.dart';
+import 'package:flatzhare/core/api/generated/export.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +14,9 @@ void main() {
   setUp(() {
     repo = MockFlatRepository();
     when(() => repo.hasSession()).thenAnswer((_) async => false);
+    when(
+      () => repo.previewJoin(any()),
+    ).thenAnswer((_) async => joinPreview('Sunny Side'));
   });
 
   Future<void> pumpApp(WidgetTester tester) async {
@@ -23,6 +27,12 @@ void main() {
         child: const FlatzhareApp(),
       ),
     );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openJoin(WidgetTester tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Join with an invitation code'));
     await tester.pumpAndSettle();
   }
 
@@ -66,6 +76,9 @@ void main() {
         memberName: any(named: 'memberName'),
       ),
     ).thenThrow(const ApiException(ApiErrorKind.notFound));
+    when(
+      () => repo.previewJoin(any()),
+    ).thenThrow(const ApiException(ApiErrorKind.notFound));
 
     await pumpApp(tester);
     await tester.tap(find.text('Join with an invitation code'));
@@ -93,5 +106,90 @@ void main() {
       find.text('No flat with this code. Check the four words.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets(
+    'the invite shows who hasn\'t joined yet; picking a name claims it',
+    (tester) async {
+      when(() => repo.previewJoin('tulip-otter-maple-crane')).thenAnswer(
+        (_) async => joinPreview('Sunny Side', [
+          const OpenMember(id: 'm2', name: 'Jonas'),
+          const OpenMember(id: 'm3', name: 'Mia'),
+        ]),
+      );
+      when(
+        () => repo.join(code: 'tulip-otter-maple-crane', memberId: 'm3'),
+      ).thenAnswer((_) async => flatState());
+
+      await openJoin(tester);
+      await tester.enterText(
+        find.byType(TextFormField).at(0),
+        'tulip otter maple crane',
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+
+      expect(find.text("You're joining Sunny Side"), findsOneWidget);
+      expect(find.text('Who are you?'), findsOneWidget);
+      // No name field until "Someone new" is picked.
+      expect(find.byType(TextFormField), findsOneWidget);
+
+      await tester.tap(find.text('Join flat'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pick your name, or Someone new.'), findsOneWidget);
+
+      await tester.tap(find.text('Someone new'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextFormField), findsNWidgets(2));
+
+      await tester.tap(find.text('Mia'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextFormField), findsOneWidget);
+      await tester.tap(find.text('Join flat'));
+      await tester.pumpAndSettle();
+
+      verify(
+        () => repo.join(code: 'tulip-otter-maple-crane', memberId: 'm3'),
+      ).called(1);
+      expect(find.byType(NavigationBar), findsOneWidget);
+    },
+  );
+
+  testWidgets('a name taken meanwhile asks to pick again', (tester) async {
+    var open = [
+      const OpenMember(id: 'm2', name: 'Jonas'),
+      const OpenMember(id: 'm3', name: 'Mia'),
+    ];
+    when(
+      () => repo.previewJoin(any()),
+    ).thenAnswer((_) async => joinPreview('Sunny Side', open));
+    when(
+      () => repo.join(
+        code: any(named: 'code'),
+        memberId: 'm3',
+      ),
+    ).thenAnswer((_) async {
+      open = [const OpenMember(id: 'm2', name: 'Jonas')];
+      throw const ApiException(ApiErrorKind.conflict, code: 'already_joined');
+    });
+
+    await openJoin(tester);
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'tulip-otter-maple-crane',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mia'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Join flat'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Someone already joined with that name. Pick again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Mia'), findsNothing);
+    expect(find.text('Jonas'), findsOneWidget);
   });
 }

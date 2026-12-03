@@ -31,11 +31,14 @@ void main() {
   /// The button sits below the fields; scroll to it first.
   Future<void> tapCreate(WidgetTester tester) async {
     final button = find.widgetWithText(FilledButton, 'Create flat');
+    // The list builds lazily: scroll it in, then all the way into view.
     await tester.scrollUntilVisible(
       button,
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
     await tester.tap(button);
     await tester.pumpAndSettle();
   }
@@ -114,6 +117,60 @@ void main() {
 
     expect(find.textContaining('That code ran out'), findsOneWidget);
     expect(find.text('acorn-bagel-cider-dodge'), findsOneWidget);
+  });
+
+  testWidgets('flatmates are added as chips and sent with the flat', (
+    tester,
+  ) async {
+    when(
+      () => repo.reserveCode(),
+    ).thenAnswer((_) async => reservation('tulip-otter-maple-crane'));
+    when(
+      () => repo.create(
+        code: any(named: 'code'),
+        name: any(named: 'name'),
+        memberName: any(named: 'memberName'),
+        flatmates: any(named: 'flatmates'),
+      ),
+    ).thenAnswer((_) async => flatState());
+
+    await openCreate(tester);
+    await tester.enterText(find.byType(TextFormField).at(0), 'Home');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Anna');
+    final flatmate = find.widgetWithText(TextField, 'Who else lives here?');
+    await tester.enterText(flatmate, ' Jonas ');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    // The same name twice (any case) stays one chip.
+    await tester.enterText(flatmate, 'jonas');
+    await tester.tap(find.byTooltip('Add'));
+    await tester.pumpAndSettle();
+    await tester.enterText(flatmate, 'Mia');
+    await tester.tap(find.byTooltip('Add'));
+    await tester.pumpAndSettle();
+    await tester.enterText(flatmate, 'Lea');
+    await tester.tap(find.byTooltip('Add'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(InputChip, 'Jonas'), findsOneWidget);
+
+    // Remove Lea again.
+    tester
+        .widget<InputChip>(find.widgetWithText(InputChip, 'Lea'))
+        .onDeleted!();
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(InputChip, 'Lea'), findsNothing);
+    // A name still in the field is added on Create.
+    await tester.enterText(flatmate, 'Sam');
+    await tapCreate(tester);
+
+    verify(
+      () => repo.create(
+        code: 'tulip-otter-maple-crane',
+        name: 'Home',
+        memberName: 'Anna',
+        flatmates: ['Jonas', 'Mia', 'Sam'],
+      ),
+    ).called(1);
   });
 
   testWidgets('no server: the error shows and Create stays disabled', (

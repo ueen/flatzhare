@@ -1071,4 +1071,46 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get todoMoveOnlyInGroup =>
       'Priority items stay on top. Tap the ! icon to change that.';
+
+  @override
+  String get flatmatesLabel => 'Who else lives here?';
+
+  @override
+  String get flatmatesHint => 'A flatmate\'s name';
+
+  @override
+  String get flatmatesHelper =>
+      'They count in money and cleaning right away, and pick their name when they join.';
+
+  @override
+  String get flatmateAdd => 'Add';
+
+  @override
+  String joinFlatName(String flat) {
+    return 'You\'re joining $flat';
+  }
+
+  @override
+  String get joinWhoAreYou => 'Who are you?';
+
+  @override
+  String get joinSomeoneNew => 'Someone new';
+
+  @override
+  String get joinPickYourself => 'Pick your name, or Someone new.';
+
+  @override
+  String get joinAlreadyJoined =>
+      'Someone already joined with that name. Pick again.';
+
+  @override
+  String get memberNotJoined => 'Hasn\'t joined yet';
+
+  @override
+  String get addFlatmate => 'Add flatmate';
+
+  @override
+  String flatmateAdded(String name) {
+    return '$name added. Send them the invitation code.';
+  }
 }

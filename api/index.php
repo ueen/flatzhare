@@ -565,6 +565,13 @@ function migrations(): array
             // To-dos moved by hand keep their place (ISO date-time with milliseconds); others bump weekly.
             'ALTER TABLE todos ADD COLUMN sort_at VARCHAR(24) NULL',
         ],
+        7 => [
+            // Flatmates can be added by name before they have the app. Until someone claims such a
+            // member (joins as them), claimed_at is NULL and token_hash is the hash of a token
+            // nobody was given, so it can't sign in.
+            'ALTER TABLE members ADD COLUMN claimed_at VARCHAR(20) NULL',
+            'UPDATE members SET claimed_at = joined_at',
+        ],
     ];
 }
 
@@ -909,10 +916,68 @@ function member_json(array $row): array
         'status' => as_string($row['status']),
         'away_from' => $row['away_from'] === null ? null : as_string($row['away_from']),
         'away_until' => $row['away_until'] === null ? null : as_string($row['away_until']),
+        'joined' => ($row['claimed_at'] ?? null) !== null,
         'joined_at' => as_string($row['joined_at']),
         'updated_at' => as_string($row['updated_at']),
         'version' => as_int($row['version']),
     ];
+}
+
+/** Active members a flat may have; keeps a leaked code from filling a flat with junk. */
+const MAX_MEMBERS = 30;
+
+/** Throws when $adding more members would go over MAX_MEMBERS. */
+function check_member_room(Db $db, string $flatId, int $adding = 1): void
+{
+    $count = as_int($db->one('SELECT COUNT(*) AS n FROM members WHERE flat_id = ? AND removed_at IS NULL', [$flatId])['n'] ?? 0);
+    if ($count + $adding > MAX_MEMBERS) {
+        throw new ApiError(409, 'flat_full', 'A flat can have at most ' . MAX_MEMBERS . ' members.');
+    }
+}
+
+/**
+ * Adds a flatmate by name who hasn't joined yet. They get a token hash nobody holds, so they
+ * can't sign in until they claim the member through the invite.
+ */
+function insert_unclaimed_member(Db $db, string $flatId, string $name, string $now): string
+{
+    $id = ulid();
+    $db->run(
+        'INSERT INTO members (id, flat_id, name, token_hash, joined_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [$id, $flatId, $name, token_hash(new_token()), $now, $now],
+    );
+
+    return $id;
+}
+
+/**
+ * Optional list of flatmate names, e.g. from the create form. Duplicates (ignoring case) and
+ * $except (the creator's own name) are dropped.
+ *
+ * @param array<string, mixed> $body
+ * @return list<string>
+ */
+function body_names(array $body, string $field, ?string $except = null): array
+{
+    $raw = $body[$field] ?? null;
+    if ($raw === null) {
+        return [];
+    }
+    if (!is_array($raw) || !array_is_list($raw) || count($raw) >= MAX_MEMBERS) {
+        throw invalid($field, "$field must be a list of fewer than " . MAX_MEMBERS . ' names.');
+    }
+    $seen = $except === null ? [] : [mb_strtolower($except) => true];
+    $names = [];
+    foreach ($raw as $value) {
+        $name = (string) body_name(['name' => $value], 'name', 40, true);
+        $key = mb_strtolower($name);
+        if (!isset($seen[$key])) {
+            $seen[$key] = true;
+            $names[] = $name;
+        }
+    }
+
+    return $names;
 }
 
 /**
@@ -1018,12 +1083,13 @@ function create_flat(Ctx $ctx): Response
     }
     $flatName = (string) body_name($body, 'name', 40, true);
     $memberName = (string) body_name($body, 'member_name', 40, true);
+    $flatmates = body_names($body, 'flatmates', $memberName);
     if (!rate_limit($ctx->db, 'create-ip:' . $ctx->req->ip, $ctx->config->createLimitIp, 3600)) {
         throw too_many();
     }
 
     $token = new_token();
-    [$flatId, $memberId] = $ctx->db->tx(static function () use ($ctx, $code, $flatName, $memberName, $token): array {
+    [$flatId, $memberId] = $ctx->db->tx(static function () use ($ctx, $code, $flatName, $memberName, $flatmates, $token): array {
         $db = $ctx->db;
         // Only codes the server reserved are accepted, and each reservation works once.
         $used = $db->run('DELETE FROM code_reservations WHERE code = ? AND expires_at >= ?', [$code, time()]);
@@ -1035,10 +1101,14 @@ function create_flat(Ctx $ctx): Response
         $memberId = ulid();
         $db->run('INSERT INTO flats (id, name, code, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', [$flatId, $flatName, $code, $now, $now]);
         $db->run(
-            'INSERT INTO members (id, flat_id, name, token_hash, joined_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-            [$memberId, $flatId, $memberName, token_hash($token), $now, $now],
+            'INSERT INTO members (id, flat_id, name, token_hash, joined_at, claimed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [$memberId, $flatId, $memberName, token_hash($token), $now, $now, $now],
         );
         audit($db, $flatId, $memberId, 'flat.create', 'flat', $flatId, ['name' => $flatName]);
+        foreach ($flatmates as $name) {
+            $id = insert_unclaimed_member($db, $flatId, $name, $now);
+            audit($db, $flatId, $memberId, 'member.add', 'member', $id, ['name' => $name]);
+        }
 
         return [$flatId, $memberId];
     });
@@ -1046,10 +1116,15 @@ function create_flat(Ctx $ctx): Response
     return new Response(201, ['token' => $token, 'state' => flat_state($ctx, $flatId, $memberId)]);
 }
 
-function join_flat(Ctx $ctx): Response
+/**
+ * The flat behind a code, for the join endpoints. Rate-limited per IP under $limitKey.
+ *
+ * @param array<string, mixed> $body
+ * @return array<string, mixed> the flat row
+ */
+function flat_for_code(Ctx $ctx, array $body, string $limitKey): array
 {
-    $body = $ctx->req->json();
-    if (!rate_limit($ctx->db, 'join-ip:' . $ctx->req->ip, $ctx->config->joinLimitIp, 3600)) {
+    if (!rate_limit($ctx->db, $limitKey . ':' . $ctx->req->ip, $ctx->config->joinLimitIp, 3600)) {
         throw too_many();
     }
     $rawCode = $body['code'] ?? null;
@@ -1057,30 +1132,117 @@ function join_flat(Ctx $ctx): Response
     if ($code === null) {
         throw invalid('code', 'The flat code is 4 words, e.g. tulip-otter-maple-crane.');
     }
-    $memberName = (string) body_name($body, 'member_name', 40, true);
-
-    $flat = $ctx->db->one('SELECT id FROM flats WHERE code = ?', [$code]);
+    $flat = $ctx->db->one('SELECT * FROM flats WHERE code = ?', [$code]);
     if ($flat === null) {
         throw new ApiError(404, 'not_found', 'No flat has this code. Check the words or ask for a new invite.');
     }
+
+    return $flat;
+}
+
+/**
+ * What a new device sees before joining: the flat's name and the flatmates who were added by
+ * name but haven't joined yet, so the newcomer can pick themselves. The code alone lets anyone
+ * join, so these names are no more exposed than the flat itself.
+ */
+function join_preview(Ctx $ctx): Response
+{
+    $flat = flat_for_code($ctx, $ctx->req->json(), 'preview-ip');
+    $open = $ctx->db->all(
+        'SELECT id, name FROM members WHERE flat_id = ? AND removed_at IS NULL AND claimed_at IS NULL ORDER BY name, id',
+        [$flat['id']],
+    );
+
+    return new Response(200, [
+        'flat_name' => as_string($flat['name']),
+        'open_members' => array_map(static fn(array $m): array => ['id' => as_string($m['id']), 'name' => as_string($m['name'])], $open),
+    ]);
+}
+
+/**
+ * Joins under a new name (`member_name`) or as a flatmate who was added by name and hasn't
+ * joined yet (`member_id`, from join_preview). Claiming keeps that member's history, shares and
+ * cleaning tasks; a member that already joined can't be claimed again.
+ */
+function join_flat(Ctx $ctx): Response
+{
+    $body = $ctx->req->json();
+    $flat = flat_for_code($ctx, $body, 'join-ip');
     $flatId = as_string($flat['id']);
+    $claimId = $body['member_id'] ?? null;
+    if ($claimId !== null && !is_string($claimId)) {
+        throw invalid('member_id', 'member_id must be a string.');
+    }
+    $memberName = body_name($body, 'member_name', 40, $claimId === null);
     if (!rate_limit($ctx->db, 'join-flat:' . $flatId, $ctx->config->joinLimitFlat, 3600)) {
         throw too_many();
     }
 
     $token = new_token();
-    $memberId = ulid();
-    $ctx->db->tx(static function () use ($ctx, $flatId, $memberId, $memberName, $token): void {
+    $memberId = $ctx->db->tx(static function () use ($ctx, $flatId, $claimId, $memberName, $token): string {
+        $db = $ctx->db;
         $now = now_iso();
-        $ctx->db->run(
-            'INSERT INTO members (id, flat_id, name, token_hash, joined_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-            [$memberId, $flatId, $memberName, token_hash($token), $now, $now],
+        if ($claimId !== null) {
+            $target = $db->one(
+                'SELECT * FROM members WHERE id = ? AND flat_id = ? AND removed_at IS NULL',
+                [$claimId, $flatId],
+            );
+            if ($target === null) {
+                throw new ApiError(404, 'not_found', 'This flatmate is no longer in the flat.');
+            }
+            $name = $memberName ?? as_string($target['name']);
+            $claimed = $db->run(
+                'UPDATE members SET name = ?, token_hash = ?, claimed_at = ?, updated_at = ?, version = version + 1
+                 WHERE id = ? AND claimed_at IS NULL',
+                [$name, token_hash($token), $now, $now, $claimId],
+            );
+            if ($claimed === 0) {
+                throw new ApiError(409, 'already_joined', 'This flatmate already joined on another device.');
+            }
+            audit($db, $flatId, $claimId, 'member.claim', 'member', $claimId, ['name' => $name]);
+            touch($db, $flatId, 'flat');
+
+            return $claimId;
+        }
+        check_member_room($db, $flatId);
+        $id = ulid();
+        $db->run(
+            'INSERT INTO members (id, flat_id, name, token_hash, joined_at, claimed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [$id, $flatId, $memberName, token_hash($token), $now, $now, $now],
         );
-        audit($ctx->db, $flatId, $memberId, 'member.join', 'member', $memberId, ['name' => $memberName]);
-        touch($ctx->db, $flatId, 'flat');
+        audit($db, $flatId, $id, 'member.join', 'member', $id, ['name' => $memberName]);
+        touch($db, $flatId, 'flat');
+
+        return $id;
     });
+    if ($claimId === null) {
+        // A new flatmate who is home joins the rotation.
+        refresh_cleaning($ctx, $flatId);
+    }
 
     return new Response(200, ['token' => $token, 'state' => flat_state($ctx, $flatId, $memberId)]);
+}
+
+/** Adds a flatmate by name; they can claim it later through the invite. */
+function add_member(Ctx $ctx): Response
+{
+    $flatId = $ctx->flatId();
+    $name = (string) body_name($ctx->req->json(), 'name', 40, true);
+    $id = $ctx->db->tx(static function () use ($ctx, $flatId, $name): string {
+        check_member_room($ctx->db, $flatId);
+        $id = insert_unclaimed_member($ctx->db, $flatId, $name, now_iso());
+        audit($ctx->db, $flatId, $ctx->memberId(), 'member.add', 'member', $id, ['name' => $name]);
+        touch($ctx->db, $flatId, 'flat');
+
+        return $id;
+    });
+    refresh_cleaning($ctx, $flatId);
+    $row = $ctx->db->one('SELECT * FROM members WHERE id = ?', [$id]);
+    if ($row === null) {
+        throw new ApiError(404, 'not_found', 'Member not found.');
+    }
+
+    return new Response(201, member_json($row));
 }
 
 function get_flat(Ctx $ctx): Response
@@ -3356,9 +3518,11 @@ function routes(): array
         ['POST', '#^/v1/flats/code$#', reserve_code(...), true],
         ['POST', '#^/v1/flats$#', create_flat(...), true],
         ['POST', '#^/v1/flats/join$#', join_flat(...), true],
+        ['POST', '#^/v1/flats/join/preview$#', join_preview(...), true],
         ['GET', '#^/v1/flat$#', get_flat(...), true],
         ['PATCH', '#^/v1/flat$#', update_flat(...), true],
         ['POST', '#^/v1/flat/code$#', rotate_code(...), true],
+        ['POST', '#^/v1/members$#', add_member(...), true],
         ['PATCH', '#^/v1/members/(?<memberId>[0-9A-Za-z]{26})$#', update_member(...), true],
         ['DELETE', '#^/v1/members/(?<memberId>[0-9A-Za-z]{26})$#', remove_member(...), true],
         ['GET', '#^/v1/flat/changes$#', get_changes(...), true],

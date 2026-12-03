@@ -15,7 +15,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Member {
 
- String get id; String get name; MemberStatus get status;@JsonKey(name: 'away_from') NullableDate get awayFrom;@JsonKey(name: 'away_until') NullableDate get awayUntil;@JsonKey(name: 'joined_at') DateTime get joinedAt;@JsonKey(name: 'updated_at') DateTime get updatedAt; int get version;
+ String get id; String get name; MemberStatus get status;@JsonKey(name: 'away_from') NullableDate get awayFrom;@JsonKey(name: 'away_until') NullableDate get awayUntil;/// False for a flatmate added by name who hasn't opened the invite yet.
+ bool get joined;/// When the member was added to the flat.
+@JsonKey(name: 'joined_at') DateTime get joinedAt;@JsonKey(name: 'updated_at') DateTime get updatedAt; int get version;
 /// Create a copy of Member
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +30,16 @@ $MemberCopyWith<Member> get copyWith => _$MemberCopyWithImpl<Member>(this as Mem
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Member&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.status, status) || other.status == status)&&(identical(other.awayFrom, awayFrom) || other.awayFrom == awayFrom)&&(identical(other.awayUntil, awayUntil) || other.awayUntil == awayUntil)&&(identical(other.joinedAt, joinedAt) || other.joinedAt == joinedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.version, version) || other.version == version));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Member&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.status, status) || other.status == status)&&(identical(other.awayFrom, awayFrom) || other.awayFrom == awayFrom)&&(identical(other.awayUntil, awayUntil) || other.awayUntil == awayUntil)&&(identical(other.joined, joined) || other.joined == joined)&&(identical(other.joinedAt, joinedAt) || other.joinedAt == joinedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.version, version) || other.version == version));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,status,awayFrom,awayUntil,joinedAt,updatedAt,version);
+int get hashCode => Object.hash(runtimeType,id,name,status,awayFrom,awayUntil,joined,joinedAt,updatedAt,version);
 
 @override
 String toString() {
-  return 'Member(id: $id, name: $name, status: $status, awayFrom: $awayFrom, awayUntil: $awayUntil, joinedAt: $joinedAt, updatedAt: $updatedAt, version: $version)';
+  return 'Member(id: $id, name: $name, status: $status, awayFrom: $awayFrom, awayUntil: $awayUntil, joined: $joined, joinedAt: $joinedAt, updatedAt: $updatedAt, version: $version)';
 }
 
 
@@ -48,7 +50,7 @@ abstract mixin class $MemberCopyWith<$Res>  {
   factory $MemberCopyWith(Member value, $Res Function(Member) _then) = _$MemberCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, MemberStatus status,@JsonKey(name: 'away_from') NullableDate awayFrom,@JsonKey(name: 'away_until') NullableDate awayUntil,@JsonKey(name: 'joined_at') DateTime joinedAt,@JsonKey(name: 'updated_at') DateTime updatedAt, int version
+ String id, String name, MemberStatus status,@JsonKey(name: 'away_from') NullableDate awayFrom,@JsonKey(name: 'away_until') NullableDate awayUntil, bool joined,@JsonKey(name: 'joined_at') DateTime joinedAt,@JsonKey(name: 'updated_at') DateTime updatedAt, int version
 });
 
 
@@ -65,14 +67,15 @@ class _$MemberCopyWithImpl<$Res>
 
 /// Create a copy of Member
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? status = null,Object? awayFrom = freezed,Object? awayUntil = freezed,Object? joinedAt = null,Object? updatedAt = null,Object? version = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? status = null,Object? awayFrom = freezed,Object? awayUntil = freezed,Object? joined = null,Object? joinedAt = null,Object? updatedAt = null,Object? version = null,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as MemberStatus,awayFrom: freezed == awayFrom ? _self.awayFrom : awayFrom // ignore: cast_nullable_to_non_nullable
 as NullableDate,awayUntil: freezed == awayUntil ? _self.awayUntil : awayUntil // ignore: cast_nullable_to_non_nullable
-as NullableDate,joinedAt: null == joinedAt ? _self.joinedAt : joinedAt // ignore: cast_nullable_to_non_nullable
+as NullableDate,joined: null == joined ? _self.joined : joined // ignore: cast_nullable_to_non_nullable
+as bool,joinedAt: null == joinedAt ? _self.joinedAt : joinedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,version: null == version ? _self.version : version // ignore: cast_nullable_to_non_nullable
 as int,
@@ -160,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  MemberStatus status, @JsonKey(name: 'away_from')  NullableDate awayFrom, @JsonKey(name: 'away_until')  NullableDate awayUntil, @JsonKey(name: 'joined_at')  DateTime joinedAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  MemberStatus status, @JsonKey(name: 'away_from')  NullableDate awayFrom, @JsonKey(name: 'away_until')  NullableDate awayUntil,  bool joined, @JsonKey(name: 'joined_at')  DateTime joinedAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Member() when $default != null:
-return $default(_that.id,_that.name,_that.status,_that.awayFrom,_that.awayUntil,_that.joinedAt,_that.updatedAt,_that.version);case _:
+return $default(_that.id,_that.name,_that.status,_that.awayFrom,_that.awayUntil,_that.joined,_that.joinedAt,_that.updatedAt,_that.version);case _:
   return orElse();
 
 }
@@ -181,10 +184,10 @@ return $default(_that.id,_that.name,_that.status,_that.awayFrom,_that.awayUntil,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  MemberStatus status, @JsonKey(name: 'away_from')  NullableDate awayFrom, @JsonKey(name: 'away_until')  NullableDate awayUntil, @JsonKey(name: 'joined_at')  DateTime joinedAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  MemberStatus status, @JsonKey(name: 'away_from')  NullableDate awayFrom, @JsonKey(name: 'away_until')  NullableDate awayUntil,  bool joined, @JsonKey(name: 'joined_at')  DateTime joinedAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)  $default,) {final _that = this;
 switch (_that) {
 case _Member():
-return $default(_that.id,_that.name,_that.status,_that.awayFrom,_that.awayUntil,_that.joinedAt,_that.updatedAt,_that.version);case _:
+return $default(_that.id,_that.name,_that.status,_that.awayFrom,_that.awayUntil,_that.joined,_that.joinedAt,_that.updatedAt,_that.version);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -201,10 +204,10 @@ return $default(_that.id,_that.name,_that.status,_that.awayFrom,_that.awayUntil,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  MemberStatus status, @JsonKey(name: 'away_from')  NullableDate awayFrom, @JsonKey(name: 'away_until')  NullableDate awayUntil, @JsonKey(name: 'joined_at')  DateTime joinedAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  MemberStatus status, @JsonKey(name: 'away_from')  NullableDate awayFrom, @JsonKey(name: 'away_until')  NullableDate awayUntil,  bool joined, @JsonKey(name: 'joined_at')  DateTime joinedAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)?  $default,) {final _that = this;
 switch (_that) {
 case _Member() when $default != null:
-return $default(_that.id,_that.name,_that.status,_that.awayFrom,_that.awayUntil,_that.joinedAt,_that.updatedAt,_that.version);case _:
+return $default(_that.id,_that.name,_that.status,_that.awayFrom,_that.awayUntil,_that.joined,_that.joinedAt,_that.updatedAt,_that.version);case _:
   return null;
 
 }
@@ -216,7 +219,7 @@ return $default(_that.id,_that.name,_that.status,_that.awayFrom,_that.awayUntil,
 @JsonSerializable()
 
 class _Member implements Member {
-  const _Member({required this.id, required this.name, required this.status, @JsonKey(name: 'away_from') required this.awayFrom, @JsonKey(name: 'away_until') required this.awayUntil, @JsonKey(name: 'joined_at') required this.joinedAt, @JsonKey(name: 'updated_at') required this.updatedAt, required this.version});
+  const _Member({required this.id, required this.name, required this.status, @JsonKey(name: 'away_from') required this.awayFrom, @JsonKey(name: 'away_until') required this.awayUntil, required this.joined, @JsonKey(name: 'joined_at') required this.joinedAt, @JsonKey(name: 'updated_at') required this.updatedAt, required this.version});
   factory _Member.fromJson(Map<String, dynamic> json) => _$MemberFromJson(json);
 
 @override final  String id;
@@ -224,6 +227,9 @@ class _Member implements Member {
 @override final  MemberStatus status;
 @override@JsonKey(name: 'away_from') final  NullableDate awayFrom;
 @override@JsonKey(name: 'away_until') final  NullableDate awayUntil;
+/// False for a flatmate added by name who hasn't opened the invite yet.
+@override final  bool joined;
+/// When the member was added to the flat.
 @override@JsonKey(name: 'joined_at') final  DateTime joinedAt;
 @override@JsonKey(name: 'updated_at') final  DateTime updatedAt;
 @override final  int version;
@@ -241,16 +247,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Member&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.status, status) || other.status == status)&&(identical(other.awayFrom, awayFrom) || other.awayFrom == awayFrom)&&(identical(other.awayUntil, awayUntil) || other.awayUntil == awayUntil)&&(identical(other.joinedAt, joinedAt) || other.joinedAt == joinedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.version, version) || other.version == version));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Member&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.status, status) || other.status == status)&&(identical(other.awayFrom, awayFrom) || other.awayFrom == awayFrom)&&(identical(other.awayUntil, awayUntil) || other.awayUntil == awayUntil)&&(identical(other.joined, joined) || other.joined == joined)&&(identical(other.joinedAt, joinedAt) || other.joinedAt == joinedAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.version, version) || other.version == version));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,status,awayFrom,awayUntil,joinedAt,updatedAt,version);
+int get hashCode => Object.hash(runtimeType,id,name,status,awayFrom,awayUntil,joined,joinedAt,updatedAt,version);
 
 @override
 String toString() {
-  return 'Member(id: $id, name: $name, status: $status, awayFrom: $awayFrom, awayUntil: $awayUntil, joinedAt: $joinedAt, updatedAt: $updatedAt, version: $version)';
+  return 'Member(id: $id, name: $name, status: $status, awayFrom: $awayFrom, awayUntil: $awayUntil, joined: $joined, joinedAt: $joinedAt, updatedAt: $updatedAt, version: $version)';
 }
 
 
@@ -261,7 +267,7 @@ abstract mixin class _$MemberCopyWith<$Res> implements $MemberCopyWith<$Res> {
   factory _$MemberCopyWith(_Member value, $Res Function(_Member) _then) = __$MemberCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, MemberStatus status,@JsonKey(name: 'away_from') NullableDate awayFrom,@JsonKey(name: 'away_until') NullableDate awayUntil,@JsonKey(name: 'joined_at') DateTime joinedAt,@JsonKey(name: 'updated_at') DateTime updatedAt, int version
+ String id, String name, MemberStatus status,@JsonKey(name: 'away_from') NullableDate awayFrom,@JsonKey(name: 'away_until') NullableDate awayUntil, bool joined,@JsonKey(name: 'joined_at') DateTime joinedAt,@JsonKey(name: 'updated_at') DateTime updatedAt, int version
 });
 
 
@@ -278,14 +284,15 @@ class __$MemberCopyWithImpl<$Res>
 
 /// Create a copy of Member
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? status = null,Object? awayFrom = freezed,Object? awayUntil = freezed,Object? joinedAt = null,Object? updatedAt = null,Object? version = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? status = null,Object? awayFrom = freezed,Object? awayUntil = freezed,Object? joined = null,Object? joinedAt = null,Object? updatedAt = null,Object? version = null,}) {
   return _then(_Member(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as MemberStatus,awayFrom: freezed == awayFrom ? _self.awayFrom : awayFrom // ignore: cast_nullable_to_non_nullable
 as NullableDate,awayUntil: freezed == awayUntil ? _self.awayUntil : awayUntil // ignore: cast_nullable_to_non_nullable
-as NullableDate,joinedAt: null == joinedAt ? _self.joinedAt : joinedAt // ignore: cast_nullable_to_non_nullable
+as NullableDate,joined: null == joined ? _self.joined : joined // ignore: cast_nullable_to_non_nullable
+as bool,joinedAt: null == joinedAt ? _self.joinedAt : joinedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,version: null == version ? _self.version : version // ignore: cast_nullable_to_non_nullable
 as int,

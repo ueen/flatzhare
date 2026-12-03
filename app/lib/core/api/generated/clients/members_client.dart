@@ -5,6 +5,7 @@
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
+import '../models/add_member_request.dart';
 import '../models/member.dart';
 import '../models/update_member_request.dart';
 
@@ -13,6 +14,14 @@ part 'members_client.g.dart';
 @RestApi()
 abstract class MembersClient {
   factory MembersClient(Dio dio, {String? baseUrl}) = _MembersClient;
+
+  /// Add a flatmate by name.
+  ///
+  /// Adds a flatmate who doesn't have the app yet. They count as a present member right away.
+  /// (splits, cleaning) and can claim this member when they join. A flat has at most 30.
+  /// members (409 `flat_full`).
+  @POST('/members')
+  Future<Member> addMember({@Body() required AddMemberRequest body});
 
   /// Update a member's name or status.
   ///

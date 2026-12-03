@@ -58,6 +58,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await _do(() => save(name), success: l.saved);
   }
 
+  /// Adds a flatmate by name; they pick that name when they join.
+  Future<void> _addFlatmate() async {
+    final l = AppLocalizations.of(context);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _TextDialog(
+        title: l.addFlatmate,
+        initial: '',
+        maxLength: 40,
+        hint: l.flatmatesHint,
+      ),
+    );
+    if (name == null || name.isEmpty) return;
+    await _do(() => _session.addMember(name), success: l.flatmateAdded(name));
+  }
+
   Future<void> _rotate() async {
     final l = AppLocalizations.of(context);
     final ok = await confirm(
@@ -167,6 +183,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _MemberTile(member: me, isMe: true),
                 for (final m in others)
                   _MemberTile(member: m, onRemove: () => _remove(m)),
+                ListTile(
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.person_add_alt),
+                  ),
+                  title: Text(l.addFlatmate),
+                  onTap: _busy ? null : _addFlatmate,
+                ),
                 const SizedBox(height: 24),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -223,7 +246,14 @@ class _MemberTile extends StatelessWidget {
     return ListTile(
       leading: CircleAvatar(child: Text(initial.toUpperCase())),
       title: Text(isMe ? '${member.name} (${l.memberYou})' : member.name),
-      subtitle: away ? Text(awayLabel(context, member)) : null,
+      subtitle: switch ((member.joined, away)) {
+        (false, true) => Text(
+          '${l.memberNotJoined}, ${_lowerFirst(awayLabel(context, member))}',
+        ),
+        (false, false) => Text(l.memberNotJoined),
+        (true, true) => Text(awayLabel(context, member)),
+        (true, false) => null,
+      },
       trailing: onRemove == null
           ? null
           : IconButton(
@@ -286,3 +316,6 @@ class _TextDialogState extends State<_TextDialog> {
     );
   }
 }
+
+String _lowerFirst(String s) =>
+    s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
