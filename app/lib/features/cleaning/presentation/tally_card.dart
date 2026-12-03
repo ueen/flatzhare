@@ -99,7 +99,7 @@ class TallyCard extends StatelessWidget {
                   (week ? l.tallyLastWeek : l.tallyLastMonth)(
                     previous
                         .map((c) => '${names.of(c.memberId)} ${c.count}')
-                        .join(' · '),
+                        .join(', '),
                   ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.outline,

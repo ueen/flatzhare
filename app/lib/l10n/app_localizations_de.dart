@@ -32,7 +32,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get welcomeTagline =>
-      'To-dos, Putzplan, Geld und WG-Infos (WLAN, Codes, Kontakte) für eure WG. Ohne Konto, ohne Aufwand.';
+      'Teilt To-dos, Putzplan, Geld und WG-Infos wie das WLAN-Passwort mit euren Mitbewohnern. Ein Konto braucht ihr nicht.';
 
   @override
   String get welcomeCreate => 'WG erstellen';
@@ -67,7 +67,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get joinBody =>
-      'Frag eine Mitbewohnerin nach dem Einladungscode: vier Wörter, z. B. tulip-otter-maple-crane.';
+      'Frag eine Mitbewohnerin nach dem Einladungscode. Er besteht aus vier Wörtern, z. B. tulip-otter-maple-crane.';
 
   @override
   String get flatCodeLabel => 'Einladungscode';
@@ -105,7 +105,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String inviteShareText(String code, String link) {
-    return 'Tritt unserer WG auf Flatzhare bei, mit dem Code $code: $link';
+    return 'Tritt unserer WG auf Flatzhare bei, mit dem Code $code oder diesem Link $link';
   }
 
   @override
@@ -173,7 +173,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String memberAwayRange(String from, String until) {
-    return 'Abwesend $from – $until';
+    return 'Abwesend vom $from bis $until';
   }
 
   @override
@@ -271,8 +271,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
-      other: 'Erledigt · weg nach $days Tagen',
-      one: 'Erledigt · weg nach 1 Tag',
+      other: 'Erledigt, verschwindet nach $days Tagen',
+      one: 'Erledigt, verschwindet nach einem Tag',
     );
     return '$_temp0';
   }
@@ -312,7 +312,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get errorServer => 'Auf dem Server ist etwas schiefgelaufen.';
 
   @override
-  String get offlineBanner => 'Offline: zeigt den zuletzt gespeicherten Stand.';
+  String get offlineBanner =>
+      'Du bist offline. Das ist der zuletzt gespeicherte Stand.';
 
   @override
   String awayDialogTitleOther(String name) {
@@ -345,7 +346,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get flatNameHelper =>
-      'Steht oben auf jedem Bildschirm. Nimm nicht eure Adresse: sie schützt eure WG-Infos.';
+      'Steht oben auf jedem Bildschirm. Bitte nicht eure Adresse verwenden, sie schützt eure WG-Infos.';
 
   @override
   String inviteFlatName(String name) {
@@ -383,7 +384,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get expenseTitleLabel => 'Wofür?';
 
   @override
-  String get expenseTitleHint => 'Einkauf, WC-Papier …';
+  String get expenseTitleHint => 'z. B. Einkauf';
 
   @override
   String get amountLabel => 'Betrag';
@@ -510,7 +511,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String settleConfirmBody(String from, String to, String amount) {
-    return '$from hat $to $amount ausserhalb der App bezahlt (bar, Überweisung …). Das wird im Verlauf festgehalten.';
+    return '$from hat $to $amount ausserhalb der App bezahlt, bar oder per Überweisung. Das bleibt im Verlauf.';
   }
 
   @override
@@ -521,7 +522,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get fixedCostsIntro =>
-      'Miete, Internet, Strom …: werden jede Periode automatisch als Ausgabe gebucht. Alle teilen sie, auch wer weg ist.';
+      'Miete, Internet und Ähnliches werden jede Periode automatisch als Ausgabe gebucht. Alle teilen sie, auch wer weg ist.';
 
   @override
   String get fixedCostsNone => 'Noch keine Fixkosten';
@@ -549,7 +550,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get fixedCostEdit => 'Fixkosten bearbeiten';
 
   @override
-  String get fixedCostTitleHint => 'Miete, Internet …';
+  String get fixedCostTitleHint => 'z. B. Miete';
 
   @override
   String get fixedCostAmountLabel => 'Betrag pro Periode';
@@ -562,7 +563,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wähle einen vergangenen Monat, um bereits bezahlte Perioden nachzubuchen (bis 24).';
 
   @override
-  String get fixedCostPaidBy => 'Wer zahlt Vermieter / Anbieter';
+  String get fixedCostPaidBy => 'Wer zahlt Vermieter oder Anbieter';
 
   @override
   String get fixedCostPaidByHint =>
@@ -582,14 +583,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get fixedCostPausedHint =>
-      'Pausiert: nichts wird gebucht. Beim Fortsetzen werden die pausierten Perioden nicht nachgebucht.';
+      'Solange pausiert, wird nichts gebucht, und die pausierten Perioden werden auch später nicht nachgebucht.';
 
   @override
   String get fixedCostPaused => 'pausiert';
 
   @override
   String fixedCostNext(String month) {
-    return 'nächste: $month';
+    return 'nächste im $month';
   }
 
   @override
@@ -659,7 +660,7 @@ class AppLocalizationsDe extends AppLocalizations {
     String to,
     String amount,
   ) {
-    return '$who: Zahlung erfasst, $from an $to $amount';
+    return '$who: Zahlung von $from an $to erfasst ($amount)';
   }
 
   @override
@@ -669,12 +670,12 @@ class AppLocalizationsDe extends AppLocalizations {
     String to,
     String amount,
   ) {
-    return '$who: Zahlung $from → $to entfernt ($amount)';
+    return '$who: Zahlung von $from an $to entfernt ($amount)';
   }
 
   @override
   String historyUnknown(String who) {
-    return '$who: etwas geändert (App aktualisieren, um Details zu sehen)';
+    return '$who: etwas geändert (App aktualisieren, um es zu sehen)';
   }
 
   @override
@@ -700,7 +701,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get cleaningSetupBody =>
-      'Wählt die Aufgaben eurer WG und wie ihr sie teilt: Die App verteilt reihum, oder alle nehmen sich frei. Alles lässt sich später ändern.';
+      'Wählt die Aufgaben eurer WG und wie ihr sie teilt. Die App kann reihum verteilen, oder alle nehmen sich frei. Alles lässt sich später ändern.';
 
   @override
   String get cleaningSetupAction => 'Plan einrichten';
@@ -745,12 +746,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String cleaningDoneBy(String name, String day) {
-    return 'Erledigt: $name, $day';
+    return 'Erledigt von $name, $day';
   }
 
   @override
   String cleaningLastDone(String name, String day) {
-    return 'Zuletzt: $name, $day';
+    return 'Zuletzt von $name, $day';
   }
 
   @override
@@ -819,12 +820,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String cleaningEffortLabel(String effort) {
-    return 'Aufwand: $effort';
+    return 'Aufwand $effort';
   }
 
   @override
   String cleaningEffortShort(String effort) {
-    return 'Aufwand: $effort';
+    return 'Aufwand $effort';
   }
 
   @override
@@ -1018,7 +1019,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String tallyThisWeek(String start, String end) {
-    return 'Diese Woche, $start – $end';
+    return 'Diese Woche, $start bis $end';
   }
 
   @override
@@ -1028,12 +1029,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String tallyLastWeek(String list) {
-    return 'Letzte Woche: $list';
+    return 'Letzte Woche $list';
   }
 
   @override
   String tallyLastMonth(String list) {
-    return 'Letzter Monat: $list';
+    return 'Letzter Monat $list';
   }
 
   @override
@@ -1043,7 +1044,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String tallyMarked(String tally, String name) {
-    return '$tally: +1 für $name';
+    return '+1 für $name bei $tally';
   }
 
   @override
@@ -1060,7 +1061,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String todoMetaWithAge(String who, String age) {
-    return '$who · $age';
+    return '$who, $age';
   }
 
   @override

@@ -49,7 +49,7 @@ String pastDayText(BuildContext context, String today, String ymd) {
   return DateFormat.MMMd(_locale(context)).format(date);
 }
 
-/// "Every 7 days" or "Mon, Thu · every 2 weeks".
+/// "Every 7 days" or "Every 2 weeks on Mon, Thu".
 String scheduleText(
   BuildContext context, {
   required TaskSchedule schedule,

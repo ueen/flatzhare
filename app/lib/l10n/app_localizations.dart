@@ -143,7 +143,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeTagline.
   ///
   /// In en, this message translates to:
-  /// **'To-dos, cleaning plan, money and shared flat info (Wi-Fi, codes, contacts) for your flat. No accounts, no fuss.'**
+  /// **'Share to-dos, the cleaning plan, money and flat info like the Wi-Fi password with your flatmates. You don\'t need an account.'**
   String get welcomeTagline;
 
   /// No description provided for @welcomeCreate.
@@ -209,7 +209,7 @@ abstract class AppLocalizations {
   /// No description provided for @joinBody.
   ///
   /// In en, this message translates to:
-  /// **'Ask a flatmate for the invitation code: four words, like tulip-otter-maple-crane.'**
+  /// **'Ask a flatmate for the invitation code. It\'s four words, like tulip-otter-maple-crane.'**
   String get joinBody;
 
   /// No description provided for @flatCodeLabel.
@@ -281,7 +281,7 @@ abstract class AppLocalizations {
   /// No description provided for @inviteShareText.
   ///
   /// In en, this message translates to:
-  /// **'Join our flat on Flatzhare with the code {code}: {link}'**
+  /// **'Join our flat on Flatzhare with the code {code} or this link {link}'**
   String inviteShareText(String code, String link);
 
   /// No description provided for @inviteShareTextNoLink.
@@ -401,7 +401,7 @@ abstract class AppLocalizations {
   /// No description provided for @memberAwayRange.
   ///
   /// In en, this message translates to:
-  /// **'Away {from} – {until}'**
+  /// **'Away from {from} to {until}'**
   String memberAwayRange(String from, String until);
 
   /// No description provided for @memberAwayFrom.
@@ -563,7 +563,7 @@ abstract class AppLocalizations {
   /// No description provided for @todosDoneHint.
   ///
   /// In en, this message translates to:
-  /// **'{days, plural, =1{Done · cleared after 1 day} other{Done · cleared after {days} days}}'**
+  /// **'{days, plural, =1{Done, cleared after a day} other{Done, cleared after {days} days}}'**
   String todosDoneHint(int days);
 
   /// No description provided for @retry.
@@ -629,7 +629,7 @@ abstract class AppLocalizations {
   /// No description provided for @offlineBanner.
   ///
   /// In en, this message translates to:
-  /// **'Offline: showing the last saved state.'**
+  /// **'You\'re offline. This is the last saved state.'**
   String get offlineBanner;
 
   /// No description provided for @awayDialogTitleOther.
@@ -683,7 +683,7 @@ abstract class AppLocalizations {
   /// No description provided for @flatNameHelper.
   ///
   /// In en, this message translates to:
-  /// **'Shown on top of every screen. Don\'t use your address: it protects your flat info.'**
+  /// **'Shown at the top of every screen. Please don\'t use your address, it protects your flat info.'**
   String get flatNameHelper;
 
   /// No description provided for @inviteFlatName.
@@ -755,7 +755,7 @@ abstract class AppLocalizations {
   /// No description provided for @expenseTitleHint.
   ///
   /// In en, this message translates to:
-  /// **'Groceries, toilet paper …'**
+  /// **'e.g. groceries'**
   String get expenseTitleHint;
 
   /// No description provided for @amountLabel.
@@ -947,7 +947,7 @@ abstract class AppLocalizations {
   /// No description provided for @settleConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'{from} paid {to} {amount} outside the app (cash, bank transfer …). This is recorded in the history.'**
+  /// **'{from} paid {to} {amount} outside the app, in cash or by bank transfer. It\'s kept in the history.'**
   String settleConfirmBody(String from, String to, String amount);
 
   /// No description provided for @settleDone.
@@ -965,7 +965,7 @@ abstract class AppLocalizations {
   /// No description provided for @fixedCostsIntro.
   ///
   /// In en, this message translates to:
-  /// **'Rent, internet, electricity …: booked as an expense automatically every period. Everyone shares them, also while away.'**
+  /// **'Things like rent and internet are booked as an expense automatically every period. Everyone shares them, even while away.'**
   String get fixedCostsIntro;
 
   /// No description provided for @fixedCostsNone.
@@ -1001,7 +1001,7 @@ abstract class AppLocalizations {
   /// No description provided for @fixedCostTitleHint.
   ///
   /// In en, this message translates to:
-  /// **'Rent, internet …'**
+  /// **'e.g. rent'**
   String get fixedCostTitleHint;
 
   /// No description provided for @fixedCostAmountLabel.
@@ -1025,7 +1025,7 @@ abstract class AppLocalizations {
   /// No description provided for @fixedCostPaidBy.
   ///
   /// In en, this message translates to:
-  /// **'Who pays the landlord / provider'**
+  /// **'Who pays the landlord or provider'**
   String get fixedCostPaidBy;
 
   /// No description provided for @fixedCostPaidByHint.
@@ -1061,7 +1061,7 @@ abstract class AppLocalizations {
   /// No description provided for @fixedCostPausedHint.
   ///
   /// In en, this message translates to:
-  /// **'Paused: nothing is booked. Resuming does not book the paused periods.'**
+  /// **'Nothing is booked while paused, and the paused periods aren\'t booked later.'**
   String get fixedCostPausedHint;
 
   /// No description provided for @fixedCostPaused.
@@ -1073,7 +1073,7 @@ abstract class AppLocalizations {
   /// No description provided for @fixedCostNext.
   ///
   /// In en, this message translates to:
-  /// **'next: {month}'**
+  /// **'next in {month}'**
   String fixedCostNext(String month);
 
   /// No description provided for @fixedCostDeleteTitle.
@@ -1156,7 +1156,7 @@ abstract class AppLocalizations {
   /// No description provided for @historySettlementCreated.
   ///
   /// In en, this message translates to:
-  /// **'{who} recorded: {from} paid {to} {amount}'**
+  /// **'{who} recorded that {from} paid {to} {amount}'**
   String historySettlementCreated(
     String who,
     String from,
@@ -1167,7 +1167,7 @@ abstract class AppLocalizations {
   /// No description provided for @historySettlementDeleted.
   ///
   /// In en, this message translates to:
-  /// **'{who} removed the payment {from} → {to} ({amount})'**
+  /// **'{who} removed the payment from {from} to {to} ({amount})'**
   String historySettlementDeleted(
     String who,
     String from,
@@ -1226,7 +1226,7 @@ abstract class AppLocalizations {
   /// No description provided for @cleaningSetupBody.
   ///
   /// In en, this message translates to:
-  /// **'Pick your flat\'s chores and how to share them: the app takes turns for you, or everyone picks freely. You can change everything later.'**
+  /// **'Pick your flat\'s chores and how to share them. The app can take turns for you, or everyone picks freely. You can change all of it later.'**
   String get cleaningSetupBody;
 
   /// No description provided for @cleaningSetupAction.
@@ -1310,13 +1310,13 @@ abstract class AppLocalizations {
   /// No description provided for @cleaningDoneBy.
   ///
   /// In en, this message translates to:
-  /// **'Done: {name}, {day}'**
+  /// **'Done by {name}, {day}'**
   String cleaningDoneBy(String name, String day);
 
   /// No description provided for @cleaningLastDone.
   ///
   /// In en, this message translates to:
-  /// **'Last done: {name}, {day}'**
+  /// **'Last done by {name}, {day}'**
   String cleaningLastDone(String name, String day);
 
   /// No description provided for @cleaningRoundProgress.
@@ -1394,13 +1394,13 @@ abstract class AppLocalizations {
   /// No description provided for @cleaningEffortLabel.
   ///
   /// In en, this message translates to:
-  /// **'Effort: {effort}'**
+  /// **'Effort {effort}'**
   String cleaningEffortLabel(String effort);
 
   /// No description provided for @cleaningEffortShort.
   ///
   /// In en, this message translates to:
-  /// **'effort: {effort}'**
+  /// **'effort {effort}'**
   String cleaningEffortShort(String effort);
 
   /// No description provided for @cleaningEffortHelp.
@@ -1742,7 +1742,7 @@ abstract class AppLocalizations {
   /// No description provided for @tallyThisWeek.
   ///
   /// In en, this message translates to:
-  /// **'This week, {start} – {end}'**
+  /// **'This week, {start} to {end}'**
   String tallyThisWeek(String start, String end);
 
   /// No description provided for @tallyThisMonth.
@@ -1754,13 +1754,13 @@ abstract class AppLocalizations {
   /// No description provided for @tallyLastWeek.
   ///
   /// In en, this message translates to:
-  /// **'Last week: {list}'**
+  /// **'Last week {list}'**
   String tallyLastWeek(String list);
 
   /// No description provided for @tallyLastMonth.
   ///
   /// In en, this message translates to:
-  /// **'Last month: {list}'**
+  /// **'Last month {list}'**
   String tallyLastMonth(String list);
 
   /// No description provided for @tallyAddFor.
@@ -1772,7 +1772,7 @@ abstract class AppLocalizations {
   /// No description provided for @tallyMarked.
   ///
   /// In en, this message translates to:
-  /// **'{tally}: +1 for {name}'**
+  /// **'+1 for {name} in {tally}'**
   String tallyMarked(String tally, String name);
 
   /// How long ago a to-do was added
@@ -1784,7 +1784,7 @@ abstract class AppLocalizations {
   /// No description provided for @todoMetaWithAge.
   ///
   /// In en, this message translates to:
-  /// **'{who} · {age}'**
+  /// **'{who} {age}'**
   String todoMetaWithAge(String who, String age);
 
   /// No description provided for @todoMetaAddedAge.

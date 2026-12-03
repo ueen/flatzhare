@@ -429,7 +429,7 @@ class _ExpenseTile extends StatelessWidget {
     final meta = [
       l.expensePaidByName(payer),
       dayText(context, e.spentOn),
-    ].join(' · ');
+    ].join(', ');
     return _Swipe(
       id: e.id,
       onDelete: onDelete,

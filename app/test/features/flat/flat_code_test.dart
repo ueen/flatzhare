@@ -22,7 +22,7 @@ void main() {
   test('pretty prints for reading aloud', () {
     expect(
       FlatCodeFormat.pretty('tulip-otter-maple-crane'),
-      'tulip · otter · maple · crane',
+      'tulip-otter-maple-crane',
     );
   });
 }

@@ -74,7 +74,7 @@ class FixedCostsScreen extends ConsumerWidget {
                           l.fixedCostNext(monthText(context, c.nextPeriod))
                         else
                           l.fixedCostPaused,
-                      ].join(' · '),
+                      ].join(', '),
                     ),
                     trailing: Text(
                       amountText(context, c.amountCents),

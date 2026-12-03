@@ -7,7 +7,7 @@
   "tabInfo": "Flat info",
   "tabComingSoon": "Coming soon",
   "tabComingSoonBody": "This tab arrives in a later build. Pull down to refresh the flat.",
-  "welcomeTagline": "To-dos, cleaning plan, money and shared flat info (Wi-Fi, codes, contacts) for your flat. No accounts, no fuss.",
+  "welcomeTagline": "Share to-dos, the cleaning plan, money and flat info like the Wi-Fi password with your flatmates. You don't need an account.",
   "welcomeCreate": "Create a flat",
   "welcomeJoin": "Join with an invitation code",
   "createTitle": "Create a flat",
@@ -18,7 +18,7 @@
   "createCodeNew": "Other words",
   "createCodeExpired": "That code ran out. Here is a new one, tap Create flat again.",
   "joinTitle": "Join a flat",
-  "joinBody": "Ask a flatmate for the invitation code: four words, like tulip-otter-maple-crane.",
+  "joinBody": "Ask a flatmate for the invitation code. It's four words, like tulip-otter-maple-crane.",
   "flatCodeLabel": "Invitation code",
   "flatCodeHint": "tulip-otter-maple-crane",
   "flatCodeInvalid": "An invitation code is four words.",
@@ -30,7 +30,7 @@
   "inviteShare": "Share invite",
   "inviteCopy": "Copy code",
   "inviteCopied": "Invitation code copied",
-  "inviteShareText": "Join our flat on Flatzhare with the code {code}: {link}",
+  "inviteShareText": "Join our flat on Flatzhare with the code {code} or this link {link}",
   "@inviteShareText": {
     "placeholders": {
       "code": {
@@ -74,7 +74,7 @@
       }
     }
   },
-  "memberAwayRange": "Away {from} – {until}",
+  "memberAwayRange": "Away from {from} to {until}",
   "@memberAwayRange": {
     "placeholders": {
       "from": {
@@ -139,7 +139,7 @@
     }
   },
   "todoMetaDoneByMe": "Done by you",
-  "todosDoneHint": "{days, plural, =1{Done · cleared after 1 day} other{Done · cleared after {days} days}}",
+  "todosDoneHint": "{days, plural, =1{Done, cleared after a day} other{Done, cleared after {days} days}}",
   "@todosDoneHint": {
     "placeholders": {
       "days": {
@@ -157,7 +157,7 @@
   "errorRateLimited": "Too many attempts. Wait a minute and try again.",
   "errorUpdateRequired": "Please update Flatzhare to keep using it.",
   "errorServer": "Something went wrong on the server.",
-  "offlineBanner": "Offline: showing the last saved state.",
+  "offlineBanner": "You're offline. This is the last saved state.",
   "awayDialogTitleOther": "How long is {name} away?",
   "@awayDialogTitleOther": {
     "placeholders": {
@@ -180,7 +180,7 @@
   "cleaningAwayToggle": "Away",
   "flatNameLabel": "Flat name",
   "flatNameHint": "e.g. Sunny Side",
-  "flatNameHelper": "Shown on top of every screen. Don't use your address: it protects your flat info.",
+  "flatNameHelper": "Shown at the top of every screen. Please don't use your address, it protects your flat info.",
   "inviteFlatName": "Invite to {name}",
   "@inviteFlatName": {
     "placeholders": {
@@ -199,7 +199,7 @@
   "expenseNew": "Add expense",
   "expenseEdit": "Edit expense",
   "expenseTitleLabel": "What for?",
-  "expenseTitleHint": "Groceries, toilet paper …",
+  "expenseTitleHint": "e.g. groceries",
   "amountLabel": "Amount",
   "expensePaidBy": "Paid by",
   "expenseSplitBetween": "Split between",
@@ -323,7 +323,7 @@
   },
   "settleMarkPaid": "Mark as paid",
   "settleConfirmTitle": "Mark as paid?",
-  "settleConfirmBody": "{from} paid {to} {amount} outside the app (cash, bank transfer …). This is recorded in the history.",
+  "settleConfirmBody": "{from} paid {to} {amount} outside the app, in cash or by bank transfer. It's kept in the history.",
   "@settleConfirmBody": {
     "placeholders": {
       "from": {
@@ -339,7 +339,7 @@
   },
   "settleDone": "Payment recorded",
   "fixedCostsTitle": "Fixed costs",
-  "fixedCostsIntro": "Rent, internet, electricity …: booked as an expense automatically every period. Everyone shares them, also while away.",
+  "fixedCostsIntro": "Things like rent and internet are booked as an expense automatically every period. Everyone shares them, even while away.",
   "fixedCostsNone": "No fixed costs yet",
   "fixedCostsNoneHint": "Tap + to add rent or internet.",
   "fixedCostsActiveCount": "{count, plural, =0{All paused} =1{1 active} other{{count} active}}",
@@ -352,19 +352,19 @@
   },
   "fixedCostNew": "Add fixed cost",
   "fixedCostEdit": "Edit fixed cost",
-  "fixedCostTitleHint": "Rent, internet …",
+  "fixedCostTitleHint": "e.g. rent",
   "fixedCostAmountLabel": "Amount per period",
   "fixedCostStartMonth": "First period",
   "fixedCostStartMonthHint": "Pick a past month to book periods already paid (up to 24).",
-  "fixedCostPaidBy": "Who pays the landlord / provider",
+  "fixedCostPaidBy": "Who pays the landlord or provider",
   "fixedCostPaidByHint": "This person gets the others' shares back.",
   "fixedCostEveryone": "Shared by everyone",
   "fixedCostEveryoneHint": "Including people who join later.",
   "fixedCostActive": "Active",
   "fixedCostActiveHint": "Booked every period.",
-  "fixedCostPausedHint": "Paused: nothing is booked. Resuming does not book the paused periods.",
+  "fixedCostPausedHint": "Nothing is booked while paused, and the paused periods aren't booked later.",
   "fixedCostPaused": "paused",
-  "fixedCostNext": "next: {month}",
+  "fixedCostNext": "next in {month}",
   "@fixedCostNext": {
     "placeholders": {
       "month": {
@@ -486,7 +486,7 @@
       }
     }
   },
-  "historySettlementCreated": "{who} recorded: {from} paid {to} {amount}",
+  "historySettlementCreated": "{who} recorded that {from} paid {to} {amount}",
   "@historySettlementCreated": {
     "placeholders": {
       "who": {
@@ -503,7 +503,7 @@
       }
     }
   },
-  "historySettlementDeleted": "{who} removed the payment {from} → {to} ({amount})",
+  "historySettlementDeleted": "{who} removed the payment from {from} to {to} ({amount})",
   "@historySettlementDeleted": {
     "placeholders": {
       "who": {
@@ -535,7 +535,7 @@
   "cleaningPlansTitle": "Plans",
   "cleaningPlanAdd": "Add another plan",
   "cleaningSetupTitle": "Set up your cleaning plan",
-  "cleaningSetupBody": "Pick your flat's chores and how to share them: the app takes turns for you, or everyone picks freely. You can change everything later.",
+  "cleaningSetupBody": "Pick your flat's chores and how to share them. The app can take turns for you, or everyone picks freely. You can change all of it later.",
   "cleaningSetupAction": "Set up plan",
   "cleaningDone": "Done",
   "cleaningMarkDone": "Mark as done",
@@ -556,7 +556,7 @@
       }
     }
   },
-  "cleaningDoneBy": "Done: {name}, {day}",
+  "cleaningDoneBy": "Done by {name}, {day}",
   "@cleaningDoneBy": {
     "placeholders": {
       "name": {
@@ -567,7 +567,7 @@
       }
     }
   },
-  "cleaningLastDone": "Last done: {name}, {day}",
+  "cleaningLastDone": "Last done by {name}, {day}",
   "@cleaningLastDone": {
     "placeholders": {
       "name": {
@@ -631,7 +631,7 @@
   "cleaningEffort3": "Medium",
   "cleaningEffort4": "Heavy",
   "cleaningEffort5": "Very heavy",
-  "cleaningEffortLabel": "Effort: {effort}",
+  "cleaningEffortLabel": "Effort {effort}",
   "@cleaningEffortLabel": {
     "placeholders": {
       "effort": {
@@ -639,7 +639,7 @@
       }
     }
   },
-  "cleaningEffortShort": "effort: {effort}",
+  "cleaningEffortShort": "effort {effort}",
   "@cleaningEffortShort": {
     "placeholders": {
       "effort": {
@@ -731,7 +731,7 @@
     }
   },
   "tallyDeleteBody": "All its marks are deleted for everyone.",
-  "tallyThisWeek": "This week, {start} – {end}",
+  "tallyThisWeek": "This week, {start} to {end}",
   "@tallyThisWeek": {
     "placeholders": {
       "start": {
@@ -750,7 +750,7 @@
       }
     }
   },
-  "tallyLastWeek": "Last week: {list}",
+  "tallyLastWeek": "Last week {list}",
   "@tallyLastWeek": {
     "placeholders": {
       "list": {
@@ -758,7 +758,7 @@
       }
     }
   },
-  "tallyLastMonth": "Last month: {list}",
+  "tallyLastMonth": "Last month {list}",
   "@tallyLastMonth": {
     "placeholders": {
       "list": {
@@ -774,7 +774,7 @@
       }
     }
   },
-  "tallyMarked": "{tally}: +1 for {name}",
+  "tallyMarked": "+1 for {name} in {tally}",
   "@tallyMarked": {
     "placeholders": {
       "tally": {
@@ -794,7 +794,7 @@
       }
     }
   },
-  "todoMetaWithAge": "{who} · {age}",
+  "todoMetaWithAge": "{who} {age}",
   "@todoMetaWithAge": {
     "placeholders": {
       "who": {

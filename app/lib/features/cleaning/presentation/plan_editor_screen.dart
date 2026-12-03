@@ -346,7 +346,7 @@ class _TaskDraftTile extends StatelessWidget {
     );
     final subtitle = removed
         ? l.cleaningTaskRemovedOnSave
-        : '$schedule · ${l.cleaningEffortShort(effortText(l, task.weight))}';
+        : '$schedule, ${l.cleaningEffortShort(effortText(l, task.weight))}';
     return ListTile(
       contentPadding: const EdgeInsets.only(right: 4),
       leading: Checkbox(

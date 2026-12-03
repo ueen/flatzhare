@@ -55,7 +55,7 @@ void main() {
     ).thenAnswer((_) async => flatState());
 
     await openCreate(tester);
-    expect(find.text('tulip · otter · maple · crane'), findsOneWidget);
+    expect(find.text('tulip-otter-maple-crane'), findsOneWidget);
     // The code can't be typed; only the flat's display name and the user's name.
     expect(find.byType(TextFormField), findsNWidgets(2));
 
@@ -87,7 +87,7 @@ void main() {
     await openCreate(tester);
     await tester.tap(find.text('Other words'));
     await tester.pumpAndSettle();
-    expect(find.text('acorn · bagel · cider · dodge'), findsOneWidget);
+    expect(find.text('acorn-bagel-cider-dodge'), findsOneWidget);
   });
 
   testWidgets('an expired code is replaced and the user is told', (
@@ -113,7 +113,7 @@ void main() {
     await tapCreate(tester);
 
     expect(find.textContaining('That code ran out'), findsOneWidget);
-    expect(find.text('acorn · bagel · cider · dodge'), findsOneWidget);
+    expect(find.text('acorn-bagel-cider-dodge'), findsOneWidget);
   });
 
   testWidgets('no server: the error shows and Create stays disabled', (
@@ -142,6 +142,6 @@ void main() {
     fail = false;
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
-    expect(find.text('tulip · otter · maple · crane'), findsOneWidget);
+    expect(find.text('tulip-otter-maple-crane'), findsOneWidget);
   });
 }

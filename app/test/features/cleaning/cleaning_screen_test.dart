@@ -183,8 +183,8 @@ void main() {
       );
 
       expect(find.text('Weekly'), findsOneWidget);
-      expect(rich('Jonas · Overdue by 2 days'), findsOneWidget);
-      expect(rich('You · Due Mon'), findsNothing);
+      expect(rich('Jonas, overdue by 2 days'), findsOneWidget);
+      expect(rich('You, due Mon'), findsNothing);
       // Overdue first, then by due date.
       expect(
         tester.getTopLeft(find.text('Clean the bathroom')).dy,
@@ -248,8 +248,8 @@ void main() {
           ],
         ),
       );
-      expect(find.text('Pool · 1 of 2 done'), findsOneWidget);
-      expect(find.text('Done: Jonas, yesterday'), findsOneWidget);
+      expect(find.text('Pool, 1 of 2 done'), findsOneWidget);
+      expect(find.text('Done by Jonas, yesterday'), findsOneWidget);
     });
   });
 
@@ -268,12 +268,12 @@ void main() {
 
       await openCleaning(tester, overview: cleaningOverview(tallies: [dishes]));
       expect(find.text('Empty the dishwasher'), findsOneWidget);
-      expect(find.text('Last week: Jonas 4 · Anna 2'), findsOneWidget);
+      expect(find.text('Last week Jonas 4, Anna 2'), findsOneWidget);
 
       await tester.tap(find.byTooltip('+1 for Jonas'));
       await tester.pumpAndSettle();
       verify(() => cleaningRepo.addMark(dishes, memberId: 'jonas')).called(1);
-      expect(find.text('Empty the dishwasher: +1 for Jonas'), findsOneWidget);
+      expect(find.text('+1 for Jonas in Empty the dishwasher'), findsOneWidget);
 
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();

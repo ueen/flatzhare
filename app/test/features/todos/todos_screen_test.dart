@@ -58,12 +58,12 @@ void main() {
     double y(String text) => tester.getTopLeft(find.text(text)).dy;
     expect(y('Pay rent'), lessThan(y('Fix the tap')));
     expect(y('Fix the tap'), lessThan(y('Buy milk')));
-    expect(find.text('Added by Jonas · 3 days ago'), findsOneWidget);
-    expect(find.text('Added by you · 2 days ago'), findsOneWidget);
+    expect(find.text('Added by Jonas 3 days ago'), findsOneWidget);
+    expect(find.text('Added by you 2 days ago'), findsOneWidget);
 
     // Done ones stay visible for everyone, under the separator, greyed out.
-    expect(y('Done · cleared after 7 days'), greaterThan(y('Buy milk')));
-    expect(y('Old chore'), greaterThan(y('Done · cleared after 7 days')));
+    expect(y('Done, cleared after 7 days'), greaterThan(y('Buy milk')));
+    expect(y('Old chore'), greaterThan(y('Done, cleared after 7 days')));
     expect(find.text('Done by Jonas'), findsOneWidget);
     final faded = tester.widget<Opacity>(
       find.ancestor(of: find.text('Old chore'), matching: find.byType(Opacity)),
@@ -71,13 +71,37 @@ void main() {
     expect(faded.opacity, lessThan(1));
   });
 
-  testWidgets('the sheet has just the text, priority and Save', (tester) async {
+  testWidgets('the sheet has the text, priority, delete and Save', (
+    tester,
+  ) async {
     await pump(tester, [todo('a', 'Buy milk')]);
     await tester.tap(find.text('Buy milk'));
     await tester.pumpAndSettle();
     expect(find.text('Priority'), findsOneWidget);
     expect(find.text('Save'), findsOneWidget);
-    expect(find.text('Delete'), findsNothing);
+    expect(find.byTooltip('Delete'), findsOneWidget);
+  });
+
+  testWidgets('a new to-do has no delete button', (tester) async {
+    await pump(tester, []);
+    await tester.tap(find.byTooltip('New to-do'));
+    await tester.pumpAndSettle();
+    expect(find.text('Save'), findsOneWidget);
+    expect(find.byTooltip('Delete'), findsNothing);
+  });
+
+  testWidgets('delete in the sheet deletes with undo', (tester) async {
+    final todoRepo = MockTodoRepository();
+    when(() => todoRepo.delete(any())).thenAnswer((_) async {});
+    await pump(tester, [todo('a', 'Buy milk')], todoRepo: todoRepo);
+    await tester.tap(find.text('Buy milk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete'));
+    await tester.pumpAndSettle();
+    final deleted = verify(() => todoRepo.delete(captureAny())).captured;
+    expect((deleted.single as Todo).id, 'a');
+    expect(find.text('To-do deleted'), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
   });
 
   testWidgets('an old to-do comes back to the top each week', (tester) async {
@@ -92,7 +116,7 @@ void main() {
     ]);
     double y(String text) => tester.getTopLeft(find.text(text)).dy;
     expect(y('Water plants'), lessThan(y('Buy milk')));
-    expect(find.text('Added by you · 8 days ago'), findsOneWidget);
+    expect(find.text('Added by you 8 days ago'), findsOneWidget);
   });
 
   testWidgets('long-press and drag pins a to-do between its new neighbours', (
@@ -160,9 +184,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text(
-        'Priority items stay on top. Tap the ! icon to change that.',
-      ),
+      find.text('Priority items stay on top. Tap the ! icon to change that.'),
       findsOneWidget,
     );
     final captured = verify(

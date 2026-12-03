@@ -460,7 +460,7 @@ class _PlanCard extends StatelessWidget {
                       Text(plan.name, style: theme.textTheme.titleMedium),
                       Text(
                         pool
-                            ? '${modeText(l, plan.mode)} · '
+                            ? '${modeText(l, plan.mode)}, '
                                   '${l.cleaningRoundProgress(doneCount, plan.tasks.length)}'
                             : modeText(l, plan.mode),
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -542,11 +542,22 @@ class _Initial extends StatelessWidget {
 }
 
 /// "Overdue by 2 days" in red, other due texts muted.
-TextSpan _dueSpan(BuildContext context, String today, CleaningTask task) {
+/// The due date in a task's subtitle. After a name ("Jonas, due today") the
+/// first letter is lowercased; the due strings start with a plain word in
+/// both languages.
+TextSpan _dueSpan(
+  BuildContext context,
+  String today,
+  CleaningTask task, {
+  bool afterName = false,
+}) {
   final scheme = Theme.of(context).colorScheme;
   final overdue = task.state == TaskState.overdue;
+  final text = dueText(context, today, task.dueOn);
   return TextSpan(
-    text: dueText(context, today, task.dueOn),
+    text: afterName && text.isNotEmpty
+        ? text[0].toLowerCase() + text.substring(1)
+        : text,
     style: overdue
         ? TextStyle(color: scheme.error, fontWeight: FontWeight.w600)
         : null,
@@ -602,8 +613,8 @@ class _RotationTaskTile extends StatelessWidget {
                   : names.short(assignee),
               style: mine ? const TextStyle(fontWeight: FontWeight.w600) : null,
             ),
-            const TextSpan(text: ' · '),
-            _dueSpan(context, today, task),
+            const TextSpan(text: ', '),
+            _dueSpan(context, today, task, afterName: true),
           ],
         ),
       ),
@@ -736,7 +747,7 @@ class _TaskActionsSheet extends StatelessWidget {
                 Text(task.name, style: theme.textTheme.titleLarge),
                 const SizedBox(height: 4),
                 Text(
-                  '$schedule · $last',
+                  '$schedule, $last',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.outline,
                   ),

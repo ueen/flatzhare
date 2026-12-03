@@ -15,6 +15,6 @@ abstract final class FlatCodeFormat {
     return words.join('-');
   }
 
-  /// For display: `tulip-otter-maple-crane` → `tulip · otter · maple · crane`.
-  static String pretty(String code) => code.split('-').join(' · ');
+  /// For display: the code exactly as stored, e.g. `tulip-otter-maple-crane`.
+  static String pretty(String code) => code;
 }
