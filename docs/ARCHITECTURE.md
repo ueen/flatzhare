@@ -27,6 +27,8 @@ A flat also has a **display name** chosen by the members (e.g. "Sunny Side"), sh
 
 So the user sees the code before the flat exists, creating is two calls: `POST /v1/flats/code` reserves a fresh code for an hour (rate-limited per IP; a reserved code is never handed out twice), and `POST /v1/flats` with that code uses the reservation up. An expired or reused reservation answers 409 `code_expired`, and the app shows a new code. The code is read-only in the app ("Other words" asks for a new one).
 
+The server never stores a code in readable form. It keeps an HMAC-SHA256 of the code (for lookups on join) and an AES-256-GCM copy (so members can see and share it), both keyed with a server secret (`code_key` in the config, or `data/code.key`, created on first start). A plain hash would not be enough: 4 words are about 41 bits, so a leaked database could be brute-forced; with the key kept outside the database, a dump alone reveals no code. The cost is one HMAC per join and one decrypt per flat state, a few microseconds. If the key is lost, flats keep working, but the app shows no code until a member rotates it in Settings, so back the key up together with the database.
+
 ## API (`api/`)
 
 A single `index.php`, see [ADR 0001](adr/0001-single-file-php-api.md). It passed 3,000 lines with Phase 4, the point at which ADR 0001 says to revisit the move to Slim 4. Config comes from `config.php` or `FLATZHARE_<KEY>` environment variables. Migrations run once each, automatically on the first request or via `php index.php migrate`.

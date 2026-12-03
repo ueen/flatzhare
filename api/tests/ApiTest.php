@@ -10,6 +10,8 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Symfony\Component\Yaml\Yaml;
 
+use function Flatzhare\code_hash;
+
 /**
  * End-to-end tests: starts `php -S` with index.php and checks every response body against
  * contract/openapi.yaml. Uses a temporary SQLite file, or FLATZHARE_DB_DSN (MariaDB in CI).
@@ -41,6 +43,7 @@ final class ApiTest extends TestCase
             'FLATZHARE_CREATE_LIMIT_IP' => '1000',
             'FLATZHARE_RESERVE_LIMIT_IP' => '1000',
             'FLATZHARE_JOIN_LIMIT_FLAT' => '5',
+            'FLATZHARE_CODE_KEY' => self::CODE_KEY,
         ];
         foreach ($env as $key => $value) {
             putenv("$key=$value");
@@ -178,6 +181,13 @@ final class ApiTest extends TestCase
         return $res['body'];
     }
 
+    private const CODE_KEY = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
+
+    private static function codeHash(string $code): string
+    {
+        return code_hash($code, (string) hex2bin(self::CODE_KEY));
+    }
+
     private static function pdo(): PDO
     {
         $dsn = (string) getenv('FLATZHARE_DB_DSN');
@@ -253,10 +263,36 @@ final class ApiTest extends TestCase
         self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'name' => 'Home', 'member_name' => 'Ben']), 409, 'code_expired');
 
         $expired = self::reserveCode();
-        self::pdo()->prepare('UPDATE code_reservations SET expires_at = ? WHERE code = ?')->execute([time() - 1, $expired]);
+        self::pdo()->prepare('UPDATE code_reservations SET expires_at = ? WHERE code_hash = ?')->execute([time() - 1, self::codeHash($expired)]);
         $res = self::call('POST', '/v1/flats', ['code' => $expired, 'name' => 'Home', 'member_name' => 'Anna']);
         self::assertMatches('ErrorBody', $res, 409);
         self::assertError($res, 409, 'code_expired');
+    }
+
+    public function testCodesAreNotStoredReadable(): void
+    {
+        $owner = self::createFlat();
+        $code = $owner['state']['flat']['code'];
+        $flat = self::pdo()->prepare('SELECT * FROM flats WHERE id = ?');
+        $flat->execute([$owner['state']['flat']['id']]);
+        $row = $flat->fetch(PDO::FETCH_ASSOC);
+        self::assertIsArray($row);
+        self::assertArrayNotHasKey('code', $row);
+        self::assertSame(self::codeHash($code), $row['code_hash']);
+        self::assertStringNotContainsString($code, (string) json_encode($row));
+
+        // A rotated code is hashed too; the old one stops working, the new one joins.
+        $rotated = self::call('POST', '/v1/flat/code', null, $owner['token']);
+        self::assertSame(200, $rotated['status']);
+        $new = $rotated['body']['code'];
+        $flat->execute([$owner['state']['flat']['id']]);
+        $row = $flat->fetch(PDO::FETCH_ASSOC);
+        self::assertIsArray($row);
+        self::assertSame(self::codeHash($new), $row['code_hash']);
+        self::assertSame(404, self::call('POST', '/v1/flats/join', ['code' => $code, 'member_name' => 'Ben'])['status']);
+        self::join($new, 'Ben');
+        $state = self::call('GET', '/v1/flat', null, $owner['token']);
+        self::assertSame($new, $state['body']['flat']['code']);
     }
 
     public function testReservedCodesAreNotHandedOutTwice(): void
@@ -266,8 +302,8 @@ final class ApiTest extends TestCase
             $codes[] = self::reserveCode();
         }
         self::assertCount(20, array_unique($codes));
-        $held = self::pdo()->prepare('SELECT COUNT(*) FROM code_reservations WHERE code IN (' . implode(',', array_fill(0, 20, '?')) . ') AND expires_at > ?');
-        $held->execute([...$codes, time()]);
+        $held = self::pdo()->prepare('SELECT COUNT(*) FROM code_reservations WHERE code_hash IN (' . implode(',', array_fill(0, 20, '?')) . ') AND expires_at > ?');
+        $held->execute([...array_map(self::codeHash(...), $codes), time()]);
         self::assertSame(20, (int) $held->fetchColumn());
     }
 

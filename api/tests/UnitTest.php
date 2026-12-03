@@ -11,6 +11,9 @@ use Flatzhare\Schedule;
 use function Flatzhare\add_days;
 use function Flatzhare\away_expired;
 use function Flatzhare\cleaning_balances;
+use function Flatzhare\code_hash;
+use function Flatzhare\code_open;
+use function Flatzhare\code_seal;
 use function Flatzhare\equal_split;
 use function Flatzhare\first_due_on;
 use function Flatzhare\fixed_cost_plan;
@@ -74,6 +77,25 @@ final class UnitTest extends TestCase
     public function testNormalizeCode(string $input, ?string $expected): void
     {
         self::assertSame($expected, normalize_code($input));
+    }
+
+    public function testCodeHashAndSeal(): void
+    {
+        $key = str_repeat("\x01", 32);
+        $other = str_repeat("\x02", 32);
+        $code = 'tulip-otter-maple-crane';
+
+        self::assertSame(code_hash($code, $key), code_hash($code, $key));
+        self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', code_hash($code, $key));
+        self::assertNotSame(code_hash($code, $key), code_hash($code, $other));
+        self::assertNotSame(code_hash($code, $key), hash('sha256', $code));
+
+        $sealed = code_seal($code, $key);
+        self::assertStringNotContainsString('tulip', $sealed);
+        self::assertNotSame($sealed, code_seal($code, $key));
+        self::assertSame($code, code_open($sealed, $key));
+        self::assertNull(code_open($sealed, $other));
+        self::assertNull(code_open('not base64!', $key));
     }
 
     public function testUlidAndToken(): void

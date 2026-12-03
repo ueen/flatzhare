@@ -42,6 +42,8 @@ final readonly class Config
         public int $createLimitIp,
         public int $reserveLimitIp,
         public int $todoDoneDays,
+        /** 32 raw bytes: keys the invite code hash and encrypts the stored copy (see code_hash). */
+        public string $codeKey,
     ) {}
 
     /**
@@ -84,7 +86,32 @@ final readonly class Config
             createLimitIp: as_int($get('create_limit_ip', 10)),
             reserveLimitIp: as_int($get('reserve_limit_ip', 60)),
             todoDoneDays: max(1, as_int($get('todo_done_days', 7))),
+            codeKey: self::codeKey(as_string($get('code_key', '')), $dir . '/data/code.key'),
         );
+    }
+
+    /**
+     * The code key from config (64 hex chars), or else from $file, which is created on first use.
+     * It lives outside the database on purpose: a database dump alone reveals no invite codes.
+     */
+    private static function codeKey(string $configured, string $file): string
+    {
+        $hex = $configured !== '' ? $configured : (is_file($file) ? trim((string) file_get_contents($file)) : '');
+        if ($hex === '') {
+            $hex = bin2hex(random_bytes(32));
+            $old = umask(0o077);
+            $written = @file_put_contents($file, $hex . "\n", LOCK_EX);
+            umask($old);
+            if ($written === false) {
+                throw new RuntimeException("Could not create the code key in $file; set code_key in config.php.");
+            }
+        }
+        $key = preg_match('/^[0-9a-f]{64}$/i', $hex) === 1 ? hex2bin($hex) : false;
+        if ($key === false) {
+            throw new RuntimeException('code_key must be 64 hex characters (32 bytes).');
+        }
+
+        return $key;
     }
 }
 
@@ -328,11 +355,12 @@ final class Db
 /**
  * Schema migrations, applied in order and recorded in schema_migrations. Never edit a released
  * migration; add a new one. SQL is the portable subset of MySQL/MariaDB and SQLite;
- * {opts} becomes the MySQL table options (empty on SQLite).
+ * {opts} becomes the MySQL table options (empty on SQLite). A step can also be a function, for
+ * data that needs PHP (e.g. the code key) or SQL that differs between MySQL and SQLite.
  *
- * @return array<int, list<string>>
+ * @return array<int, list<string|Closure(Db): void>>
  */
-function migrations(): array
+function migrations(Config $config): array
 {
     return [
         1 => [
@@ -623,11 +651,36 @@ function migrations(): array
             'UPDATE cleaning_tasks SET weight = 3',
             'UPDATE cleaning_completions SET weight = 3',
         ],
+        12 => [
+            // Invite codes are no longer stored readable: code_hash (HMAC with the server's code
+            // key) finds a flat, code_sealed (encrypted with the same key) shows members their code.
+            'ALTER TABLE flats ADD COLUMN code_hash CHAR(64) NULL',
+            'ALTER TABLE flats ADD COLUMN code_sealed VARCHAR(200) NULL',
+            static function (Db $db) use ($config): void {
+                foreach ($db->all('SELECT id, code FROM flats') as $row) {
+                    $code = as_string($row['code']);
+                    $db->run('UPDATE flats SET code_hash = ?, code_sealed = ? WHERE id = ?', [
+                        code_hash($code, $config->codeKey),
+                        code_seal($code, $config->codeKey),
+                        as_string($row['id']),
+                    ]);
+                }
+                $db->pdo->exec($db->driver === 'mysql' ? 'DROP INDEX flats_code ON flats' : 'DROP INDEX flats_code');
+            },
+            'ALTER TABLE flats DROP COLUMN code',
+            'CREATE UNIQUE INDEX flats_code_hash ON flats (code_hash)',
+            // Reservations last an hour; open ones are dropped and the app simply asks again.
+            'DROP TABLE code_reservations',
+            'CREATE TABLE code_reservations (
+                code_hash CHAR(64) NOT NULL PRIMARY KEY,
+                expires_at INTEGER NOT NULL
+            ) {opts}',
+        ],
     ];
 }
 
 /** @return list<int> the versions applied now */
-function migrate(Db $db): array
+function migrate(Db $db, Config $config): array
 {
     $opts = $db->driver === 'mysql' ? 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci' : '';
     $db->pdo->exec('CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -637,13 +690,17 @@ function migrate(Db $db): array
     $current = as_int($db->one('SELECT MAX(version) AS v FROM schema_migrations')['v'] ?? 0);
 
     $applied = [];
-    foreach (migrations() as $version => $statements) {
+    foreach (migrations($config) as $version => $statements) {
         if ($version <= $current) {
             continue;
         }
         // MySQL commits DDL implicitly, so a failed migration can be partial there; keep each one small.
-        foreach ($statements as $sql) {
-            $db->pdo->exec(str_replace('{opts}', $opts, $sql));
+        foreach ($statements as $step) {
+            if ($step instanceof Closure) {
+                $step($db);
+            } else {
+                $db->pdo->exec(str_replace('{opts}', $opts, $step));
+            }
         }
         $db->run('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)', [$version, now_iso()]);
         $applied[] = $version;
@@ -740,14 +797,55 @@ function normalize_code(string $input): ?string
     return implode('-', $parts);
 }
 
-function unique_code(Db $db): string
+/**
+ * How a flat is found by its code. A plain SHA-256 of ≈41 bits could be brute-forced from a
+ * database dump in hours; keyed with the code key (kept outside the database) it can't.
+ */
+function code_hash(string $code, string $key): string
+{
+    return hash_hmac('sha256', $code, hash_hmac('sha256', 'flatzhare code hash', $key, true));
+}
+
+/** The code encrypted for storage (AES-256-GCM), so members can still be shown it. */
+function code_seal(string $code, string $key): string
+{
+    $nonce = random_bytes(12);
+    $tag = '';
+    $sealed = openssl_encrypt($code, 'aes-256-gcm', code_seal_key($key), OPENSSL_RAW_DATA, $nonce, $tag);
+    if ($sealed === false) {
+        throw new RuntimeException('Could not encrypt the flat code.');
+    }
+
+    return base64_encode($nonce . $tag . $sealed);
+}
+
+/** The code from code_seal, or null if it was sealed with another key. */
+function code_open(string $sealed, string $key): ?string
+{
+    $raw = base64_decode($sealed, true);
+    if ($raw === false || strlen($raw) < 28) {
+        return null;
+    }
+    $code = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', code_seal_key($key), OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
+
+    return $code === false ? null : $code;
+}
+
+function code_seal_key(string $key): string
+{
+    return hash_hmac('sha256', 'flatzhare code seal', $key, true);
+}
+
+/** @return array{string, string} a free code and its hash */
+function unique_code(Db $db, string $key): array
 {
     for ($i = 0; $i < 10; $i++) {
         $code = new_code();
-        $taken = $db->one('SELECT 1 AS x FROM flats WHERE code = ?', [$code]) !== null
-            || $db->one('SELECT 1 AS x FROM code_reservations WHERE code = ? AND expires_at >= ?', [$code, time()]) !== null;
+        $hash = code_hash($code, $key);
+        $taken = $db->one('SELECT 1 AS x FROM flats WHERE code_hash = ?', [$hash]) !== null
+            || $db->one('SELECT 1 AS x FROM code_reservations WHERE code_hash = ? AND expires_at >= ?', [$hash, time()]) !== null;
         if (!$taken) {
-            return $code;
+            return [$code, $hash];
         }
     }
     throw new RuntimeException('Could not find a free flat code.');
@@ -956,13 +1054,19 @@ function audit(Db $db, string $flatId, ?string $memberId, string $action, string
  */
 function flat_json(array $row, Config $config): array
 {
-    $code = as_string($row['code']);
+    $code = code_open(as_string($row['code_sealed']), $config->codeKey);
+    if ($code === null) {
+        // Only if the code key was lost or replaced: the old code can't be joined any more
+        // either, and a new invitation code (Settings) fixes both.
+        error_log('[flatzhare] flat ' . as_string($row['id']) . ': code sealed with another code key');
+        $code = '';
+    }
 
     return [
         'id' => as_string($row['id']),
         'name' => as_string($row['name']),
         'code' => $code,
-        'join_url' => join_url($code, $config),
+        'join_url' => $code === '' ? null : join_url($code, $config),
         'created_at' => as_string($row['created_at']),
         'updated_at' => as_string($row['updated_at']),
         'version' => as_int($row['version']),
@@ -1131,11 +1235,12 @@ function reserve_code(Ctx $ctx): Response
         $db->run('DELETE FROM code_reservations WHERE expires_at < ?', [time()]);
     }
     $expires = time() + CODE_RESERVATION_SECONDS;
-    $code = $db->tx(static function () use ($db, $expires): string {
-        $code = unique_code($db);
+    $key = $ctx->config->codeKey;
+    $code = $db->tx(static function () use ($db, $expires, $key): string {
+        [$code, $hash] = unique_code($db, $key);
         // An expired reservation of the same code may still be in the table.
-        $db->run('DELETE FROM code_reservations WHERE code = ?', [$code]);
-        $db->run('INSERT INTO code_reservations (code, expires_at) VALUES (?, ?)', [$code, $expires]);
+        $db->run('DELETE FROM code_reservations WHERE code_hash = ?', [$hash]);
+        $db->run('INSERT INTO code_reservations (code_hash, expires_at) VALUES (?, ?)', [$hash, $expires]);
 
         return $code;
     });
@@ -1162,14 +1267,19 @@ function create_flat(Ctx $ctx): Response
     [$flatId, $memberId] = $ctx->db->tx(static function () use ($ctx, $code, $flatName, $memberName, $flatmates, $token): array {
         $db = $ctx->db;
         // Only codes the server reserved are accepted, and each reservation works once.
-        $used = $db->run('DELETE FROM code_reservations WHERE code = ? AND expires_at >= ?', [$code, time()]);
+        $key = $ctx->config->codeKey;
+        $hash = code_hash($code, $key);
+        $used = $db->run('DELETE FROM code_reservations WHERE code_hash = ? AND expires_at >= ?', [$hash, time()]);
         if ($used === 0) {
             throw new ApiError(409, 'code_expired', 'This flat code expired. Here is a new one.');
         }
         $now = now_iso();
         $flatId = ulid();
         $memberId = ulid();
-        $db->run('INSERT INTO flats (id, name, code, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', [$flatId, $flatName, $code, $now, $now]);
+        $db->run(
+            'INSERT INTO flats (id, name, code_hash, code_sealed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+            [$flatId, $flatName, $hash, code_seal($code, $key), $now, $now],
+        );
         $db->run(
             'INSERT INTO members (id, flat_id, name, token_hash, joined_at, claimed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
             [$memberId, $flatId, $memberName, token_hash($token), $now, $now, $now],
@@ -1202,7 +1312,7 @@ function flat_for_code(Ctx $ctx, array $body, string $limitKey): array
     if ($code === null) {
         throw invalid('code', 'The flat code is 4 words, e.g. tulip-otter-maple-crane.');
     }
-    $flat = $ctx->db->one('SELECT * FROM flats WHERE code = ?', [$code]);
+    $flat = $ctx->db->one('SELECT * FROM flats WHERE code_hash = ?', [code_hash($code, $ctx->config->codeKey)]);
     if ($flat === null) {
         throw new ApiError(404, 'not_found', 'No flat has this code. Check the words or ask for a new invite.');
     }
@@ -1349,9 +1459,13 @@ function update_flat(Ctx $ctx): Response
 function rotate_code(Ctx $ctx): Response
 {
     $flatId = $ctx->flatId();
-    $code = unique_code($ctx->db);
-    $ctx->db->tx(static function () use ($ctx, $flatId, $code): void {
-        $ctx->db->run('UPDATE flats SET code = ?, updated_at = ?, version = version + 1 WHERE id = ?', [$code, now_iso(), $flatId]);
+    $key = $ctx->config->codeKey;
+    [$code, $hash] = unique_code($ctx->db, $key);
+    $ctx->db->tx(static function () use ($ctx, $flatId, $code, $hash, $key): void {
+        $ctx->db->run(
+            'UPDATE flats SET code_hash = ?, code_sealed = ?, updated_at = ?, version = version + 1 WHERE id = ?',
+            [$hash, code_seal($code, $key), now_iso(), $flatId],
+        );
         audit($ctx->db, $flatId, $ctx->memberId(), 'flat.rotate_code', 'flat', $flatId);
         touch($ctx->db, $flatId, 'flat');
     });
@@ -4002,7 +4116,7 @@ function main(): void
         }
         $db = Db::connect($config);
         if ($config->autoMigrate) {
-            migrate($db);
+            migrate($db, $config);
         }
         $res = $handler(new Ctx($config, $db, $req), $params);
         if (!$res instanceof Response) {
@@ -4026,7 +4140,8 @@ function cli(array $argv): int
 
         return 1;
     }
-    $applied = migrate(Db::connect(Config::load(__DIR__)));
+    $config = Config::load(__DIR__);
+    $applied = migrate(Db::connect($config), $config);
     echo $applied === [] ? "Database is up to date.\n" : 'Applied migrations: ' . implode(', ', $applied) . "\n";
 
     return 0;

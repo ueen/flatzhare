@@ -33,6 +33,12 @@ return [
     'join_limit_flat' => 10,
     'create_limit_ip' => 10,
 
+    // Key for invite codes (64 hex characters). The server keeps only a keyed hash of each
+    // code plus an encrypted copy, so a database dump alone doesn't reveal any code.
+    // Leave it out and the server creates data/code.key on first start. Back it up together
+    // with the database: without it, members must rotate the code in Settings.
+    // 'code_key' => '<64 hex characters, e.g. from: php -r "echo bin2hex(random_bytes(32));">',
+
     // Done to-dos are deleted this many days after they were ticked off.
     'todo_done_days' => 7,
 ];
