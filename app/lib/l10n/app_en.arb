@@ -5,8 +5,6 @@
   "tabCleaning": "Cleaning",
   "tabMoney": "Money",
   "tabInfo": "Flat info",
-  "tabComingSoon": "Coming soon",
-  "tabComingSoonBody": "This tab arrives in a later build. Pull down to refresh the flat.",
   "welcomeTagline": "Share to-dos, the cleaning plan, money and flat info like the Wi-Fi password with your flatmates. You don't need an account.",
   "welcomeCreate": "Create a flat",
   "welcomeJoin": "Join with an invitation code",
@@ -966,5 +964,69 @@
     }
   },
   "memberNameTitle": "Name",
-  "flatmateRemove": "Remove"
+  "flatmateRemove": "Remove",
+  "infoNew": "New entry",
+  "infoKindWifi": "Wi-Fi",
+  "infoKindNote": "Note",
+  "infoSsidLabel": "Network name",
+  "infoPasswordLabel": "Password",
+  "infoShowPassword": "Show password",
+  "infoHidePassword": "Hide password",
+  "infoSecurityLabel": "Security",
+  "infoSecurityNone": "None",
+  "infoTitleOptional": "Title (optional)",
+  "infoTitleLabel": "Title",
+  "infoTextLabel": "Text",
+  "infoDeleteTitle": "Delete “{title}”?",
+  "@infoDeleteTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "infoDeleteBody": "It is removed on every device that gets the flat info from you.",
+  "infoEmptyTitle": "Nothing here yet",
+  "infoEmptyBody": "Keep the Wi-Fi, door codes and the landlord's number here, for everyone in the flat.",
+  "infoAddWifi": "Add Wi-Fi",
+  "infoAddNote": "Add note",
+  "infoQr": "QR code",
+  "infoQrHint": "Scan it with the phone camera to join the network.",
+  "infoNetwork": "Network: {ssid}",
+  "@infoNetwork": {
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      }
+    }
+  },
+  "infoNoPassword": "No password",
+  "infoCopyPassword": "Copy password",
+  "infoCopy": "Copy",
+  "infoAddressEmpty": "Not set yet",
+  "infoAddressLabel": "Flat address",
+  "infoAddressHint": "Street and number. New flatmates type it to get the flat info; it stays on your devices.",
+  "infoExport": "Export",
+  "infoExportTitle": "Export flat info?",
+  "infoExportBody": "The file is not encrypted: anyone who gets it can read the passwords.",
+  "infoImport": "Import",
+  "infoImportTitle": "Import flat info?",
+  "infoImportSummary": "New: {added} · Changed: {changed} · Removed: {removed}",
+  "@infoImportSummary": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "changed": {
+        "type": "int"
+      },
+      "removed": {
+        "type": "int"
+      }
+    }
+  },
+  "infoImportInvalid": "This is not a Flatzhare flat info file.",
+  "infoImportNothing": "Nothing new in this file.",
+  "infoPrivacy": "Only on your devices, encrypted. Never stored on the server.",
+  "infoPrivacyWeb": "In the browser this protection is weaker than in the app."
 }

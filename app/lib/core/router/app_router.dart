@@ -6,6 +6,7 @@ import '../../features/cleaning/presentation/cleaning_screen.dart';
 import '../../features/flat/application/session_controller.dart';
 import '../../features/flat/presentation/invite_screen.dart';
 import '../../features/flat/presentation/settings_screen.dart';
+import '../../features/info/presentation/info_screen.dart';
 import '../../features/money/presentation/fixed_costs_screen.dart';
 import '../../features/money/presentation/money_history_screen.dart';
 import '../../features/money/presentation/money_screen.dart';
@@ -14,7 +15,6 @@ import '../../features/onboarding/presentation/join_flat_screen.dart';
 import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/onboarding/presentation/welcome_screen.dart';
 import '../../features/shell/presentation/home_shell.dart';
-import '../../features/shell/presentation/placeholder_tab.dart';
 import '../../features/todos/presentation/todos_screen.dart';
 
 abstract final class Routes {
@@ -141,7 +141,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                     HomeTab.todos => const TodosScreen(),
                     HomeTab.cleaning => const CleaningScreen(),
                     HomeTab.money => const MoneyScreen(),
-                    _ => PlaceholderTab(tab: tab),
+                    HomeTab.info => const InfoScreen(),
                   },
                 ),
               ],

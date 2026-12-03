@@ -128,18 +128,6 @@ abstract class AppLocalizations {
   /// **'Flat info'**
   String get tabInfo;
 
-  /// No description provided for @tabComingSoon.
-  ///
-  /// In en, this message translates to:
-  /// **'Coming soon'**
-  String get tabComingSoon;
-
-  /// No description provided for @tabComingSoonBody.
-  ///
-  /// In en, this message translates to:
-  /// **'This tab arrives in a later build. Pull down to refresh the flat.'**
-  String get tabComingSoonBody;
-
   /// No description provided for @welcomeTagline.
   ///
   /// In en, this message translates to:
@@ -2098,6 +2086,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove'**
   String get flatmateRemove;
+
+  /// No description provided for @infoNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New entry'**
+  String get infoNew;
+
+  /// No description provided for @infoKindWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi'**
+  String get infoKindWifi;
+
+  /// No description provided for @infoKindNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get infoKindNote;
+
+  /// No description provided for @infoSsidLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Network name'**
+  String get infoSsidLabel;
+
+  /// No description provided for @infoPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get infoPasswordLabel;
+
+  /// No description provided for @infoShowPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Show password'**
+  String get infoShowPassword;
+
+  /// No description provided for @infoHidePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password'**
+  String get infoHidePassword;
+
+  /// No description provided for @infoSecurityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Security'**
+  String get infoSecurityLabel;
+
+  /// No description provided for @infoSecurityNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get infoSecurityNone;
+
+  /// No description provided for @infoTitleOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Title (optional)'**
+  String get infoTitleOptional;
+
+  /// No description provided for @infoTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get infoTitleLabel;
+
+  /// No description provided for @infoTextLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get infoTextLabel;
+
+  /// No description provided for @infoDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{title}”?'**
+  String infoDeleteTitle(String title);
+
+  /// No description provided for @infoDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It is removed on every device that gets the flat info from you.'**
+  String get infoDeleteBody;
+
+  /// No description provided for @infoEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet'**
+  String get infoEmptyTitle;
+
+  /// No description provided for @infoEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the Wi-Fi, door codes and the landlord\'s number here, for everyone in the flat.'**
+  String get infoEmptyBody;
+
+  /// No description provided for @infoAddWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Wi-Fi'**
+  String get infoAddWifi;
+
+  /// No description provided for @infoAddNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Add note'**
+  String get infoAddNote;
+
+  /// No description provided for @infoQr.
+  ///
+  /// In en, this message translates to:
+  /// **'QR code'**
+  String get infoQr;
+
+  /// No description provided for @infoQrHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan it with the phone camera to join the network.'**
+  String get infoQrHint;
+
+  /// No description provided for @infoNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network: {ssid}'**
+  String infoNetwork(String ssid);
+
+  /// No description provided for @infoNoPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'No password'**
+  String get infoNoPassword;
+
+  /// No description provided for @infoCopyPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy password'**
+  String get infoCopyPassword;
+
+  /// No description provided for @infoCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get infoCopy;
+
+  /// No description provided for @infoAddressEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set yet'**
+  String get infoAddressEmpty;
+
+  /// No description provided for @infoAddressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat address'**
+  String get infoAddressLabel;
+
+  /// No description provided for @infoAddressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Street and number. New flatmates type it to get the flat info; it stays on your devices.'**
+  String get infoAddressHint;
+
+  /// No description provided for @infoExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get infoExport;
+
+  /// No description provided for @infoExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export flat info?'**
+  String get infoExportTitle;
+
+  /// No description provided for @infoExportBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is not encrypted: anyone who gets it can read the passwords.'**
+  String get infoExportBody;
+
+  /// No description provided for @infoImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get infoImport;
+
+  /// No description provided for @infoImportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import flat info?'**
+  String get infoImportTitle;
+
+  /// No description provided for @infoImportSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'New: {added} · Changed: {changed} · Removed: {removed}'**
+  String infoImportSummary(int added, int changed, int removed);
+
+  /// No description provided for @infoImportInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a Flatzhare flat info file.'**
+  String get infoImportInvalid;
+
+  /// No description provided for @infoImportNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing new in this file.'**
+  String get infoImportNothing;
+
+  /// No description provided for @infoPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Only on your devices, encrypted. Never stored on the server.'**
+  String get infoPrivacy;
+
+  /// No description provided for @infoPrivacyWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'In the browser this protection is weaker than in the app.'**
+  String get infoPrivacyWeb;
 }
 
 class _AppLocalizationsDelegate

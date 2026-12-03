@@ -24,13 +24,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabInfo => 'Flat info';
 
   @override
-  String get tabComingSoon => 'Coming soon';
-
-  @override
-  String get tabComingSoonBody =>
-      'This tab arrives in a later build. Pull down to refresh the flat.';
-
-  @override
   String get welcomeTagline =>
       'Share to-dos, the cleaning plan, money and flat info like the Wi-Fi password with your flatmates. You don\'t need an account.';
 
@@ -1252,4 +1245,127 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get flatmateRemove => 'Remove';
+
+  @override
+  String get infoNew => 'New entry';
+
+  @override
+  String get infoKindWifi => 'Wi-Fi';
+
+  @override
+  String get infoKindNote => 'Note';
+
+  @override
+  String get infoSsidLabel => 'Network name';
+
+  @override
+  String get infoPasswordLabel => 'Password';
+
+  @override
+  String get infoShowPassword => 'Show password';
+
+  @override
+  String get infoHidePassword => 'Hide password';
+
+  @override
+  String get infoSecurityLabel => 'Security';
+
+  @override
+  String get infoSecurityNone => 'None';
+
+  @override
+  String get infoTitleOptional => 'Title (optional)';
+
+  @override
+  String get infoTitleLabel => 'Title';
+
+  @override
+  String get infoTextLabel => 'Text';
+
+  @override
+  String infoDeleteTitle(String title) {
+    return 'Delete “$title”?';
+  }
+
+  @override
+  String get infoDeleteBody =>
+      'It is removed on every device that gets the flat info from you.';
+
+  @override
+  String get infoEmptyTitle => 'Nothing here yet';
+
+  @override
+  String get infoEmptyBody =>
+      'Keep the Wi-Fi, door codes and the landlord\'s number here, for everyone in the flat.';
+
+  @override
+  String get infoAddWifi => 'Add Wi-Fi';
+
+  @override
+  String get infoAddNote => 'Add note';
+
+  @override
+  String get infoQr => 'QR code';
+
+  @override
+  String get infoQrHint => 'Scan it with the phone camera to join the network.';
+
+  @override
+  String infoNetwork(String ssid) {
+    return 'Network: $ssid';
+  }
+
+  @override
+  String get infoNoPassword => 'No password';
+
+  @override
+  String get infoCopyPassword => 'Copy password';
+
+  @override
+  String get infoCopy => 'Copy';
+
+  @override
+  String get infoAddressEmpty => 'Not set yet';
+
+  @override
+  String get infoAddressLabel => 'Flat address';
+
+  @override
+  String get infoAddressHint =>
+      'Street and number. New flatmates type it to get the flat info; it stays on your devices.';
+
+  @override
+  String get infoExport => 'Export';
+
+  @override
+  String get infoExportTitle => 'Export flat info?';
+
+  @override
+  String get infoExportBody =>
+      'The file is not encrypted: anyone who gets it can read the passwords.';
+
+  @override
+  String get infoImport => 'Import';
+
+  @override
+  String get infoImportTitle => 'Import flat info?';
+
+  @override
+  String infoImportSummary(int added, int changed, int removed) {
+    return 'New: $added · Changed: $changed · Removed: $removed';
+  }
+
+  @override
+  String get infoImportInvalid => 'This is not a Flatzhare flat info file.';
+
+  @override
+  String get infoImportNothing => 'Nothing new in this file.';
+
+  @override
+  String get infoPrivacy =>
+      'Only on your devices, encrypted. Never stored on the server.';
+
+  @override
+  String get infoPrivacyWeb =>
+      'In the browser this protection is weaker than in the app.';
 }

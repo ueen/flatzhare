@@ -24,13 +24,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get tabInfo => 'WG-Infos';
 
   @override
-  String get tabComingSoon => 'Kommt bald';
-
-  @override
-  String get tabComingSoonBody =>
-      'Dieser Tab kommt in einer späteren Version. Zum Aktualisieren nach unten ziehen.';
-
-  @override
   String get welcomeTagline =>
       'Teilt To-dos, Putzplan, Geld und WG-Infos wie das WLAN-Passwort mit euren Mitbewohnern. Ein Konto braucht ihr nicht.';
 
@@ -1261,4 +1254,128 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get flatmateRemove => 'Entfernen';
+
+  @override
+  String get infoNew => 'Neuer Eintrag';
+
+  @override
+  String get infoKindWifi => 'WLAN';
+
+  @override
+  String get infoKindNote => 'Notiz';
+
+  @override
+  String get infoSsidLabel => 'Netzwerkname';
+
+  @override
+  String get infoPasswordLabel => 'Passwort';
+
+  @override
+  String get infoShowPassword => 'Passwort zeigen';
+
+  @override
+  String get infoHidePassword => 'Passwort verbergen';
+
+  @override
+  String get infoSecurityLabel => 'Sicherheit';
+
+  @override
+  String get infoSecurityNone => 'Keine';
+
+  @override
+  String get infoTitleOptional => 'Titel (optional)';
+
+  @override
+  String get infoTitleLabel => 'Titel';
+
+  @override
+  String get infoTextLabel => 'Text';
+
+  @override
+  String infoDeleteTitle(String title) {
+    return '«$title» löschen?';
+  }
+
+  @override
+  String get infoDeleteBody =>
+      'Er verschwindet auf allen Geräten, die die WG-Infos von dir bekommen.';
+
+  @override
+  String get infoEmptyTitle => 'Noch nichts da';
+
+  @override
+  String get infoEmptyBody =>
+      'Hier haben WLAN, Türcodes und die Nummer der Verwaltung Platz, für alle in der WG.';
+
+  @override
+  String get infoAddWifi => 'WLAN hinzufügen';
+
+  @override
+  String get infoAddNote => 'Notiz hinzufügen';
+
+  @override
+  String get infoQr => 'QR-Code';
+
+  @override
+  String get infoQrHint =>
+      'Mit der Handykamera scannen, um ins WLAN zu kommen.';
+
+  @override
+  String infoNetwork(String ssid) {
+    return 'Netzwerk: $ssid';
+  }
+
+  @override
+  String get infoNoPassword => 'Kein Passwort';
+
+  @override
+  String get infoCopyPassword => 'Passwort kopieren';
+
+  @override
+  String get infoCopy => 'Kopieren';
+
+  @override
+  String get infoAddressEmpty => 'Noch nicht gesetzt';
+
+  @override
+  String get infoAddressLabel => 'Adresse der WG';
+
+  @override
+  String get infoAddressHint =>
+      'Strasse und Nummer. Neue Mitbewohnende tippen sie ein, um die WG-Infos zu bekommen; sie bleibt auf euren Geräten.';
+
+  @override
+  String get infoExport => 'Exportieren';
+
+  @override
+  String get infoExportTitle => 'WG-Infos exportieren?';
+
+  @override
+  String get infoExportBody =>
+      'Die Datei ist nicht verschlüsselt: Wer sie hat, kann die Passwörter lesen.';
+
+  @override
+  String get infoImport => 'Importieren';
+
+  @override
+  String get infoImportTitle => 'WG-Infos importieren?';
+
+  @override
+  String infoImportSummary(int added, int changed, int removed) {
+    return 'Neu: $added · Geändert: $changed · Entfernt: $removed';
+  }
+
+  @override
+  String get infoImportInvalid => 'Das ist keine WG-Infos-Datei von Flatzhare.';
+
+  @override
+  String get infoImportNothing => 'Nichts Neues in dieser Datei.';
+
+  @override
+  String get infoPrivacy =>
+      'Nur auf euren Geräten, verschlüsselt. Nie auf dem Server gespeichert.';
+
+  @override
+  String get infoPrivacyWeb =>
+      'Im Browser ist dieser Schutz schwächer als in der App.';
 }

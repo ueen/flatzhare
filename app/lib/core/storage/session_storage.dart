@@ -16,6 +16,10 @@ class SessionStorage {
   static const _tokenKey = 'member_token';
   static const _stateKey = 'flat_state';
 
+  /// The flat info (Wi-Fi, codes …); written by the info feature, but it goes
+  /// with the session: leaving the flat deletes it.
+  static const infoKey = 'flat_info';
+
   final FlutterSecureStorage _storage;
   String? _token;
   bool _tokenLoaded = false;
@@ -50,6 +54,7 @@ class SessionStorage {
   Future<void> clear() async {
     await _storage.delete(key: _tokenKey);
     await _storage.delete(key: _stateKey);
+    await _storage.delete(key: infoKey);
     _token = null;
     _tokenLoaded = true;
   }

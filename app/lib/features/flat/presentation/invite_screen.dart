@@ -1,7 +1,4 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -9,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/widgets/content_width.dart';
+import '../../../core/widgets/copy_button.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/session_controller.dart';
 import '../domain/flat_code.dart';
@@ -75,7 +73,7 @@ class InviteScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: _gap),
-                      _CopyButton(text: flat.code, tooltip: l.inviteCopy),
+                      CopyButton(text: flat.code, tooltip: l.inviteCopy),
                     ],
                   ),
                 ),
@@ -118,48 +116,4 @@ class InviteScreen extends ConsumerWidget {
 }
 
 /// Copies [text]; the icon turns into a check for a moment instead of a toast.
-class _CopyButton extends StatefulWidget {
-  const _CopyButton({required this.text, required this.tooltip});
-
-  final String text;
-  final String tooltip;
-
-  @override
-  State<_CopyButton> createState() => _CopyButtonState();
-}
-
-class _CopyButtonState extends State<_CopyButton> {
-  Timer? _reset;
-
-  @override
-  void dispose() {
-    _reset?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: widget.text));
-    if (!mounted) return;
-    _reset?.cancel();
-    setState(() => _reset = Timer(const Duration(seconds: 2), _clear));
-  }
-
-  void _clear() {
-    if (mounted) setState(() => _reset = null);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final copied = _reset != null;
-    return IconButton.filledTonal(
-      tooltip: widget.tooltip,
-      onPressed: _copy,
-      icon: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 150),
-        child: Icon(copied ? Icons.check : Icons.copy, key: ValueKey(copied)),
-      ),
-    );
-  }
-}
-
 const double _gap = 16;
