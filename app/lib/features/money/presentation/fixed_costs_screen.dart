@@ -7,6 +7,8 @@ import 'package:intl/intl.dart';
 import '../../../core/api/generated/export.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
+import '../../flat/presentation/add_flatmate_link.dart';
+import '../../sync/application/sync_controller.dart';
 import '../data/money_repository.dart';
 import '../domain/cost_split.dart';
 import 'cost_split_editor.dart';
@@ -155,6 +157,10 @@ class FixedCostsScreen extends ConsumerWidget {
                 for (final t in sortedTotals)
                   _TotalTile(total: t, totals: totals, names: names),
               ],
+              // A new flatmate shares the fixed costs right away.
+              AddFlatmateLink(
+                onAdded: () => ref.read(syncControllerProvider).syncAll(),
+              ),
             ],
           );
         },

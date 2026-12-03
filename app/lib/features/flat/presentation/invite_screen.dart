@@ -53,7 +53,8 @@ class InviteScreen extends ConsumerWidget {
               const SizedBox(height: 24),
               Card.filled(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 8, 12),
+                  // One gap for the edges and between code and buttons.
+                  padding: const EdgeInsets.all(_gap),
                   child: Row(
                     children: [
                       Expanded(
@@ -65,7 +66,7 @@ class InviteScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: _gap),
                       IconButton.filledTonal(
                         tooltip: l.inviteShare,
                         icon: const Icon(Icons.share),
@@ -73,6 +74,7 @@ class InviteScreen extends ConsumerWidget {
                           ShareParams(text: shareText, subject: l.appTitle),
                         ),
                       ),
+                      const SizedBox(width: _gap),
                       _CopyButton(text: flat.code, tooltip: l.inviteCopy),
                     ],
                   ),
@@ -159,3 +161,5 @@ class _CopyButtonState extends State<_CopyButton> {
     );
   }
 }
+
+const double _gap = 16;

@@ -11,7 +11,6 @@ import '../../../core/ui/errors.dart';
 import '../../../core/ui/message_view.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
-import '../../flat/presentation/add_flatmate_link.dart';
 import '../../sync/application/sync_controller.dart';
 import '../data/money_repository.dart';
 import 'expense_sheet.dart';
@@ -202,7 +201,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
               header(l.moneyBalances),
               for (final b in _sortedBalances(o.balances, flat.meId))
                 _BalanceTile(balance: b, names: names),
-              AddFlatmateLink(onAdded: _refresh),
               // Settling up stays folded away so the balances and the list
               // below get the attention.
               if (o.transfers.isNotEmpty) ...[
