@@ -1087,7 +1087,7 @@ paths:
               $ref: '#/components/schemas/TallyMarkRequest'
       responses:
         '201':
-          description: The tally after the change, and the new mark's id for undo.
+          description: The tally after the change, and the new mark's id.
           content:
             application/json:
               schema:
@@ -1101,13 +1101,21 @@ paths:
         '426':
           $ref: '#/components/responses/UpdateRequired'
 
-  /cleaning/tally-marks/{markId}:
-    delete:
+  /cleaning/tallies/{tallyId}/marks/remove:
+    post:
       tags: [cleaning]
-      operationId: undoTallyMark
+      operationId: removeTallyMark
       summary: Take a stroke back
+      description: >-
+        Takes back the latest stroke of `member_id` (default the caller) in the current
+        period. 404 when they have none.
       parameters:
-        - $ref: '#/components/parameters/MarkId'
+        - $ref: '#/components/parameters/TallyId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TallyMarkRequest'
       responses:
         '200':
           description: The tally after the change.
@@ -1119,6 +1127,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/UpdateRequired'
 
@@ -1174,12 +1184,6 @@ components:
         type: string
     TallyId:
       name: tallyId
-      in: path
-      required: true
-      schema:
-        type: string
-    MarkId:
-      name: markId
       in: path
       required: true
       schema:

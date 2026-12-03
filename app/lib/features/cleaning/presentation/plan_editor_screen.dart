@@ -112,13 +112,9 @@ class _PlanEditorScreenState extends ConsumerState<PlanEditorScreen> {
   }
 
   Future<void> _save() async {
-    final l = AppLocalizations.of(context);
     setState(() => _tried = true);
-    if (_name.text.trim().isEmpty) return;
-    if (_included.isEmpty) {
-      showSnack(context, l.cleaningPlanNeedsTask);
-      return;
-    }
+    // Both problems show inline: under the name, and in place of the count.
+    if (_name.text.trim().isEmpty || _included.isEmpty) return;
     await _run(
       () => ref
           .read(cleaningRepositoryProvider)
@@ -236,12 +232,20 @@ class _PlanEditorScreenState extends ConsumerState<PlanEditorScreen> {
                     style: theme.textTheme.titleSmall,
                   ),
                 ),
-                Text(
-                  l.cleaningTasksChosen(_included.length),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.outline,
+                if (_tried && _included.isEmpty)
+                  Text(
+                    l.cleaningPlanNeedsTask,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
+                  )
+                else
+                  Text(
+                    l.cleaningTasksChosen(_included.length),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.outline,
+                    ),
                   ),
-                ),
               ],
             ),
             if (widget.plan == null)

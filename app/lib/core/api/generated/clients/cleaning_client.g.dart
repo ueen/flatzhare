@@ -348,16 +348,21 @@ class _CleaningClient implements CleaningClient {
   }
 
   @override
-  Future<Tally> undoTallyMark({required String markId}) async {
+  Future<Tally> removeTallyMark({
+    required String tallyId,
+    TallyMarkRequest? body,
+  }) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
+    queryParameters.removeWhere((k, v) => v == null);
     final _headers = <String, dynamic>{};
-    const Map<String, dynamic>? _data = null;
+    final _data = <String, dynamic>{};
+    _data.addAll(body?.toJson() ?? <String, dynamic>{});
     final _options = _setStreamType<Tally>(
-      Options(method: 'DELETE', headers: _headers, extra: _extra)
+      Options(method: 'POST', headers: _headers, extra: _extra)
           .compose(
             _dio.options,
-            '/cleaning/tally-marks/${markId}',
+            '/cleaning/tallies/${tallyId}/marks/remove',
             queryParameters: queryParameters,
             data: _data,
           )

@@ -550,7 +550,9 @@ class CostSplitEditor extends StatelessWidget {
           if (mode == CostSplitMode.area) ...[
             const SizedBox(height: 16),
             _CommonSpace(draft: draft, check: check),
-            const SizedBox(height: 12),
+            const SizedBox(height: 20),
+            Text(l.splitRoomsTitle, style: theme.textTheme.titleSmall),
+            const SizedBox(height: 4),
             Text(l.splitHandSetHint, style: muted),
           ],
           for (final id in names.keys)
@@ -642,6 +644,8 @@ class _CommonSpace extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text(l.splitCommonTitle, style: theme.textTheme.titleSmall),
+        const SizedBox(height: 4),
         Text(l.splitCommonHint, style: muted),
         const SizedBox(height: 8),
         Align(

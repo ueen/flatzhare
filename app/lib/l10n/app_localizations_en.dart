@@ -101,9 +101,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inviteCopy => 'Copy code';
 
   @override
-  String get inviteCopied => 'Invitation code copied';
-
-  @override
   String inviteShareText(String code, String link) {
     return 'Join our flat on Flatzhare with the code $code or this link $link';
   }
@@ -123,16 +120,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsFlat => 'Flat';
 
   @override
-  String get settingsMe => 'You';
-
-  @override
   String get settingsMembers => 'Members';
 
   @override
   String get save => 'Save';
-
-  @override
-  String get saved => 'Saved';
 
   @override
   String get cancel => 'Cancel';
@@ -156,9 +147,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rotateConfirm => 'New code';
-
-  @override
-  String get rotated => 'New invitation code is active';
 
   @override
   String get memberYou => 'you';
@@ -244,12 +232,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todoUnmarkPriority => 'Remove priority';
 
   @override
-  String get todoDeleted => 'To-do deleted';
-
-  @override
-  String get undo => 'Undo';
-
-  @override
   String todoMetaAddedBy(String name) {
     return 'Added by $name';
   }
@@ -325,10 +307,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cleaningWhoIsHome => 'Who\'s in the flat';
-
-  @override
-  String get cleaningWhoIsHomeHint =>
-      'Away members get no cleaning tasks. Anyone can set this for anyone, e.g. when a flatmate forgot.';
 
   @override
   String get cleaningPresent => 'In the flat';
@@ -425,9 +403,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Booked automatically from a fixed cost. Changes here only affect this period.';
 
   @override
-  String get expenseDeleted => 'Expense deleted';
-
-  @override
   String expensePaidByName(String name) {
     return 'paid by $name';
   }
@@ -436,9 +411,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String expenseYourShare(String amount) {
     return 'your share $amount';
   }
-
-  @override
-  String get paymentDeleted => 'Payment deleted';
 
   @override
   String paymentText(String from, String to) {
@@ -505,9 +477,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String settleConfirmBody(String from, String to, String amount) {
     return '$from paid $to $amount outside the app, in cash or by bank transfer. It\'s kept in the history.';
   }
-
-  @override
-  String get settleDone => 'Payment recorded';
 
   @override
   String get fixedCostsTitle => 'Fixed costs';
@@ -686,11 +655,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cleaningNobodyHome => 'Nobody at home';
 
   @override
-  String cleaningDoneSnack(String task) {
-    return '$task done';
-  }
-
-  @override
   String cleaningDoneBy(String name, String day) {
     return 'Done by $name, $day';
   }
@@ -855,7 +819,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tallyTitle => 'Tally';
 
   @override
-  String get tallyHint => 'Tap + when someone did it.';
+  String get tallyHint => 'Tap a name when they did it.';
 
   @override
   String get tallyEmpty => 'No tally yet';
@@ -922,11 +886,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String tallyMarked(String tally, String name) {
-    return '+1 for $name in $tally';
-  }
-
-  @override
   String todoAge(int days) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
@@ -952,21 +911,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todoReorderHint => 'Long-press to move';
 
   @override
-  String get todoMoveOnlyInGroup =>
-      'Priority items stay on top. Tap the ! icon to change that.';
-
-  @override
-  String get flatmatesLabel => 'Who else lives here?';
-
-  @override
   String get flatmatesHint => 'A flatmate\'s name';
 
   @override
   String get flatmatesHelper =>
       'They count in money and cleaning right away, and pick their name when they join.';
-
-  @override
-  String get flatmateAdd => 'Add';
 
   @override
   String joinFlatName(String flat) {
@@ -993,11 +942,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addFlatmate => 'Add flatmate';
 
   @override
-  String flatmateAdded(String name) {
-    return '$name added. Send them the invitation code.';
-  }
-
-  @override
   String get splitTitle => 'How it\'s split';
 
   @override
@@ -1016,8 +960,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get splitEqualHint => 'Everyone pays the same.';
 
   @override
-  String get splitAreaHint =>
-      'Part of it is shared equally for the kitchen, bathroom and hall. The rest goes by the size of each person\'s room.';
+  String get splitAreaHint => 'Common space equally, the rest by room size.';
 
   @override
   String get splitPercentHint =>
@@ -1031,8 +974,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get splitEqualShareLabel => 'Shared equally';
 
   @override
-  String get splitEqualShareHint =>
-      'For the rooms everyone uses. 50 % is common; set 0 % to go by room size only.';
+  String get splitEqualShareHint => 'Usually 50 %. 0 % goes by room size only.';
 
   @override
   String get splitEqualShareInvalid => '0 to 100';
@@ -1082,11 +1024,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get splitHandSetHint =>
-      'Share and amount show what each person pays. Type in one of them to set it by hand, for a balcony or a room that\'s also an office. The others share the rest by room size.';
+      'Type a share to fix it by hand (e.g. a balcony). The rest goes by room size.';
 
   @override
   String get splitAreaLeaveEmpty =>
-      'Leave all of a person\'s fields empty to leave them out. People who join later aren\'t included until you add them here.';
+      'Leave a row empty to leave someone out. New flatmates count once you add them here.';
 
   @override
   String get splitHandSetTooMuch =>
@@ -1171,8 +1113,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get splitCommonByArea => 'From flat size';
 
   @override
-  String get splitCommonHint =>
-      'Kitchen, bathroom and hall are shared equally. Give their part as a percent, or enter the size of the whole flat and it\'s worked out from the rooms.';
+  String get splitCommonHint => 'Kitchen, bathroom, hall: shared equally.';
 
   @override
   String get splitTotalAreaLabel => 'Whole flat';
@@ -1182,7 +1123,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String splitCommonFromArea(String area, String pct) {
-    return 'Common space $area m², so $pct % is shared equally.';
+    return '$area m² common space, so $pct % is shared equally.';
   }
 
   @override
@@ -1275,4 +1216,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cleaningHasItNow => 'has it now';
+
+  @override
+  String get splitCommonTitle => 'Common space';
+
+  @override
+  String get splitRoomsTitle => 'Rooms';
+
+  @override
+  String get ok => 'OK';
+
+  @override
+  String tallyRemoveFor(String name) {
+    return '−1 for $name';
+  }
+
+  @override
+  String expenseDeleteTitle(String title) {
+    return 'Delete “$title”?';
+  }
+
+  @override
+  String get expenseDeleteBody => 'The balances change for everyone.';
+
+  @override
+  String get paymentDeleteTitle => 'Delete this payment?';
+
+  @override
+  String paymentDeleteBody(String from, String to, String amount) {
+    return '$from paid $to $amount. Without it, the debt is open again.';
+  }
+
+  @override
+  String get memberNameTitle => 'Name';
+
+  @override
+  String get flatmateRemove => 'Remove';
 }

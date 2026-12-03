@@ -7,6 +7,7 @@ import '../../../core/ui/errors.dart';
 import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
+import '../../flat/presentation/add_flatmate_link.dart';
 import '../../flat/presentation/away.dart';
 import '../../sync/application/sync_controller.dart';
 import '../data/cleaning_repository.dart';
@@ -53,21 +54,6 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
   Future<void> _refresh() =>
       _run('refresh', () => ref.read(syncControllerProvider).syncAll());
 
-  void _undoSnack(String text, Future<void> Function() undo) {
-    final l = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(text),
-          action: SnackBarAction(
-            label: l.undo,
-            onPressed: () => _run('undo', undo),
-          ),
-        ),
-      );
-  }
-
   // ── presence ──────────────────────────────────────────────────────────────
 
   Future<void> _toggleAway(Member member, {required bool isMe}) async {
@@ -80,22 +66,8 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
 
   // ── tasks ─────────────────────────────────────────────────────────────────
 
-  Future<void> _complete(CleaningTask task, {String? by}) async {
-    final l = AppLocalizations.of(context);
-    await _run(task.id, () async {
-      final plan = await _repo.complete(task, memberId: by);
-      final completion = plan.tasks
-          .where((t) => t.id == task.id)
-          .firstOrNull
-          ?.lastCompletionId;
-      if (completion != null && mounted) {
-        _undoSnack(
-          l.cleaningDoneSnack(task.name),
-          () => _repo.undo(completion),
-        );
-      }
-    });
-  }
+  Future<void> _complete(CleaningTask task, {String? by}) =>
+      _run(task.id, () => _repo.complete(task, memberId: by));
 
   Future<void> _undo(CleaningTask task) async {
     final id = task.lastCompletionId;
@@ -200,18 +172,15 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
 
   // ── tallies ───────────────────────────────────────────────────────────────
 
-  Future<void> _mark(Tally tally, String memberId, CleaningNames names) async {
-    final l = AppLocalizations.of(context);
-    await _run('${tally.id}:$memberId', () async {
-      final mark = await _repo.addMark(tally, memberId: memberId);
-      if (mounted) {
-        _undoSnack(
-          l.tallyMarked(tally.name, names.of(memberId)),
-          () => _repo.undoMark(mark),
-        );
-      }
-    });
-  }
+  Future<void> _mark(Tally tally, String memberId) => _run(
+    '${tally.id}:$memberId',
+    () => _repo.addMark(tally, memberId: memberId),
+  );
+
+  Future<void> _unmark(Tally tally, String memberId) => _run(
+    '${tally.id}:$memberId',
+    () => _repo.removeMark(tally, memberId: memberId),
+  );
 
   // ── build ─────────────────────────────────────────────────────────────────
 
@@ -346,11 +315,13 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
                     names: names,
                     today: o.today,
                     memberIds: memberIds,
-                    onMark: (id) => _mark(t, id, names),
+                    busy: _busy,
+                    onMark: (id) => _mark(t, id),
+                    onUnmark: (id) => _unmark(t, id),
                     onEdit: () => showTallySheet(context, tally: t),
                   ),
             ],
-            header(l.cleaningWhoIsHome, hint: l.cleaningWhoIsHomeHint),
+            header(l.cleaningWhoIsHome),
             for (final m in members)
               _PresenceTile(
                 member: m,
@@ -358,6 +329,7 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
                 busy: _busy.contains(m.id),
                 onToggle: () => _toggleAway(m, isMe: m.id == flat.meId),
               ),
+            AddFlatmateLink(onAdded: _refresh),
           ],
         ),
       ),

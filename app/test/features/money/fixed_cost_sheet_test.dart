@@ -156,7 +156,7 @@ void main() {
     await type(tester, 'Whole flat', '60');
     // 30 m² of 60 are common, so half is shared equally.
     expect(
-      find.text('Common space 30 m², so 50 % is shared equally.'),
+      find.text('30 m² common space, so 50 % is shared equally.'),
       findsOneWidget,
     );
     expect(find.text('875.00'), findsOneWidget);

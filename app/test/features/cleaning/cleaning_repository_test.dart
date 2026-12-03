@@ -90,7 +90,7 @@ void main() {
     verify(cleaning.getCleaning).called(2);
   });
 
-  test('a +1 returns the mark id for undo', () async {
+  test('+1 and -1 go to the tally for that person', () async {
     serverHas(cleaningOverview());
     final dishes = tally('d', 'Dishes');
     when(
@@ -100,12 +100,23 @@ void main() {
       ),
     ).thenAnswer((_) async => TallyMarkResult(markId: 'm1', tally: dishes));
     when(
-      () => cleaning.undoTallyMark(markId: any(named: 'markId')),
+      () => cleaning.removeTallyMark(
+        tallyId: any(named: 'tallyId'),
+        body: any(named: 'body'),
+      ),
     ).thenAnswer((_) async => dishes);
 
-    expect(await repo.addMark(dishes, memberId: 'jonas'), 'm1');
-    await repo.undoMark('m1');
-    verify(() => cleaning.undoTallyMark(markId: 'm1')).called(1);
+    await repo.addMark(dishes, memberId: 'jonas');
+    await repo.removeMark(dishes, memberId: 'jonas');
+    final body =
+        verify(
+              () => cleaning.removeTallyMark(
+                tallyId: 'd',
+                body: captureAny(named: 'body'),
+              ),
+            ).captured.single
+            as TallyMarkRequest;
+    expect(body.memberId, 'jonas');
   });
 
   test('a conflict refetches, then reports it', () async {

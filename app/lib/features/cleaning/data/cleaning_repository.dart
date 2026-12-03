@@ -94,19 +94,21 @@ class CleaningRepository {
     ),
   );
 
-  /// Adds a stroke for [memberId] (me when null). Returns the mark id for undo.
-  Future<String> addMark(Tally tally, {String? memberId}) async {
-    final result = await _change(
-      () => _api.cleaning.addTallyMark(
-        tallyId: tally.id,
-        body: memberId == null ? null : TallyMarkRequest(memberId: memberId),
-      ),
-    );
-    return result.markId;
-  }
+  /// Adds a stroke for [memberId] (me when null).
+  Future<void> addMark(Tally tally, {String? memberId}) => _change(
+    () => _api.cleaning.addTallyMark(
+      tallyId: tally.id,
+      body: memberId == null ? null : TallyMarkRequest(memberId: memberId),
+    ),
+  );
 
-  Future<void> undoMark(String markId) =>
-      _change(() => _api.cleaning.undoTallyMark(markId: markId));
+  /// Takes back the latest stroke of [memberId] (me when null) this period.
+  Future<void> removeMark(Tally tally, {String? memberId}) => _change(
+    () => _api.cleaning.removeTallyMark(
+      tallyId: tally.id,
+      body: memberId == null ? null : TallyMarkRequest(memberId: memberId),
+    ),
+  );
 
   /// Runs a change, then refetches the overview (a "done" can move other
   /// tasks to other people). A conflict or a "gone" still refetches.

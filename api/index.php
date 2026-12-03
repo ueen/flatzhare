@@ -3880,15 +3880,25 @@ function add_tally_mark(Ctx $ctx, array $params): Response
     return new Response(201, ['mark_id' => $markId, 'tally' => tally_json($ctx, $row)]);
 }
 
-/** @param array<string, string> $params */
-function undo_tally_mark(Ctx $ctx, array $params): Response
+/**
+ * Takes back the latest stroke of `member_id` (default the caller) in the
+ * current period: the minus button, for a tap too many.
+ *
+ * @param array<string, string> $params
+ */
+function remove_tally_mark(Ctx $ctx, array $params): Response
 {
     $flatId = $ctx->flatId();
-    $mark = $ctx->db->one('SELECT * FROM tally_marks WHERE id = ? AND flat_id = ? AND undone_at IS NULL', [$params['markId'] ?? '', $flatId]);
+    $row = load_tally($ctx, $params['tallyId'] ?? '');
+    $memberId = body_member($ctx, $ctx->req->json(), 'member_id', false) ?? $ctx->memberId();
+    [$start, $end] = tally_period(as_string($row['period']), $ctx->today());
+    $mark = $ctx->db->one(
+        'SELECT id FROM tally_marks WHERE tally_id = ? AND member_id = ? AND undone_at IS NULL AND done_on >= ? AND done_on <= ? ORDER BY created_at DESC, id DESC LIMIT 1',
+        [$row['id'], $memberId, $start, $end],
+    );
     if ($mark === null) {
-        throw new ApiError(404, 'not_found', 'Nothing to undo.');
+        throw new ApiError(404, 'not_found', 'No stroke to take back this period.');
     }
-    $row = load_tally($ctx, as_string($mark['tally_id']));
     $ctx->db->tx(static function () use ($ctx, $flatId, $mark): void {
         $ctx->db->run('UPDATE tally_marks SET undone_at = ? WHERE id = ?', [now_iso(), $mark['id']]);
         touch($ctx->db, $flatId, 'cleaning');
@@ -3945,7 +3955,7 @@ function routes(): array
         ['PUT', '#^/v1/cleaning/tallies/(?<tallyId>[0-9A-Za-z]{26})$#', update_tally(...), true],
         ['DELETE', '#^/v1/cleaning/tallies/(?<tallyId>[0-9A-Za-z]{26})$#', delete_tally(...), true],
         ['POST', '#^/v1/cleaning/tallies/(?<tallyId>[0-9A-Za-z]{26})/marks$#', add_tally_mark(...), true],
-        ['DELETE', '#^/v1/cleaning/tally-marks/(?<markId>[0-9A-Za-z]{26})$#', undo_tally_mark(...), true],
+        ['POST', '#^/v1/cleaning/tallies/(?<tallyId>[0-9A-Za-z]{26})/marks/remove$#', remove_tally_mark(...), true],
     ];
 }
 

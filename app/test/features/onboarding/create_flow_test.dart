@@ -119,9 +119,7 @@ void main() {
     expect(find.text('acorn-bagel-cider-dodge'), findsOneWidget);
   });
 
-  testWidgets('flatmates are added as chips and sent with the flat', (
-    tester,
-  ) async {
+  testWidgets('each tap on Add flatmate adds a name field', (tester) async {
     when(
       () => repo.reserveCode(),
     ).thenAnswer((_) async => reservation('tulip-otter-maple-crane'));
@@ -134,41 +132,36 @@ void main() {
       ),
     ).thenAnswer((_) async => flatState());
 
+    // Tall enough that every field is built.
+    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await openCreate(tester);
     await tester.enterText(find.byType(TextFormField).at(0), 'Home');
     await tester.enterText(find.byType(TextFormField).at(1), 'Anna');
-    final flatmate = find.widgetWithText(TextField, 'Who else lives here?');
-    await tester.enterText(flatmate, ' Jonas ');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-    // The same name twice (any case) stays one chip.
-    await tester.enterText(flatmate, 'jonas');
-    await tester.tap(find.byTooltip('Add'));
-    await tester.pumpAndSettle();
-    await tester.enterText(flatmate, 'Mia');
-    await tester.tap(find.byTooltip('Add'));
-    await tester.pumpAndSettle();
-    await tester.enterText(flatmate, 'Lea');
-    await tester.tap(find.byTooltip('Add'));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(InputChip, 'Jonas'), findsOneWidget);
+    final fields = find.widgetWithText(TextField, "A flatmate's name");
+    expect(fields, findsNothing);
 
-    // Remove Lea again.
-    tester
-        .widget<InputChip>(find.widgetWithText(InputChip, 'Lea'))
-        .onDeleted!();
+    for (final name in [' Jonas ', 'jonas', 'Mia', 'Lea', '']) {
+      await tester.tap(find.text('Add flatmate'));
+      await tester.pumpAndSettle();
+      if (name.isNotEmpty) await tester.enterText(fields.last, name);
+    }
+    expect(find.byTooltip('Remove'), findsNWidgets(5));
+
+    // Remove Lea's field again.
+    await tester.tap(find.byTooltip('Remove').at(3));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(InputChip, 'Lea'), findsNothing);
-    // A name still in the field is added on Create.
-    await tester.enterText(flatmate, 'Sam');
+    expect(find.text('Lea'), findsNothing);
     await tapCreate(tester);
 
+    // Repeats (any case) and empty fields are left out.
     verify(
       () => repo.create(
         code: 'tulip-otter-maple-crane',
         name: 'Home',
         memberName: 'Anna',
-        flatmates: ['Jonas', 'Mia', 'Sam'],
+        flatmates: ['Jonas', 'Mia'],
       ),
     ).called(1);
   });

@@ -66,8 +66,6 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
       _act(() => _repo.update(todo, todo.copyWith(priority: !todo.priority)));
 
   void _delete(Todo todo) {
-    final l = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     setState(() => _dismissed.add(todo.id));
     _act(() async {
       try {
@@ -76,17 +74,6 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
         if (mounted) setState(() => _dismissed.remove(todo.id));
         rethrow;
       }
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(l.todoDeleted),
-            action: SnackBarAction(
-              label: l.undo,
-              onPressed: () => _act(() => _repo.restore(todo)),
-            ),
-          ),
-        );
     });
   }
 
@@ -103,16 +90,8 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
     final priorities = open.where((t) => t.priority).length;
     final lo = todo.priority ? 0 : priorities;
     final hi = todo.priority ? priorities - 1 : open.length - 1;
-    if (target < lo || target > hi) {
-      target = target.clamp(lo, hi);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context).todoMoveOnlyInGroup),
-          ),
-        );
-    }
+    // Dropped past the other group: it stops at the edge of its own.
+    target = target.clamp(lo, hi);
     final group = open.sublist(lo, hi + 1);
     final sortAt = TodoSections.sortAtForMove(
       group,

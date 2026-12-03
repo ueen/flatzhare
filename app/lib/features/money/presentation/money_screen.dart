@@ -11,6 +11,7 @@ import '../../../core/ui/errors.dart';
 import '../../../core/ui/message_view.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
+import '../../flat/presentation/add_flatmate_link.dart';
 import '../../sync/application/sync_controller.dart';
 import '../data/money_repository.dart';
 import 'expense_sheet.dart';
@@ -50,18 +51,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
   Future<void> _refresh() =>
       _act(() => ref.read(syncControllerProvider).syncAll());
 
-  void _undoSnack(String text, Future<void> Function() undo) {
-    final l = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(text),
-          action: SnackBarAction(label: l.undo, onPressed: () => _act(undo)),
-        ),
-      );
-  }
-
   Future<void> _settle(Transfer t, MoneyNames names) async {
     final l = AppLocalizations.of(context);
     final amount = amountText(context, t.amountCents);
@@ -72,53 +61,46 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
       action: l.settleMarkPaid,
     );
     if (!ok || !mounted) return;
-    await _act(() async {
-      final s = await _repo.settle(t);
-      if (mounted) {
-        _undoSnack(l.settleDone, () => _repo.deleteSettlement(s));
+    await _act(() => _repo.settle(t));
+  }
+
+  /// Swiped away: gone from the list straight away, back if it fails.
+  void _delete(String id, Future<void> Function() delete) {
+    setState(() => _dismissed.add(id));
+    _act(() async {
+      try {
+        await delete();
+      } on Object {
+        if (mounted) setState(() => _dismissed.remove(id));
+        rethrow;
       }
     });
   }
 
-  void _deleteExpense(Expense e) {
+  Future<bool> _confirmDeleteExpense(Expense e) {
     final l = AppLocalizations.of(context);
-    setState(() => _dismissed.add(e.id));
-    _act(() async {
-      try {
-        await _repo.deleteExpense(e);
-      } on Object {
-        if (mounted) setState(() => _dismissed.remove(e.id));
-        rethrow;
-      }
-      if (mounted) {
-        _undoSnack(l.expenseDeleted, () => _repo.restoreExpense(e));
-      }
-    });
+    return confirm(
+      context,
+      title: l.expenseDeleteTitle(e.title),
+      body: l.expenseDeleteBody,
+      action: l.delete,
+      destructive: true,
+    );
   }
 
-  void _deleteSettlement(Settlement s) {
+  Future<bool> _confirmDeleteSettlement(Settlement s, MoneyNames names) {
     final l = AppLocalizations.of(context);
-    setState(() => _dismissed.add(s.id));
-    _act(() async {
-      try {
-        await _repo.deleteSettlement(s);
-      } on Object {
-        if (mounted) setState(() => _dismissed.remove(s.id));
-        rethrow;
-      }
-      if (mounted) {
-        _undoSnack(
-          l.paymentDeleted,
-          () => _repo.settle(
-            Transfer(
-              fromId: s.fromId,
-              toId: s.toId,
-              amountCents: s.amountCents,
-            ),
-          ),
-        );
-      }
-    });
+    return confirm(
+      context,
+      title: l.paymentDeleteTitle,
+      body: l.paymentDeleteBody(
+        names.of(s.fromId),
+        names.of(s.toId),
+        amountText(context, s.amountCents),
+      ),
+      action: l.delete,
+      destructive: true,
+    );
   }
 
   @override
@@ -220,6 +202,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
               header(l.moneyBalances),
               for (final b in _sortedBalances(o.balances, flat.meId))
                 _BalanceTile(balance: b, names: names),
+              AddFlatmateLink(onAdded: _refresh),
               // Settling up stays folded away so the balances and the list
               // below get the attention.
               if (o.transfers.isNotEmpty) ...[
@@ -255,13 +238,20 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                   names: names,
                   meId: flat.meId,
                   onTap: () => showExpenseSheet(context, expense: expense),
-                  onDelete: () => _deleteExpense(expense),
+                  confirmDelete: () => _confirmDeleteExpense(expense),
+                  onDelete: () =>
+                      _delete(expense.id, () => _repo.deleteExpense(expense)),
                 ),
                 _PaymentRow(:final settlement) => _PaymentTile(
                   key: ValueKey(settlement.id),
                   settlement: settlement,
                   names: names,
-                  onDelete: () => _deleteSettlement(settlement),
+                  confirmDelete: () =>
+                      _confirmDeleteSettlement(settlement, names),
+                  onDelete: () => _delete(
+                    settlement.id,
+                    () => _repo.deleteSettlement(settlement),
+                  ),
                 ),
               },
           ],
@@ -433,6 +423,7 @@ class _ExpenseTile extends StatelessWidget {
     required this.names,
     required this.meId,
     required this.onTap,
+    required this.confirmDelete,
     required this.onDelete,
   });
 
@@ -440,6 +431,7 @@ class _ExpenseTile extends StatelessWidget {
   final MoneyNames names;
   final String meId;
   final VoidCallback onTap;
+  final Future<bool> Function() confirmDelete;
   final VoidCallback onDelete;
 
   @override
@@ -458,6 +450,7 @@ class _ExpenseTile extends StatelessWidget {
     ].join(', ');
     return _Swipe(
       id: e.id,
+      confirmDelete: confirmDelete,
       onDelete: onDelete,
       child: ListTile(
         onTap: onTap,
@@ -495,11 +488,13 @@ class _PaymentTile extends StatelessWidget {
     super.key,
     required this.settlement,
     required this.names,
+    required this.confirmDelete,
     required this.onDelete,
   });
 
   final Settlement settlement;
   final MoneyNames names;
+  final Future<bool> Function() confirmDelete;
   final VoidCallback onDelete;
 
   @override
@@ -508,6 +503,7 @@ class _PaymentTile extends StatelessWidget {
     final s = settlement;
     return _Swipe(
       id: s.id,
+      confirmDelete: confirmDelete,
       onDelete: onDelete,
       child: ListTile(
         leading: const Icon(Icons.payments_outlined),
@@ -523,9 +519,15 @@ class _PaymentTile extends StatelessWidget {
 }
 
 class _Swipe extends StatelessWidget {
-  const _Swipe({required this.id, required this.onDelete, required this.child});
+  const _Swipe({
+    required this.id,
+    required this.confirmDelete,
+    required this.onDelete,
+    required this.child,
+  });
 
   final String id;
+  final Future<bool> Function() confirmDelete;
   final VoidCallback onDelete;
   final Widget child;
 
@@ -535,6 +537,7 @@ class _Swipe extends StatelessWidget {
     return Dismissible(
       key: ValueKey('dismiss-$id'),
       direction: DismissDirection.endToStart,
+      confirmDismiss: (_) => confirmDelete(),
       onDismissed: (_) => onDelete(),
       background: Container(
         color: scheme.errorContainer,

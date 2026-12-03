@@ -1603,11 +1603,18 @@ final class ApiTest extends TestCase
         $last = $mark(null);
         self::assertSame([2, 1, 0], array_column($last['tally']['counts'], 'count'));
 
-        $res = self::call('DELETE', '/v1/cleaning/tally-marks/' . $last['mark_id'], null, $token);
+        $remove = '/v1/cleaning/tallies/' . $tally['id'] . '/marks/remove';
+        $res = self::call('POST', $remove, null, $token);
         self::assertMatches('Tally', $res, 200);
         self::assertIsArray($res['body']);
         self::assertSame([1, 1, 0], array_column($res['body']['counts'], 'count'));
-        self::assertError(self::call('DELETE', '/v1/cleaning/tally-marks/' . $last['mark_id'], null, $token), 404, 'not_found');
+        $res = self::call('POST', $remove, ['member_id' => $b], $token);
+        self::assertMatches('Tally', $res, 200);
+        self::assertIsArray($res['body']);
+        self::assertSame([1, 0, 0], array_column($res['body']['counts'], 'count'));
+        self::assertError(self::call('POST', $remove, ['member_id' => $b], $token), 404, 'not_found');
+
+        $mark(['member_id' => $b]);
 
         // Strokes from last week show as the previous period.
         self::pdo()->prepare('UPDATE tally_marks SET done_on = ? WHERE member_id = ?')

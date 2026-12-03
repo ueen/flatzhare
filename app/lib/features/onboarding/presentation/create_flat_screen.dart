@@ -23,8 +23,9 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _memberName = TextEditingController();
-  final _flatmate = TextEditingController();
-  final _flatmates = <String>[];
+
+  /// One field per flatmate; the "+ Add flatmate" link adds another.
+  final _flatmates = <TextEditingController>[];
   bool _busy = false;
 
   /// The reserved code, `null` while loading or after an error.
@@ -41,21 +42,28 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
   void dispose() {
     _name.dispose();
     _memberName.dispose();
-    _flatmate.dispose();
+    for (final c in _flatmates) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  /// Moves the typed name into the list; duplicates are ignored.
-  void _addFlatmate() {
-    final name = _flatmate.text.trim();
-    if (name.isEmpty) return;
-    setState(() {
-      final taken = _flatmates.any(
-        (n) => n.toLowerCase() == name.toLowerCase(),
-      );
-      if (!taken) _flatmates.add(name);
-      _flatmate.clear();
-    });
+  void _addField() => setState(() => _flatmates.add(TextEditingController()));
+
+  void _removeField(TextEditingController c) {
+    setState(() => _flatmates.remove(c));
+    c.dispose();
+  }
+
+  /// The typed flatmate names: empty fields and repeats are left out.
+  List<String> get _flatmateNames {
+    final seen = <String>{};
+    return [
+      for (final c in _flatmates)
+        if (c.text.trim() case final name
+            when name.isNotEmpty && seen.add(name.toLowerCase()))
+          name,
+    ];
   }
 
   Future<void> _reserve() async {
@@ -74,8 +82,6 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
   Future<void> _submit() async {
     final code = _code;
     if (code == null || !_form.currentState!.validate()) return;
-    // A name still in the field counts too.
-    _addFlatmate();
     setState(() => _busy = true);
     try {
       // On success the router moves on to the invite screen.
@@ -85,7 +91,7 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
             code: code,
             name: _name.text.trim(),
             memberName: _memberName.text.trim(),
-            flatmates: List.of(_flatmates),
+            flatmates: _flatmateNames,
           );
     } on Object catch (e) {
       if (!mounted) return;
@@ -136,11 +142,10 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
           ),
           validator: (v) => requiredText(v, l.fieldRequired),
         ),
-        _FlatmatesField(
-          controller: _flatmate,
-          names: _flatmates,
-          onAdd: _addFlatmate,
-          onRemove: (name) => setState(() => _flatmates.remove(name)),
+        _FlatmateFields(
+          controllers: _flatmates,
+          onAdd: _addField,
+          onRemove: _removeField,
         ),
       ],
     );
@@ -228,20 +233,17 @@ class _CodeCard extends StatelessWidget {
   }
 }
 
-/// Names of the other flatmates: type a name, Enter or the + button adds it
-/// as a chip.
-class _FlatmatesField extends StatelessWidget {
-  const _FlatmatesField({
-    required this.controller,
-    required this.names,
+/// The other flatmates: one name field per tap on "+ Add flatmate".
+class _FlatmateFields extends StatelessWidget {
+  const _FlatmateFields({
+    required this.controllers,
     required this.onAdd,
     required this.onRemove,
   });
 
-  final TextEditingController controller;
-  final List<String> names;
+  final List<TextEditingController> controllers;
   final VoidCallback onAdd;
-  final ValueChanged<String> onRemove;
+  final ValueChanged<TextEditingController> onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -249,37 +251,32 @@ class _FlatmatesField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextField(
-          controller: controller,
-          maxLength: 40,
-          textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.next,
-          decoration: InputDecoration(
-            labelText: l.flatmatesLabel,
-            hintText: l.flatmatesHint,
-            helperText: l.flatmatesHelper,
-            helperMaxLines: 3,
-            suffixIcon: IconButton(
-              tooltip: l.flatmateAdd,
-              icon: const Icon(Icons.add),
-              onPressed: onAdd,
+        for (final (i, c) in controllers.indexed)
+          TextField(
+            key: ObjectKey(c),
+            controller: c,
+            // The newest field takes the focus.
+            autofocus: i == controllers.length - 1,
+            maxLength: 40,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(
+              hintText: l.flatmatesHint,
+              helperText: i == 0 ? l.flatmatesHelper : null,
+              helperMaxLines: 3,
+              prefixIcon: const Icon(Icons.person_outline),
+              suffixIcon: IconButton(
+                tooltip: l.flatmateRemove,
+                icon: const Icon(Icons.close),
+                onPressed: () => onRemove(c),
+              ),
             ),
           ),
-          // Keep the keyboard open for the next name.
-          onSubmitted: (_) => onAdd(),
-          onEditingComplete: () {},
+        TextButton.icon(
+          icon: const Icon(Icons.add),
+          label: Text(l.addFlatmate),
+          onPressed: onAdd,
         ),
-        if (names.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final name in names)
-                InputChip(label: Text(name), onDeleted: () => onRemove(name)),
-            ],
-          ),
-        ],
       ],
     );
   }

@@ -29,7 +29,6 @@
   "inviteBody": "Anyone with this code can join the flat. Share it only with your flatmates.",
   "inviteShare": "Share invite",
   "inviteCopy": "Copy code",
-  "inviteCopied": "Invitation code copied",
   "inviteShareText": "Join our flat on Flatzhare with the code {code} or this link {link}",
   "@inviteShareText": {
     "placeholders": {
@@ -52,10 +51,8 @@
   "done": "Done",
   "settingsTitle": "Flat settings",
   "settingsFlat": "Flat",
-  "settingsMe": "You",
   "settingsMembers": "Members",
   "save": "Save",
-  "saved": "Saved",
   "cancel": "Cancel",
   "inviteAction": "Invite flatmates",
   "rotateAction": "New invitation code",
@@ -63,7 +60,6 @@
   "rotateConfirmTitle": "Make a new invitation code?",
   "rotateConfirmBody": "The current code and invite links stop working right away. Nobody is removed from the flat.",
   "rotateConfirm": "New code",
-  "rotated": "New invitation code is active",
   "memberYou": "you",
   "memberAway": "Away",
   "memberAwayUntil": "Away until {date}",
@@ -119,8 +115,6 @@
   "todoPriority": "Priority",
   "todoMarkPriority": "Mark as priority",
   "todoUnmarkPriority": "Remove priority",
-  "todoDeleted": "To-do deleted",
-  "undo": "Undo",
   "todoMetaAddedBy": "Added by {name}",
   "@todoMetaAddedBy": {
     "placeholders": {
@@ -175,7 +169,6 @@
     }
   },
   "cleaningWhoIsHome": "Who's in the flat",
-  "cleaningWhoIsHomeHint": "Away members get no cleaning tasks. Anyone can set this for anyone, e.g. when a flatmate forgot.",
   "cleaningPresent": "In the flat",
   "cleaningAwayToggle": "Away",
   "flatNameLabel": "Flat name",
@@ -230,7 +223,6 @@
   },
   "expenseDate": "Date",
   "expenseBookedHint": "Booked automatically from a fixed cost. Changes here only affect this period.",
-  "expenseDeleted": "Expense deleted",
   "expensePaidByName": "paid by {name}",
   "@expensePaidByName": {
     "placeholders": {
@@ -247,7 +239,6 @@
       }
     }
   },
-  "paymentDeleted": "Payment deleted",
   "paymentText": "{from} paid {to}",
   "@paymentText": {
     "placeholders": {
@@ -335,7 +326,6 @@
       }
     }
   },
-  "settleDone": "Payment recorded",
   "fixedCostsTitle": "Fixed costs",
   "fixedCostsIntro": "Rent, internet and the like. They're kept apart from the balances: each month everyone pays their part to whoever pays the bill.",
   "fixedCostsNone": "No fixed costs yet",
@@ -521,14 +511,6 @@
   "cleaningUndoDone": "Undo “done”",
   "cleaningNeverDone": "Not done yet",
   "cleaningNobodyHome": "Nobody at home",
-  "cleaningDoneSnack": "{task} done",
-  "@cleaningDoneSnack": {
-    "placeholders": {
-      "task": {
-        "type": "String"
-      }
-    }
-  },
   "cleaningDoneBy": "Done by {name}, {day}",
   "@cleaningDoneBy": {
     "placeholders": {
@@ -638,7 +620,7 @@
   "cleaningTaskAdd": "Add task",
   "cleaningTaskRemovedOnSave": "Will be removed when you save",
   "tallyTitle": "Tally",
-  "tallyHint": "Tap + when someone did it.",
+  "tallyHint": "Tap a name when they did it.",
   "tallyEmpty": "No tally yet",
   "tallyHelp": "Add a mark each time someone does a small chore, like emptying the dishwasher. The count starts again every week or month.",
   "tallyNew": "New tally",
@@ -701,17 +683,6 @@
       }
     }
   },
-  "tallyMarked": "+1 for {name} in {tally}",
-  "@tallyMarked": {
-    "placeholders": {
-      "tally": {
-        "type": "String"
-      },
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "todoAge": "{days, plural, =0{today} =1{yesterday} other{{days} days ago}}",
   "@todoAge": {
     "description": "How long ago a to-do was added",
@@ -741,11 +712,8 @@
     }
   },
   "todoReorderHint": "Long-press to move",
-  "todoMoveOnlyInGroup": "Priority items stay on top. Tap the ! icon to change that.",
-  "flatmatesLabel": "Who else lives here?",
   "flatmatesHint": "A flatmate's name",
   "flatmatesHelper": "They count in money and cleaning right away, and pick their name when they join.",
-  "flatmateAdd": "Add",
   "joinFlatName": "You're joining {flat}",
   "@joinFlatName": {
     "placeholders": {
@@ -760,25 +728,17 @@
   "joinAlreadyJoined": "Someone already joined with that name. Pick again.",
   "memberNotJoined": "Hasn't joined yet",
   "addFlatmate": "Add flatmate",
-  "flatmateAdded": "{name} added. Send them the invitation code.",
-  "@flatmateAdded": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "splitTitle": "How it's split",
   "splitModeEqual": "Equally",
   "splitModeArea": "By room size",
   "splitModePercent": "By percent",
   "splitModeIncome": "By income",
   "splitEqualHint": "Everyone pays the same.",
-  "splitAreaHint": "Part of it is shared equally for the kitchen, bathroom and hall. The rest goes by the size of each person's room.",
+  "splitAreaHint": "Common space equally, the rest by room size.",
   "splitPercentHint": "Set each person's share yourselves. It has to add up to 100 %.",
   "splitIncomeHint": "Whoever earns more pays more, in proportion to their net income.",
   "splitEqualShareLabel": "Shared equally",
-  "splitEqualShareHint": "For the rooms everyone uses. 50 % is common; set 0 % to go by room size only.",
+  "splitEqualShareHint": "Usually 50 %. 0 % goes by room size only.",
   "splitEqualShareInvalid": "0 to 100",
   "splitRoomLabel": "Room",
   "splitRoomInvalid": "A size up to 999.9",
@@ -800,8 +760,8 @@
   "splitNobody": "Fill in at least one person.",
   "splitAmountLabel": "Amount",
   "splitSetByHand": "set by hand",
-  "splitHandSetHint": "Share and amount show what each person pays. Type in one of them to set it by hand, for a balcony or a room that's also an office. The others share the rest by room size.",
-  "splitAreaLeaveEmpty": "Leave all of a person's fields empty to leave them out. People who join later aren't included until you add them here.",
+  "splitHandSetHint": "Type a share to fix it by hand (e.g. a balcony). The rest goes by room size.",
+  "splitAreaLeaveEmpty": "Leave a row empty to leave someone out. New flatmates count once you add them here.",
   "splitHandSetTooMuch": "The shares set by hand are more than the amount.",
   "splitHandSetAll": "When everyone is set by hand, the shares must add up to the amount.",
   "fixedCostBufferLabel": "Buffer per person and month",
@@ -888,10 +848,10 @@
   },
   "splitCommonByPercent": "As a percent",
   "splitCommonByArea": "From flat size",
-  "splitCommonHint": "Kitchen, bathroom and hall are shared equally. Give their part as a percent, or enter the size of the whole flat and it's worked out from the rooms.",
+  "splitCommonHint": "Kitchen, bathroom, hall: shared equally.",
   "splitTotalAreaLabel": "Whole flat",
   "splitTotalAreaInvalid": "A size up to 9,999.9",
-  "splitCommonFromArea": "Common space {area} m², so {pct} % is shared equally.",
+  "splitCommonFromArea": "{area} m² common space, so {pct} % is shared equally.",
   "@splitCommonFromArea": {
     "placeholders": {
       "area": {
@@ -969,5 +929,42 @@
   "cleaningWhoDoesIt": "Who does it?",
   "cleaningMe": "Me",
   "cleaningOrSomeoneElse": "Or",
-  "cleaningHasItNow": "has it now"
+  "cleaningHasItNow": "has it now",
+  "splitCommonTitle": "Common space",
+  "splitRoomsTitle": "Rooms",
+  "ok": "OK",
+  "tallyRemoveFor": "−1 for {name}",
+  "@tallyRemoveFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "expenseDeleteTitle": "Delete “{title}”?",
+  "@expenseDeleteTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "expenseDeleteBody": "The balances change for everyone.",
+  "paymentDeleteTitle": "Delete this payment?",
+  "paymentDeleteBody": "{from} paid {to} {amount}. Without it, the debt is open again.",
+  "@paymentDeleteBody": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "memberNameTitle": "Name",
+  "flatmateRemove": "Remove"
 }

@@ -92,7 +92,7 @@ void main() {
         const Transfer(fromId: 'jonas', toId: 'me', amountCents: 1250),
       ),
     ).called(1);
-    expect(find.text('Payment recorded'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('the expense sheet splits between everyone at home', (

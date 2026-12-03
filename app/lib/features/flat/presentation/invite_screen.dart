@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,7 +8,6 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/router/app_router.dart';
-import '../../../core/ui/errors.dart';
 import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/session_controller.dart';
@@ -52,43 +53,27 @@ class InviteScreen extends ConsumerWidget {
               const SizedBox(height: 24),
               Card.filled(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                  child: Column(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 8, 12),
+                  child: Row(
                     children: [
-                      SelectableText(
-                        FlatCodeFormat.pretty(flat.code),
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.5,
+                      Expanded(
+                        child: SelectableText(
+                          FlatCodeFormat.pretty(flat.code),
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.3,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          IconButton.filledTonal(
-                            tooltip: l.inviteShare,
-                            icon: const Icon(Icons.share),
-                            onPressed: () => SharePlus.instance.share(
-                              ShareParams(text: shareText, subject: l.appTitle),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          IconButton.filledTonal(
-                            tooltip: l.inviteCopy,
-                            icon: const Icon(Icons.copy),
-                            onPressed: () async {
-                              await Clipboard.setData(
-                                ClipboardData(text: flat.code),
-                              );
-                              if (context.mounted) {
-                                showSnack(context, l.inviteCopied);
-                              }
-                            },
-                          ),
-                        ],
+                      const SizedBox(width: 8),
+                      IconButton.filledTonal(
+                        tooltip: l.inviteShare,
+                        icon: const Icon(Icons.share),
+                        onPressed: () => SharePlus.instance.share(
+                          ShareParams(text: shareText, subject: l.appTitle),
+                        ),
                       ),
+                      _CopyButton(text: flat.code, tooltip: l.inviteCopy),
                     ],
                   ),
                 ),
@@ -125,6 +110,51 @@ class InviteScreen extends ConsumerWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Copies [text]; the icon turns into a check for a moment instead of a toast.
+class _CopyButton extends StatefulWidget {
+  const _CopyButton({required this.text, required this.tooltip});
+
+  final String text;
+  final String tooltip;
+
+  @override
+  State<_CopyButton> createState() => _CopyButtonState();
+}
+
+class _CopyButtonState extends State<_CopyButton> {
+  Timer? _reset;
+
+  @override
+  void dispose() {
+    _reset?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.text));
+    if (!mounted) return;
+    _reset?.cancel();
+    setState(() => _reset = Timer(const Duration(seconds: 2), _clear));
+  }
+
+  void _clear() {
+    if (mounted) setState(() => _reset = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final copied = _reset != null;
+    return IconButton.filledTonal(
+      tooltip: widget.tooltip,
+      onPressed: _copy,
+      icon: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 150),
+        child: Icon(copied ? Icons.check : Icons.copy, key: ValueKey(copied)),
       ),
     );
   }

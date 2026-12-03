@@ -272,12 +272,6 @@ abstract class AppLocalizations {
   /// **'Copy code'**
   String get inviteCopy;
 
-  /// No description provided for @inviteCopied.
-  ///
-  /// In en, this message translates to:
-  /// **'Invitation code copied'**
-  String get inviteCopied;
-
   /// No description provided for @inviteShareText.
   ///
   /// In en, this message translates to:
@@ -308,12 +302,6 @@ abstract class AppLocalizations {
   /// **'Flat'**
   String get settingsFlat;
 
-  /// No description provided for @settingsMe.
-  ///
-  /// In en, this message translates to:
-  /// **'You'**
-  String get settingsMe;
-
   /// No description provided for @settingsMembers.
   ///
   /// In en, this message translates to:
@@ -325,12 +313,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save'**
   String get save;
-
-  /// No description provided for @saved.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved'**
-  String get saved;
 
   /// No description provided for @cancel.
   ///
@@ -373,12 +355,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New code'**
   String get rotateConfirm;
-
-  /// No description provided for @rotated.
-  ///
-  /// In en, this message translates to:
-  /// **'New invitation code is active'**
-  String get rotated;
 
   /// No description provided for @memberYou.
   ///
@@ -524,18 +500,6 @@ abstract class AppLocalizations {
   /// **'Remove priority'**
   String get todoUnmarkPriority;
 
-  /// No description provided for @todoDeleted.
-  ///
-  /// In en, this message translates to:
-  /// **'To-do deleted'**
-  String get todoDeleted;
-
-  /// No description provided for @undo.
-  ///
-  /// In en, this message translates to:
-  /// **'Undo'**
-  String get undo;
-
   /// No description provided for @todoMetaAddedBy.
   ///
   /// In en, this message translates to:
@@ -649,12 +613,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Who\'s in the flat'**
   String get cleaningWhoIsHome;
-
-  /// No description provided for @cleaningWhoIsHomeHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Away members get no cleaning tasks. Anyone can set this for anyone, e.g. when a flatmate forgot.'**
-  String get cleaningWhoIsHomeHint;
 
   /// No description provided for @cleaningPresent.
   ///
@@ -812,12 +770,6 @@ abstract class AppLocalizations {
   /// **'Booked automatically from a fixed cost. Changes here only affect this period.'**
   String get expenseBookedHint;
 
-  /// No description provided for @expenseDeleted.
-  ///
-  /// In en, this message translates to:
-  /// **'Expense deleted'**
-  String get expenseDeleted;
-
   /// No description provided for @expensePaidByName.
   ///
   /// In en, this message translates to:
@@ -829,12 +781,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'your share {amount}'**
   String expenseYourShare(String amount);
-
-  /// No description provided for @paymentDeleted.
-  ///
-  /// In en, this message translates to:
-  /// **'Payment deleted'**
-  String get paymentDeleted;
 
   /// No description provided for @paymentText.
   ///
@@ -937,12 +883,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{from} paid {to} {amount} outside the app, in cash or by bank transfer. It\'s kept in the history.'**
   String settleConfirmBody(String from, String to, String amount);
-
-  /// No description provided for @settleDone.
-  ///
-  /// In en, this message translates to:
-  /// **'Payment recorded'**
-  String get settleDone;
 
   /// No description provided for @fixedCostsTitle.
   ///
@@ -1223,12 +1163,6 @@ abstract class AppLocalizations {
   /// **'Nobody at home'**
   String get cleaningNobodyHome;
 
-  /// No description provided for @cleaningDoneSnack.
-  ///
-  /// In en, this message translates to:
-  /// **'{task} done'**
-  String cleaningDoneSnack(String task);
-
   /// No description provided for @cleaningDoneBy.
   ///
   /// In en, this message translates to:
@@ -1496,7 +1430,7 @@ abstract class AppLocalizations {
   /// No description provided for @tallyHint.
   ///
   /// In en, this message translates to:
-  /// **'Tap + when someone did it.'**
+  /// **'Tap a name when they did it.'**
   String get tallyHint;
 
   /// No description provided for @tallyEmpty.
@@ -1601,12 +1535,6 @@ abstract class AppLocalizations {
   /// **'+1 for {name}'**
   String tallyAddFor(String name);
 
-  /// No description provided for @tallyMarked.
-  ///
-  /// In en, this message translates to:
-  /// **'+1 for {name} in {tally}'**
-  String tallyMarked(String tally, String name);
-
   /// How long ago a to-do was added
   ///
   /// In en, this message translates to:
@@ -1631,18 +1559,6 @@ abstract class AppLocalizations {
   /// **'Long-press to move'**
   String get todoReorderHint;
 
-  /// No description provided for @todoMoveOnlyInGroup.
-  ///
-  /// In en, this message translates to:
-  /// **'Priority items stay on top. Tap the ! icon to change that.'**
-  String get todoMoveOnlyInGroup;
-
-  /// No description provided for @flatmatesLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Who else lives here?'**
-  String get flatmatesLabel;
-
   /// No description provided for @flatmatesHint.
   ///
   /// In en, this message translates to:
@@ -1654,12 +1570,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'They count in money and cleaning right away, and pick their name when they join.'**
   String get flatmatesHelper;
-
-  /// No description provided for @flatmateAdd.
-  ///
-  /// In en, this message translates to:
-  /// **'Add'**
-  String get flatmateAdd;
 
   /// No description provided for @joinFlatName.
   ///
@@ -1703,12 +1613,6 @@ abstract class AppLocalizations {
   /// **'Add flatmate'**
   String get addFlatmate;
 
-  /// No description provided for @flatmateAdded.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} added. Send them the invitation code.'**
-  String flatmateAdded(String name);
-
   /// No description provided for @splitTitle.
   ///
   /// In en, this message translates to:
@@ -1748,7 +1652,7 @@ abstract class AppLocalizations {
   /// No description provided for @splitAreaHint.
   ///
   /// In en, this message translates to:
-  /// **'Part of it is shared equally for the kitchen, bathroom and hall. The rest goes by the size of each person\'s room.'**
+  /// **'Common space equally, the rest by room size.'**
   String get splitAreaHint;
 
   /// No description provided for @splitPercentHint.
@@ -1772,7 +1676,7 @@ abstract class AppLocalizations {
   /// No description provided for @splitEqualShareHint.
   ///
   /// In en, this message translates to:
-  /// **'For the rooms everyone uses. 50 % is common; set 0 % to go by room size only.'**
+  /// **'Usually 50 %. 0 % goes by room size only.'**
   String get splitEqualShareHint;
 
   /// No description provided for @splitEqualShareInvalid.
@@ -1862,13 +1766,13 @@ abstract class AppLocalizations {
   /// No description provided for @splitHandSetHint.
   ///
   /// In en, this message translates to:
-  /// **'Share and amount show what each person pays. Type in one of them to set it by hand, for a balcony or a room that\'s also an office. The others share the rest by room size.'**
+  /// **'Type a share to fix it by hand (e.g. a balcony). The rest goes by room size.'**
   String get splitHandSetHint;
 
   /// No description provided for @splitAreaLeaveEmpty.
   ///
   /// In en, this message translates to:
-  /// **'Leave all of a person\'s fields empty to leave them out. People who join later aren\'t included until you add them here.'**
+  /// **'Leave a row empty to leave someone out. New flatmates count once you add them here.'**
   String get splitAreaLeaveEmpty;
 
   /// No description provided for @splitHandSetTooMuch.
@@ -1994,7 +1898,7 @@ abstract class AppLocalizations {
   /// No description provided for @splitCommonHint.
   ///
   /// In en, this message translates to:
-  /// **'Kitchen, bathroom and hall are shared equally. Give their part as a percent, or enter the size of the whole flat and it\'s worked out from the rooms.'**
+  /// **'Kitchen, bathroom, hall: shared equally.'**
   String get splitCommonHint;
 
   /// No description provided for @splitTotalAreaLabel.
@@ -2012,7 +1916,7 @@ abstract class AppLocalizations {
   /// No description provided for @splitCommonFromArea.
   ///
   /// In en, this message translates to:
-  /// **'Common space {area} m², so {pct} % is shared equally.'**
+  /// **'{area} m² common space, so {pct} % is shared equally.'**
   String splitCommonFromArea(String area, String pct);
 
   /// No description provided for @splitSummaryCommonPct.
@@ -2134,6 +2038,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'has it now'**
   String get cleaningHasItNow;
+
+  /// No description provided for @splitCommonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Common space'**
+  String get splitCommonTitle;
+
+  /// No description provided for @splitRoomsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rooms'**
+  String get splitRoomsTitle;
+
+  /// No description provided for @ok.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get ok;
+
+  /// No description provided for @tallyRemoveFor.
+  ///
+  /// In en, this message translates to:
+  /// **'−1 for {name}'**
+  String tallyRemoveFor(String name);
+
+  /// No description provided for @expenseDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{title}”?'**
+  String expenseDeleteTitle(String title);
+
+  /// No description provided for @expenseDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The balances change for everyone.'**
+  String get expenseDeleteBody;
+
+  /// No description provided for @paymentDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this payment?'**
+  String get paymentDeleteTitle;
+
+  /// No description provided for @paymentDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} paid {to} {amount}. Without it, the debt is open again.'**
+  String paymentDeleteBody(String from, String to, String amount);
+
+  /// No description provided for @memberNameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get memberNameTitle;
+
+  /// No description provided for @flatmateRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get flatmateRemove;
 }
 
 class _AppLocalizationsDelegate

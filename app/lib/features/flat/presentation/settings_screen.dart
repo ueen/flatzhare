@@ -9,6 +9,7 @@ import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/session_controller.dart';
 import '../domain/flat_code.dart';
+import 'add_flatmate_link.dart';
 import 'away.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -24,12 +25,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   SessionController get _session =>
       ref.read(sessionControllerProvider.notifier);
 
-  /// Runs an action with a progress bar; shows [success] or the error.
-  Future<void> _do(Future<void> Function() action, {String? success}) async {
+  /// Runs an action with a progress bar; errors show in a dialog.
+  Future<void> _do(Future<void> Function() action) async {
     setState(() => _busy = true);
     try {
       await action();
-      if (mounted && success != null) showSnack(context, success);
     } on Object catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -44,7 +44,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required Future<void> Function(String) save,
     String? hint,
   }) async {
-    final l = AppLocalizations.of(context);
     final name = await showDialog<String>(
       context: context,
       builder: (_) => _TextDialog(
@@ -55,23 +54,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
     if (name == null || name.isEmpty || name == current) return;
-    await _do(() => save(name), success: l.saved);
-  }
-
-  /// Adds a flatmate by name; they pick that name when they join.
-  Future<void> _addFlatmate() async {
-    final l = AppLocalizations.of(context);
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => _TextDialog(
-        title: l.addFlatmate,
-        initial: '',
-        maxLength: 40,
-        hint: l.flatmatesHint,
-      ),
-    );
-    if (name == null || name.isEmpty) return;
-    await _do(() => _session.addMember(name), success: l.flatmateAdded(name));
+    await _do(() => save(name));
   }
 
   Future<void> _rotate() async {
@@ -83,7 +66,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       action: l.rotateConfirm,
     );
     if (!ok) return;
-    await _do(_session.rotateCode, success: l.rotated);
+    await _do(_session.rotateCode);
   }
 
   Future<void> _remove(Member member) async {
@@ -166,12 +149,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   subtitle: Text(l.rotateHint),
                   onTap: _rotate,
                 ),
-                _Header(l.settingsMe),
-                ListTile(
-                  leading: const Icon(Icons.badge_outlined),
-                  title: Text(me.name),
-                  subtitle: Text(l.yourNameLabel),
-                  trailing: const Icon(Icons.edit_outlined),
+                _Header(l.settingsMembers),
+                _MemberTile(
+                  member: me,
+                  isMe: true,
                   onTap: () => _rename(
                     title: l.yourNameLabel,
                     current: me.name,
@@ -179,17 +160,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     save: _session.renameMe,
                   ),
                 ),
-                _Header(l.settingsMembers),
-                _MemberTile(member: me, isMe: true),
                 for (final m in others)
-                  _MemberTile(member: m, onRemove: () => _remove(m)),
-                ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.person_add_alt),
+                  _MemberTile(
+                    member: m,
+                    onTap: () => _rename(
+                      title: l.memberNameTitle,
+                      current: m.name,
+                      maxLength: 40,
+                      save: (name) => _session.renameMember(m.id, name),
+                    ),
+                    onRemove: () => _remove(m),
                   ),
-                  title: Text(l.addFlatmate),
-                  onTap: _busy ? null : _addFlatmate,
-                ),
+                const AddFlatmateLink(),
                 const SizedBox(height: 24),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -232,10 +214,16 @@ class _Header extends StatelessWidget {
 }
 
 class _MemberTile extends StatelessWidget {
-  const _MemberTile({required this.member, this.isMe = false, this.onRemove});
+  const _MemberTile({
+    required this.member,
+    required this.onTap,
+    this.isMe = false,
+    this.onRemove,
+  });
 
   final Member member;
   final bool isMe;
+  final VoidCallback onTap;
   final VoidCallback? onRemove;
 
   @override
@@ -244,6 +232,7 @@ class _MemberTile extends StatelessWidget {
     final away = member.status == MemberStatus.away;
     final initial = member.name.isEmpty ? '?' : member.name.characters.first;
     return ListTile(
+      onTap: onTap,
       leading: CircleAvatar(child: Text(initial.toUpperCase())),
       title: Text(isMe ? '${member.name} (${l.memberYou})' : member.name),
       subtitle: switch ((member.joined, away)) {
@@ -255,7 +244,7 @@ class _MemberTile extends StatelessWidget {
         (true, false) => null,
       },
       trailing: onRemove == null
-          ? null
+          ? const Icon(Icons.edit_outlined)
           : IconButton(
               tooltip: l.memberRemove,
               icon: const Icon(Icons.person_remove_outlined),

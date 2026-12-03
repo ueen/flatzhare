@@ -141,7 +141,12 @@ abstract class CleaningClient {
     @Body() TallyMarkRequest? body,
   });
 
-  /// Take a stroke back
-  @DELETE('/cleaning/tally-marks/{markId}')
-  Future<Tally> undoTallyMark({@Path('markId') required String markId});
+  /// Take a stroke back.
+  ///
+  /// Takes back the latest stroke of `member_id` (default the caller) in the current period. 404 when they have none.
+  @POST('/cleaning/tallies/{tallyId}/marks/remove')
+  Future<Tally> removeTallyMark({
+    @Path('tallyId') required String tallyId,
+    @Body() TallyMarkRequest? body,
+  });
 }

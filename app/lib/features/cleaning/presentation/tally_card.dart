@@ -18,7 +18,9 @@ class TallyCard extends StatelessWidget {
     required this.names,
     required this.today,
     required this.memberIds,
+    required this.busy,
     required this.onMark,
+    required this.onUnmark,
     required this.onEdit,
   });
 
@@ -28,7 +30,11 @@ class TallyCard extends StatelessWidget {
 
   /// Current members, me first: everyone gets a row, also with 0.
   final List<String> memberIds;
+
+  /// Keys `tallyId:memberId` with a request in flight.
+  final Set<String> busy;
   final ValueChanged<String> onMark;
+  final ValueChanged<String> onUnmark;
   final VoidCallback onEdit;
 
   @override
@@ -48,53 +54,62 @@ class TallyCard extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 4, 12),
+        padding: const EdgeInsets.only(top: 8, bottom: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(tally.name, style: theme.textTheme.titleMedium),
-                      Text(
-                        week
-                            ? l.tallyThisWeek(
-                                dateShort(context, today, tally.periodStart),
-                                dateShort(context, today, tally.periodEnd),
-                              )
-                            : l.tallyThisMonth(
-                                dateShort(context, today, tally.periodEnd),
-                              ),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.outline,
+            Padding(
+              padding: const EdgeInsets.only(left: 16, right: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(tally.name, style: theme.textTheme.titleMedium),
+                        Text(
+                          week
+                              ? l.tallyThisWeek(
+                                  dateShort(context, today, tally.periodStart),
+                                  dateShort(context, today, tally.periodEnd),
+                                )
+                              : l.tallyThisMonth(
+                                  dateShort(context, today, tally.periodEnd),
+                                ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.outline,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                IconButton(
-                  tooltip: l.edit,
-                  icon: const Icon(Icons.more_horiz),
-                  onPressed: onEdit,
-                ),
-              ],
+                  IconButton(
+                    tooltip: l.edit,
+                    icon: const Icon(Icons.more_horiz),
+                    onPressed: onEdit,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 4),
-            for (final id in ids)
+            for (final (i, id) in ids.indexed) ...[
+              if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
               _TallyRow(
                 name: names.labelled(id),
                 count: counts[id] ?? 0,
                 leading: top > 0 && counts[id] == top,
+                busy: busy.contains('${tally.id}:$id'),
                 onAdd: () => onMark(id),
-                addTooltip: l.tallyAddFor(names.of(id)),
+                onRemove: () => onUnmark(id),
+                addLabel: l.tallyAddFor(names.of(id)),
+                removeTooltip: l.tallyRemoveFor(names.of(id)),
               ),
+            ],
             if (previous.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.only(top: 8, right: 12),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
                   (week ? l.tallyLastWeek : l.tallyLastMonth)(
                     previous
@@ -113,64 +128,87 @@ class TallyCard extends StatelessWidget {
   }
 }
 
+/// One person: tap the row for one more, the minus takes the last one back.
 class _TallyRow extends StatelessWidget {
   const _TallyRow({
     required this.name,
     required this.count,
     required this.leading,
+    required this.busy,
     required this.onAdd,
-    required this.addTooltip,
+    required this.onRemove,
+    required this.addLabel,
+    required this.removeTooltip,
   });
 
   final String name;
   final int count;
   final bool leading;
+  final bool busy;
   final VoidCallback onAdd;
-  final String addTooltip;
+  final VoidCallback onRemove;
+  final String addLabel;
+  final String removeTooltip;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
-      children: [
-        SizedBox(
-          width: 112,
-          child: Text(
-            name,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: leading ? FontWeight.w600 : null,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Semantics(
-            label: '$count',
-            child: SizedBox(
-              height: 22,
-              child: CustomPaint(
-                painter: TallyMarksPainter(
-                  count: count,
-                  color: theme.colorScheme.primary,
+    return Semantics(
+      button: true,
+      label: addLabel,
+      value: '$count',
+      child: InkWell(
+        onTap: busy ? null : onAdd,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 16, right: 4),
+          child: SizedBox(
+            height: 52,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 112,
+                  child: Text(
+                    name,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: leading ? FontWeight.w600 : null,
+                    ),
+                  ),
                 ),
-              ),
+                Expanded(
+                  child: ExcludeSemantics(
+                    child: SizedBox(
+                      height: 22,
+                      child: CustomPaint(
+                        painter: TallyMarksPainter(
+                          count: count,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 32,
+                  child: ExcludeSemantics(
+                    child: Text(
+                      '$count',
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: removeTooltip,
+                  icon: const Icon(Icons.remove_circle_outline),
+                  color: theme.colorScheme.outline,
+                  onPressed: count == 0 || busy ? null : onRemove,
+                ),
+              ],
             ),
           ),
         ),
-        SizedBox(
-          width: 32,
-          child: Text(
-            '$count',
-            textAlign: TextAlign.end,
-            style: theme.textTheme.titleSmall,
-          ),
-        ),
-        IconButton(
-          tooltip: addTooltip,
-          icon: const Icon(Icons.add_circle_outline),
-          onPressed: onAdd,
-        ),
-      ],
+      ),
     );
   }
 }

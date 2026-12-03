@@ -1,5 +1,6 @@
 import 'package:flatzhare/app.dart';
 import 'package:flatzhare/core/api/generated/export.dart';
+import 'package:flatzhare/features/cleaning/presentation/tally_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -200,7 +201,7 @@ void main() {
       expect(find.textContaining('Effort'), findsNothing);
     });
 
-    testWidgets('Done marks the task and offers undo', (tester) async {
+    testWidgets('Done marks the task, quietly', (tester) async {
       final task = cleaningTask('bath', 'Clean the bathroom');
       when(() => cleaningRepo.complete(task, memberId: null)).thenAnswer(
         (_) async => cleaningPlan('p', 'Weekly', [
@@ -212,9 +213,6 @@ void main() {
           ),
         ]),
       );
-      when(
-        () => cleaningRepo.undo('c1'),
-      ).thenAnswer((_) async => cleaningPlan('p', 'Weekly', [task]));
 
       await openCleaning(
         tester,
@@ -228,10 +226,7 @@ void main() {
       await tester.pumpAndSettle();
 
       verify(() => cleaningRepo.complete(task, memberId: null)).called(1);
-      expect(find.text('Clean the bathroom done'), findsOneWidget);
-      await tester.tap(find.text('Undo'));
-      await tester.pumpAndSettle();
-      verify(() => cleaningRepo.undo('c1')).called(1);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets("Done on someone else's task asks who did it", (tester) async {
@@ -333,7 +328,9 @@ void main() {
   });
 
   group('tally', () {
-    testWidgets('+1 adds a mark for that person, with undo', (tester) async {
+    testWidgets('tapping a name adds a mark, the minus takes one back', (
+      tester,
+    ) async {
       final dishes = tally(
         't',
         'Empty the dishwasher',
@@ -342,21 +339,28 @@ void main() {
       );
       when(
         () => cleaningRepo.addMark(dishes, memberId: 'jonas'),
-      ).thenAnswer((_) async => 'm1');
-      when(() => cleaningRepo.undoMark('m1')).thenAnswer((_) async {});
+      ).thenAnswer((_) async {});
+      when(
+        () => cleaningRepo.removeMark(dishes, memberId: 'me'),
+      ).thenAnswer((_) async {});
 
       await openCleaning(tester, overview: cleaningOverview(tallies: [dishes]));
       expect(find.text('Empty the dishwasher'), findsOneWidget);
       expect(find.text('Last week Jonas 4, Anna 2'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('+1 for Jonas'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(TallyCard),
+          matching: find.text('Jonas'),
+        ),
+      );
       await tester.pumpAndSettle();
       verify(() => cleaningRepo.addMark(dishes, memberId: 'jonas')).called(1);
-      expect(find.text('+1 for Jonas in Empty the dishwasher'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
 
-      await tester.tap(find.text('Undo'));
+      await tester.tap(find.byTooltip('−1 for Anna'));
       await tester.pumpAndSettle();
-      verify(() => cleaningRepo.undoMark('m1')).called(1);
+      verify(() => cleaningRepo.removeMark(dishes, memberId: 'me')).called(1);
     });
 
     testWidgets('a new tally needs a name', (tester) async {

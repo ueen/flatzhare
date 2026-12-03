@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -20,14 +22,26 @@ String errorText(AppLocalizations l, Object error) {
   };
 }
 
-void showSnack(BuildContext context, String text) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+/// Shows [error] in a small dialog. The app has no toasts: errors are the
+/// only thing worth interrupting for, and success is visible on screen.
+void showError(BuildContext context, Object error) {
+  final l = AppLocalizations.of(context);
+  unawaited(
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.error_outline),
+        content: Text(errorText(l, error), textAlign: TextAlign.center),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l.ok),
+          ),
+        ],
+      ),
+    ),
+  );
 }
-
-void showError(BuildContext context, Object error) =>
-    showSnack(context, errorText(AppLocalizations.of(context), error));
 
 /// A yes/no dialog. Returns true only when the user confirms.
 Future<bool> confirm(

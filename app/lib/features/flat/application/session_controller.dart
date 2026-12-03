@@ -89,8 +89,11 @@ class SessionController extends AsyncNotifier<FlatState?> {
     await _apply(current.copyWith(flat: flat));
   });
 
-  Future<void> renameMe(String name) =>
-      _updateMember(_current!.meId, UpdateMemberRequest(name: name));
+  Future<void> renameMe(String name) => renameMember(_current!.meId, name);
+
+  /// Renames any member (everyone may edit everyone, the audit log keeps track).
+  Future<void> renameMember(String memberId, String name) =>
+      _updateMember(memberId, UpdateMemberRequest(name: name));
 
   /// Marks [memberId] away (anyone may pause anyone), optionally for a date
   /// range (inclusive, `YYYY-MM-DD`).

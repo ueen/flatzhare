@@ -2,7 +2,7 @@ import 'package:flatzhare/app.dart';
 import 'package:flatzhare/core/api/generated/export.dart';
 import 'package:flatzhare/features/todos/data/todo_repository.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -90,7 +90,7 @@ void main() {
     expect(find.byTooltip('Delete'), findsNothing);
   });
 
-  testWidgets('delete in the sheet deletes with undo', (tester) async {
+  testWidgets('delete in the sheet deletes right away', (tester) async {
     final todoRepo = MockTodoRepository();
     when(() => todoRepo.delete(any())).thenAnswer((_) async {});
     await pump(tester, [todo('a', 'Buy milk')], todoRepo: todoRepo);
@@ -100,8 +100,7 @@ void main() {
     await tester.pumpAndSettle();
     final deleted = verify(() => todoRepo.delete(captureAny())).captured;
     expect((deleted.single as Todo).id, 'a');
-    expect(find.text('To-do deleted'), findsOneWidget);
-    expect(find.text('Undo'), findsOneWidget);
+    expect(find.text('Buy milk'), findsNothing);
   });
 
   testWidgets('an old to-do comes back to the top each week', (tester) async {
@@ -183,10 +182,7 @@ void main() {
     await drag.up();
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Priority items stay on top. Tap the ! icon to change that.'),
-      findsOneWidget,
-    );
+    expect(find.byType(SnackBar), findsNothing);
     final captured = verify(
       () => todoRepo.move(captureAny(), captureAny()),
     ).captured;
