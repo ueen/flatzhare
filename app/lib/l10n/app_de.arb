@@ -281,5 +281,5 @@
   "todoMetaWithAge": "{who} · {age}",
   "todoMetaAddedAge": "Hinzugefügt {age}",
   "todoReorderHint": "Lange drücken zum Verschieben",
-  "todoMoveOnlyInGroup": "Prioritäten bleiben oben. Tippe aufs Feuer, um das zu ändern."
+  "todoMoveOnlyInGroup": "Prioritäten bleiben oben. Tippe aufs !-Symbol, um das zu ändern."
 }

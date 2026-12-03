@@ -1073,5 +1073,5 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get todoMoveOnlyInGroup =>
-      'Prioritäten bleiben oben. Tippe aufs Feuer, um das zu ändern.';
+      'Prioritäten bleiben oben. Tippe aufs !-Symbol, um das zu ändern.';
 }

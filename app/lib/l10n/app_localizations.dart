@@ -1802,7 +1802,7 @@ abstract class AppLocalizations {
   /// No description provided for @todoMoveOnlyInGroup.
   ///
   /// In en, this message translates to:
-  /// **'Priority items stay on top. Tap the fire icon to change that.'**
+  /// **'Priority items stay on top. Tap the ! icon to change that.'**
   String get todoMoveOnlyInGroup;
 }
 

@@ -1070,5 +1070,5 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get todoMoveOnlyInGroup =>
-      'Priority items stay on top. Tap the fire icon to change that.';
+      'Priority items stay on top. Tap the ! icon to change that.';
 }

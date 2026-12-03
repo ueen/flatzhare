@@ -161,7 +161,7 @@ void main() {
 
     expect(
       find.text(
-        'Priority items stay on top. Tap the fire icon to change that.',
+        'Priority items stay on top. Tap the ! icon to change that.',
       ),
       findsOneWidget,
     );

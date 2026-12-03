@@ -173,7 +173,7 @@ These override the proposals above where they differ.
 | 6 | App IDs | **`de.ueen.flatzhare`** (prod), `de.ueen.flatzhare.dev` (dev flavor). |
 | — | To-do order | Priority on top, then **newest first** within each group. |
 | — | Tab 4 name | The *Vault* tab is called **Flat info** (DE **WG-Infos**), framed as the flat's shared wiki/notes (Wi-Fi, codes, contacts, house rules). It is still end-to-end encrypted as in §7/4c; code and protocol keep the internal term *vault*. |
-| — | To-dos (2026-11-27) | To-dos are **for everyone** (no assignee). The sheet has just text, a **priority** toggle (fire icon) and **Save**. Done items stay **visible, greyed out below a separator**, for 7 days, then the server purges them. |
+| — | To-dos (2026-11-27) | To-dos are **for everyone** (no assignee). The sheet has just text, a **priority** toggle (circled exclamation mark) and **Save**. Done items stay **visible, greyed out below a separator**, for 7 days, then the server purges them. |
 | — | Permissions | **All members can edit everything**, including other members (name, away status). Every change goes to the audit log. |
 | — | Pause/away | The away switch lives in the **Cleaning (Putzplan)** tab and can be set **for any member**. |
 | — | Flat name (2026-11-28) | A flat has a free-text **display name** (shown in the app bar, editable by any member). The 4-word code remains the **only invite**. The name is stored on the server in plain text, so it **must not be the address**. The app says so. |

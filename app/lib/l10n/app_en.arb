@@ -814,5 +814,5 @@
     }
   },
   "todoReorderHint": "Long-press to move",
-  "todoMoveOnlyInGroup": "Priority items stay on top. Tap the fire icon to change that."
+  "todoMoveOnlyInGroup": "Priority items stay on top. Tap the ! icon to change that."
 }
