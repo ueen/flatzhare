@@ -8,14 +8,14 @@ The *Flat info* tab (internally: the vault) holds the Wi-Fi details, door codes,
 
 - **Only transmitted encrypted.** The server handles nothing but public keys and ciphertext, and deletes them within a day.
 - **Only the requesting device can read the answer.** Each request has its own one-time key pair.
-- **The address is a clue, not a key** (owner, 2026-12-04). The requester types it, and the approving flatmate sees it next to the requester's name before sending. It plays no part in deriving any key. It travels encrypted, so the server never sees it.
+- **The address is a clue, not a key** (owner, 2026-12-04). The requester types it, and the approving flatmate reads it as plain text next to the requester's name and decides. The app doesn't compare it (spellings differ) and it plays no part in any key. It travels encrypted, so the server never sees it.
 - **Keep it simple.** Plain X25519 + HKDF + AES-256-GCM from the Dart `cryptography` package. No password hashing, signatures, ratchets or key history.
 
 ## Threat model (agreed with the owner)
 
 | Who | What they have | What they get |
 |---|---|---|
-| Someone with the invitation code only | Can join and send a request | Nothing, unless they type the right address *and* a flatmate taps *Send* on a card showing their name. A wrong address is declined automatically. |
+| Someone with the invitation code only | Can join and send a request | Nothing, unless a flatmate taps *Send* on a card showing their name and the address they typed. |
 | Someone with the code **and** the address | A request that looks right | Only if a flatmate taps *Send* for them. **This is the accepted risk.** |
 | A database dump | Hashed or sealed invite codes (PR #13), public keys, ciphertext of open requests | Nothing readable. |
 | The server operator, acting maliciously | Everything in transit | Could swap public keys (man-in-the-middle) and read a transfer. **Accepted:** the owner runs the server, and stopping this would need key verification, which v1 leaves out. |
@@ -46,11 +46,10 @@ for each holder device H:
 POST /vault/requests ───────────────▶ stores it (24 h)
   {pubkey: R, boxes: [{device_id,      bumps scope "vault" ───────▶ sees it on the next poll
                        address_box}]}                               opens its address_box with h
-                                                                    normalise(typed) ≠ own address
-                                                                      → auto-decline (address_mismatch)
-                                                                    equal → card:
+                                                                    card:
                                                                       "Jonas asks for the flat info
-                                                                       «Bahnhofstr. 12a» ✓"
+                                                                       Address: «Bahnhofstr 12a»
+                                                                       Ours:    «Bahnhofstr. 12a»"
                                                                        [Decline]  [Send]
                                                                     on Send: one-time pair (e, E)
                                                                       key = HKDF(X25519(e, R),
@@ -64,7 +63,7 @@ registers its own device key, DELETE /vault/requests/{id} ─▶ deletes everyth
 
 ### Details
 
-- **The address check** compares `normalise()` of both (lowercase, `ß`→`ss`, punctuation removed, spaces collapsed), so `Bahnhofstr. 12a` matches `bahnhofstr 12A`. This function is already in `flat_info.dart`. The card shows the address **as the requester typed it**.
+- **The address check is done by a person.** The card shows the address exactly as the requester typed it, with the flat's address underneath for comparison. The flatmate taps *Send* or *Decline*, and the app never rejects on its own.
 - **The info JSON** is the export format from PR #12 plus the address: `{"format":"flatzhare-info","version":1,"address":"…","entries":[…]}`. Tombstones are included, so deletions spread too.
 - **The first flatmate** has nobody to ask. They type the address once in the tab, and their device registers its key.
 - **Limits:** one open request per member (a new one replaces the old one), 10 requests per member per hour, `address_box` ≤ 1 KB, envelope ≤ 256 KB. The server deletes a request and its envelope when it expires (24 h), is declined or cancelled, or after it is fetched.
@@ -73,13 +72,13 @@ registers its own device key, DELETE /vault/requests/{id} ─▶ deletes everyth
 ## Keeping copies up to date (owner: automatic for known members)
 
 1. When a member changes the info, their app calls `POST /vault/changed`. This bumps a counter `info_rev` that has no content: the server learns only *that* something changed.
-2. A device whose local `info_rev` is behind sends a request **automatically**, using the address it knows.
-3. A holder device answers **without a tap** if the address matches **and** the requester has received the info before (the server sets `members.info_received_at` when a member fetches an envelope). A new member always needs a flatmate's tap.
+2. A device whose local `info_rev` is behind sends a request **automatically**. It carries no address box, because the member was already approved once.
+3. A holder device answers **without a tap** if the requester has received the info before (the server sets `members.info_received_at` when a member fetches an envelope). A new member, or a member on a new device who types the address, always needs a flatmate's tap.
 4. The receiver merges entry by entry, so it doesn't matter which flatmate answers.
 
 As a fallback, the tab has a *Get latest from flatmates* button that sends the same request by hand.
 
-**Moving:** a member edits the address in the info, and the change spreads like any other edit. For 30 days, devices also accept the previous address in automatic requests, so nobody gets stuck between the two.
+**Moving:** a member edits the address in the info, and the change spreads like any other edit.
 
 ## API sketch (`/v1`, all with the member token)
 
@@ -87,16 +86,16 @@ As a fallback, the tab has a *Get latest from flatmates* button that sends the s
 |---|---|---|
 | `PUT /vault/device` | `{pubkey}` → `200 {device_id}` | Registers or replaces this token's device key |
 | `GET /vault/devices` | → `{devices: [{device_id, member_id, pubkey}]}` | Leaves out your own device |
-| `POST /vault/requests` | `{pubkey, boxes: [{device_id, address_box}]}` → `201 {id, expires_at}` | Replaces your open request |
-| `GET /vault/requests` | → `{requests: [{id, member_id, pubkey, address_box, auto, created_at}], mine: {id, status, decline_reason?, envelope?}?}` | Each device gets only the box for its own key. `auto` = the requester has received the info before. |
+| `POST /vault/requests` | `{pubkey, boxes: [{device_id, address_box}]}` → `201 {id, expires_at}` | Replaces your open request. `boxes` is empty for an automatic update request. |
+| `GET /vault/requests` | → `{requests: [{id, member_id, pubkey, address_box, auto, created_at}], mine: {id, status, envelope?}?}` | Each device gets only the box for its own key. `auto` = the requester has received the info before. |
 | `POST /vault/requests/{id}/envelope` | `{ephemeral, box}` → `204` | `409` once answered. Not allowed on your own request. |
-| `POST /vault/requests/{id}/decline` | `{reason: "address_mismatch" \| "declined"}` → `204` | |
+| `POST /vault/requests/{id}/decline` | → `204` | A flatmate taps *Decline* |
 | `DELETE /vault/requests/{id}` | → `204` | The requester, after fetching or to cancel |
 | `POST /vault/changed` | → `204` | Bumps `info_rev` |
 
 Polling uses the existing `GET /flat/changes` with a new scope `vault`. `info_rev` is part of the flat state. Removing a member or leaving the flat deletes their device keys.
 
-Tables: `vault_devices(id, member_id, token_id, pubkey, created_at)` · `vault_requests(id, flat_id, member_id, pubkey, status, decline_reason, approver_id, ephemeral, box, created_at, expires_at)` · `vault_request_boxes(request_id, device_id, address_box)` · `flats.info_rev` · `members.info_received_at`.
+Tables: `vault_devices(id, member_id, token_id, pubkey, created_at)` · `vault_requests(id, flat_id, member_id, pubkey, status, approver_id, ephemeral, box, created_at, expires_at)` · `vault_request_boxes(request_id, device_id, address_box)` · `flats.info_rev` · `members.info_received_at`.
 
 ## Test vectors
 
