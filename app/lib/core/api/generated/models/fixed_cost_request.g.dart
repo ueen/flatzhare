@@ -19,6 +19,12 @@ _FixedCostRequest _$FixedCostRequestFromJson(Map<String, dynamic> json) =>
           ? null
           : FixedCostInterval.fromJson(json['interval'] as String),
       startMonth: json['start_month'] as String?,
+      parts: (json['parts'] as List<dynamic>?)
+          ?.map((e) => FixedCostPart.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      split: json['split'] == null
+          ? null
+          : CostSplit.fromJson(json['split'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$FixedCostRequestToJson(_FixedCostRequest instance) =>
@@ -30,4 +36,6 @@ Map<String, dynamic> _$FixedCostRequestToJson(_FixedCostRequest instance) =>
       'split_between': instance.splitBetween,
       'interval': instance.interval?.toJson(),
       'start_month': instance.startMonth,
+      'parts': instance.parts?.map((e) => e.toJson()).toList(),
+      'split': instance.split?.toJson(),
     };

@@ -965,7 +965,7 @@ abstract class AppLocalizations {
   /// No description provided for @fixedCostsIntro.
   ///
   /// In en, this message translates to:
-  /// **'Things like rent and internet are booked as an expense automatically every period. Everyone shares them, even while away.'**
+  /// **'Things like rent and internet are booked as an expense automatically every period. Everyone shares them, even while away. Rent can also be split by room size, by percentages or by income.'**
   String get fixedCostsIntro;
 
   /// No description provided for @fixedCostsNone.
@@ -1876,6 +1876,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} added. Send them the invitation code.'**
   String flatmateAdded(String name);
+
+  /// No description provided for @fixedCostPartsSum.
+  ///
+  /// In en, this message translates to:
+  /// **'The sum of the parts below'**
+  String get fixedCostPartsSum;
+
+  /// No description provided for @fixedCostPartLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Part'**
+  String get fixedCostPartLabel;
+
+  /// No description provided for @fixedCostPartHintFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. base rent'**
+  String get fixedCostPartHintFirst;
+
+  /// No description provided for @fixedCostPartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. heating'**
+  String get fixedCostPartHint;
+
+  /// No description provided for @fixedCostPartAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get fixedCostPartAmount;
+
+  /// No description provided for @fixedCostPartRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove part'**
+  String get fixedCostPartRemove;
+
+  /// No description provided for @fixedCostPartsAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Break it down'**
+  String get fixedCostPartsAdd;
+
+  /// No description provided for @fixedCostPartAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a part'**
+  String get fixedCostPartAdd;
+
+  /// No description provided for @fixedCostYourShare.
+  ///
+  /// In en, this message translates to:
+  /// **'you: {amount}'**
+  String fixedCostYourShare(String amount);
+
+  /// No description provided for @splitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How it\'s split'**
+  String get splitTitle;
+
+  /// No description provided for @splitModeEqual.
+  ///
+  /// In en, this message translates to:
+  /// **'Equally'**
+  String get splitModeEqual;
+
+  /// No description provided for @splitModeArea.
+  ///
+  /// In en, this message translates to:
+  /// **'By room size'**
+  String get splitModeArea;
+
+  /// No description provided for @splitModePercent.
+  ///
+  /// In en, this message translates to:
+  /// **'By percent'**
+  String get splitModePercent;
+
+  /// No description provided for @splitModeIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'By income'**
+  String get splitModeIncome;
+
+  /// No description provided for @splitEqualHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone pays the same.'**
+  String get splitEqualHint;
+
+  /// No description provided for @splitAreaHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Part of it is shared equally for the kitchen, bathroom and hall. The rest goes by the size of each person\'s room.'**
+  String get splitAreaHint;
+
+  /// No description provided for @splitPercentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Set each person\'s share yourselves. It has to add up to 100 %.'**
+  String get splitPercentHint;
+
+  /// No description provided for @splitIncomeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Whoever earns more pays more, in proportion to their net income.'**
+  String get splitIncomeHint;
+
+  /// No description provided for @splitEqualShareLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared equally'**
+  String get splitEqualShareLabel;
+
+  /// No description provided for @splitEqualShareHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For the rooms everyone uses. 50 % is common; set 0 % to go by room size only.'**
+  String get splitEqualShareHint;
+
+  /// No description provided for @splitEqualShareInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'0 to 100'**
+  String get splitEqualShareInvalid;
+
+  /// No description provided for @splitFactorsSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust for the room itself'**
+  String get splitFactorsSwitch;
+
+  /// No description provided for @splitFactorsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'1 is a normal room. 1.2 counts it 20 % bigger (balcony, own bathroom), 0.8 smaller (dark, sloped ceiling).'**
+  String get splitFactorsHint;
+
+  /// No description provided for @splitRoomLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Room'**
+  String get splitRoomLabel;
+
+  /// No description provided for @splitRoomInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'A size up to 999.9'**
+  String get splitRoomInvalid;
+
+  /// No description provided for @splitFactorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Factor'**
+  String get splitFactorLabel;
+
+  /// No description provided for @splitFactorInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'0.01 to 10'**
+  String get splitFactorInvalid;
+
+  /// No description provided for @splitPercentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get splitPercentLabel;
+
+  /// No description provided for @splitPercentInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'0 to 100, two decimals at most'**
+  String get splitPercentInvalid;
+
+  /// No description provided for @splitPercentSum.
+  ///
+  /// In en, this message translates to:
+  /// **'Together: {total} %'**
+  String splitPercentSum(String total);
+
+  /// No description provided for @splitPercentTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'The percentages must add up to 100.'**
+  String get splitPercentTotal;
+
+  /// No description provided for @splitIncomeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Net income per month'**
+  String get splitIncomeLabel;
+
+  /// No description provided for @splitIncomeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 500,000'**
+  String get splitIncomeInvalid;
+
+  /// No description provided for @splitIncomePrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone in the flat sees these amounts, and they\'re stored on the server. Rounded numbers are fine.'**
+  String get splitIncomePrivacy;
+
+  /// No description provided for @splitLeaveEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave a field empty to leave that person out. People who join later aren\'t included until you add them here.'**
+  String get splitLeaveEmpty;
+
+  /// No description provided for @splitNobody.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in at least one person.'**
+  String get splitNobody;
 }
 
 class _AppLocalizationsDelegate

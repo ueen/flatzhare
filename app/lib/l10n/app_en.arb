@@ -339,7 +339,7 @@
   },
   "settleDone": "Payment recorded",
   "fixedCostsTitle": "Fixed costs",
-  "fixedCostsIntro": "Things like rent and internet are booked as an expense automatically every period. Everyone shares them, even while away.",
+  "fixedCostsIntro": "Things like rent and internet are booked as an expense automatically every period. Everyone shares them, even while away. Rent can also be split by room size, by percentages or by income.",
   "fixedCostsNone": "No fixed costs yet",
   "fixedCostsNoneHint": "Tap + to add rent or internet.",
   "fixedCostsActiveCount": "{count, plural, =0{All paused} =1{1 active} other{{count} active}}",
@@ -840,5 +840,55 @@
         "type": "String"
       }
     }
-  }
+  },
+  "fixedCostPartsSum": "The sum of the parts below",
+  "fixedCostPartLabel": "Part",
+  "fixedCostPartHintFirst": "e.g. base rent",
+  "fixedCostPartHint": "e.g. heating",
+  "fixedCostPartAmount": "Amount",
+  "fixedCostPartRemove": "Remove part",
+  "fixedCostPartsAdd": "Break it down",
+  "fixedCostPartAdd": "Add a part",
+  "fixedCostYourShare": "you: {amount}",
+  "@fixedCostYourShare": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "splitTitle": "How it's split",
+  "splitModeEqual": "Equally",
+  "splitModeArea": "By room size",
+  "splitModePercent": "By percent",
+  "splitModeIncome": "By income",
+  "splitEqualHint": "Everyone pays the same.",
+  "splitAreaHint": "Part of it is shared equally for the kitchen, bathroom and hall. The rest goes by the size of each person's room.",
+  "splitPercentHint": "Set each person's share yourselves. It has to add up to 100 %.",
+  "splitIncomeHint": "Whoever earns more pays more, in proportion to their net income.",
+  "splitEqualShareLabel": "Shared equally",
+  "splitEqualShareHint": "For the rooms everyone uses. 50 % is common; set 0 % to go by room size only.",
+  "splitEqualShareInvalid": "0 to 100",
+  "splitFactorsSwitch": "Adjust for the room itself",
+  "splitFactorsHint": "1 is a normal room. 1.2 counts it 20 % bigger (balcony, own bathroom), 0.8 smaller (dark, sloped ceiling).",
+  "splitRoomLabel": "Room",
+  "splitRoomInvalid": "A size up to 999.9",
+  "splitFactorLabel": "Factor",
+  "splitFactorInvalid": "0.01 to 10",
+  "splitPercentLabel": "Share",
+  "splitPercentInvalid": "0 to 100, two decimals at most",
+  "splitPercentSum": "Together: {total} %",
+  "@splitPercentSum": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "splitPercentTotal": "The percentages must add up to 100.",
+  "splitIncomeLabel": "Net income per month",
+  "splitIncomeInvalid": "Up to 500,000",
+  "splitIncomePrivacy": "Everyone in the flat sees these amounts, and they're stored on the server. Rounded numbers are fine.",
+  "splitLeaveEmpty": "Leave a field empty to leave that person out. People who join later aren't included until you add them here.",
+  "splitNobody": "Fill in at least one person."
 }

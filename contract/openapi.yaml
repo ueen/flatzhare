@@ -1666,7 +1666,7 @@ components:
 
     FixedCost:
       type: object
-      required: [id, title, amount_cents, paid_by, split_between, interval, start_month, active, next_period, created_at, updated_at, version]
+      required: [id, title, amount_cents, paid_by, split_between, interval, start_month, active, next_period, parts, split, shares, created_at, updated_at, version]
       properties:
         id:
           type: string
@@ -1679,7 +1679,9 @@ components:
           description: The member who pays the landlord / provider.
         split_between:
           type: [array, 'null']
-          description: Member ids, or null for everyone in the flat (away or not) when the period starts.
+          description: >-
+            Member ids, or null for everyone in the flat (away or not) when the period starts.
+            With a split mode other than equal, the members the split lists.
           items:
             type: string
         interval:
@@ -1694,6 +1696,18 @@ components:
         next_period:
           type: string
           description: The next period that will be booked (`YYYY-MM`).
+        parts:
+          type: array
+          description: What the amount is made of (display only; the cost is split as a whole).
+          items:
+            $ref: '#/components/schemas/FixedCostPart'
+        split:
+          $ref: '#/components/schemas/CostSplit'
+        shares:
+          type: array
+          description: What each current member would pay for one period, as it would be booked now.
+          items:
+            $ref: '#/components/schemas/ExpenseShare'
         created_at:
           type: string
           format: date-time
@@ -1719,7 +1733,7 @@ components:
           type: string
         split_between:
           type: [array, 'null']
-          description: Member ids; null or missing = everyone.
+          description: Member ids; null or missing = everyone. Ignored unless the split mode is equal.
           minItems: 1
           uniqueItems: true
           items:
@@ -1733,6 +1747,83 @@ components:
         active:
           type: boolean
           default: true
+        parts:
+          type: array
+          description: Optional breakdown. When given, amount_cents must be the sum of the parts.
+          maxItems: 12
+          items:
+            $ref: '#/components/schemas/FixedCostPart'
+        split:
+          $ref: '#/components/schemas/CostSplit'
+          description: Missing = equal.
+
+    FixedCostPart:
+      type: object
+      required: [label, amount_cents]
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 60
+        amount_cents:
+          type: integer
+          minimum: 1
+          maximum: 100000000
+
+    CostSplitMode:
+      type: string
+      description: >-
+        equal: split_between share equally. area: equal_share_pct % equally (common rooms), the
+        rest by room_m2 × factor. percent: by fixed percentages (adding up to 100). income: by net
+        income. Shares are rounded to cents by the largest remainder. Members listed who have left
+        drop out and the others share their part.
+      enum: [equal, area, percent, income]
+
+    CostSplit:
+      type: object
+      required: [mode, equal_share_pct, members]
+      properties:
+        mode:
+          $ref: '#/components/schemas/CostSplitMode'
+        equal_share_pct:
+          type: integer
+          minimum: 0
+          maximum: 100
+          default: 50
+          description: Area mode only. The part split equally between everyone listed.
+        members:
+          type: array
+          description: Who shares, with the number their mode needs. Empty for equal.
+          items:
+            $ref: '#/components/schemas/CostSplitMember'
+
+    CostSplitMember:
+      type: object
+      required: [member_id]
+      properties:
+        member_id:
+          type: string
+        room_m2:
+          type: number
+          minimum: 0
+          maximum: 999.9
+          description: Area mode. One decimal.
+        factor:
+          type: number
+          minimum: 0.01
+          maximum: 10
+          default: 1
+          description: Area mode. Weighs a room up or down (balcony, light, own bathroom). Two decimals.
+        percent:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Percent mode. Two decimals.
+        net_income_cents:
+          type: integer
+          minimum: 0
+          maximum: 50000000
+          description: Income mode. Visible to everyone in the flat.
 
     Settlement:
       type: object

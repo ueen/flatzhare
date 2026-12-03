@@ -522,7 +522,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get fixedCostsIntro =>
-      'Miete, Internet und Ähnliches werden jede Periode automatisch als Ausgabe gebucht. Alle teilen sie, auch wer weg ist.';
+      'Miete, Internet und Ähnliches werden jede Periode automatisch als Ausgabe gebucht. Alle teilen sie, auch wenn sie weg sind. Die Miete lässt sich auch nach Zimmergrösse, nach Prozent oder nach Einkommen aufteilen.';
 
   @override
   String get fixedCostsNone => 'Noch keine Fixkosten';
@@ -1118,4 +1118,124 @@ class AppLocalizationsDe extends AppLocalizations {
   String flatmateAdded(String name) {
     return '$name hinzugefügt. Schick den Einladungscode.';
   }
+
+  @override
+  String get fixedCostPartsSum => 'Die Summe der Teile unten';
+
+  @override
+  String get fixedCostPartLabel => 'Teil';
+
+  @override
+  String get fixedCostPartHintFirst => 'z. B. Kaltmiete';
+
+  @override
+  String get fixedCostPartHint => 'z. B. Heizung';
+
+  @override
+  String get fixedCostPartAmount => 'Betrag';
+
+  @override
+  String get fixedCostPartRemove => 'Teil entfernen';
+
+  @override
+  String get fixedCostPartsAdd => 'Aufschlüsseln';
+
+  @override
+  String get fixedCostPartAdd => 'Teil hinzufügen';
+
+  @override
+  String fixedCostYourShare(String amount) {
+    return 'du: $amount';
+  }
+
+  @override
+  String get splitTitle => 'Wie geteilt wird';
+
+  @override
+  String get splitModeEqual => 'Gleich';
+
+  @override
+  String get splitModeArea => 'Nach Zimmergrösse';
+
+  @override
+  String get splitModePercent => 'Nach Prozent';
+
+  @override
+  String get splitModeIncome => 'Nach Einkommen';
+
+  @override
+  String get splitEqualHint => 'Alle zahlen gleich viel.';
+
+  @override
+  String get splitAreaHint =>
+      'Ein Teil wird für Küche, Bad und Flur gleich geteilt. Der Rest richtet sich nach der Grösse der Zimmer.';
+
+  @override
+  String get splitPercentHint =>
+      'Legt die Anteile selbst fest. Zusammen müssen es 100 % sein.';
+
+  @override
+  String get splitIncomeHint =>
+      'Wer mehr verdient, zahlt mehr, im Verhältnis zum Nettoeinkommen.';
+
+  @override
+  String get splitEqualShareLabel => 'Gleich geteilt';
+
+  @override
+  String get splitEqualShareHint =>
+      'Für die Räume, die alle nutzen. Üblich sind 50 %; mit 0 % zählt nur die Zimmergrösse.';
+
+  @override
+  String get splitEqualShareInvalid => '0 bis 100';
+
+  @override
+  String get splitFactorsSwitch => 'Zimmer gewichten';
+
+  @override
+  String get splitFactorsHint =>
+      '1 ist ein normales Zimmer. 1,2 zählt es 20 % grösser (Balkon, eigenes Bad), 0,8 kleiner (dunkel, Dachschräge).';
+
+  @override
+  String get splitRoomLabel => 'Zimmer';
+
+  @override
+  String get splitRoomInvalid => 'Eine Grösse bis 999,9';
+
+  @override
+  String get splitFactorLabel => 'Faktor';
+
+  @override
+  String get splitFactorInvalid => '0,01 bis 10';
+
+  @override
+  String get splitPercentLabel => 'Anteil';
+
+  @override
+  String get splitPercentInvalid =>
+      '0 bis 100, höchstens zwei Nachkommastellen';
+
+  @override
+  String splitPercentSum(String total) {
+    return 'Zusammen: $total %';
+  }
+
+  @override
+  String get splitPercentTotal => 'Die Prozente müssen zusammen 100 ergeben.';
+
+  @override
+  String get splitIncomeLabel => 'Netto pro Monat';
+
+  @override
+  String get splitIncomeInvalid => 'Bis 500.000';
+
+  @override
+  String get splitIncomePrivacy =>
+      'Alle in der WG sehen diese Beträge, und sie liegen auf dem Server. Gerundete Zahlen reichen.';
+
+  @override
+  String get splitLeaveEmpty =>
+      'Ein leeres Feld lässt die Person aus. Wer später einzieht, ist erst dabei, wenn ihr die Person hier eintragt.';
+
+  @override
+  String get splitNobody => 'Trag mindestens eine Person ein.';
 }

@@ -166,6 +166,9 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
     return Scaffold(
       body: RefreshIndicator(onRefresh: _refresh, child: body),
       floatingActionButton: FloatingActionButton(
+        // The tabs stay alive side by side; default hero tags would clash
+        // whenever a route is pushed on top.
+        heroTag: null,
         tooltip: l.todoNew,
         onPressed: _openSheet,
         child: const Icon(Icons.add),

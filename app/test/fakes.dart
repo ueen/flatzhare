@@ -115,6 +115,7 @@ MoneyOverview moneyOverview({
   List<Transfer> transfers = const [],
   List<Expense> expenses = const [],
   List<Settlement> settlements = const [],
+  List<FixedCost> fixedCosts = const [],
 }) => MoneyOverview(
   people: const [
     Person(id: 'me', name: 'Anna', removed: false),
@@ -123,7 +124,7 @@ MoneyOverview moneyOverview({
   balances: balances,
   transfers: transfers,
   expenses: expenses,
-  fixedCosts: const [],
+  fixedCosts: fixedCosts,
   settlements: settlements,
   activity: const [],
 );
@@ -162,6 +163,36 @@ Expense expense(
     version: version,
   );
 }
+
+FixedCost fixedCost(
+  String id,
+  String title,
+  int cents, {
+  String paidBy = 'me',
+  CostSplit split = const CostSplit(
+    mode: CostSplitMode.equal,
+    equalSharePct: 50,
+    members: [],
+  ),
+  List<ExpenseShare> shares = const [],
+  List<FixedCostPart> parts = const [],
+}) => FixedCost(
+  id: id,
+  title: title,
+  amountCents: cents,
+  paidBy: paidBy,
+  splitBetween: null,
+  interval: FixedCostInterval.monthly,
+  startMonth: '2026-11',
+  active: true,
+  nextPeriod: '2026-12',
+  parts: parts,
+  split: split,
+  shares: shares,
+  createdAt: _t,
+  updatedAt: _t,
+  version: 1,
+);
 
 Settlement settlement(String id, String from, String to, int cents) =>
     Settlement(

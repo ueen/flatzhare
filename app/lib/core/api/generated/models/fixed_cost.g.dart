@@ -18,6 +18,13 @@ _FixedCost _$FixedCostFromJson(Map<String, dynamic> json) => _FixedCost(
   startMonth: json['start_month'] as String,
   active: json['active'] as bool,
   nextPeriod: json['next_period'] as String,
+  parts: (json['parts'] as List<dynamic>)
+      .map((e) => FixedCostPart.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  split: CostSplit.fromJson(json['split'] as Map<String, dynamic>),
+  shares: (json['shares'] as List<dynamic>)
+      .map((e) => ExpenseShare.fromJson(e as Map<String, dynamic>))
+      .toList(),
   createdAt: DateTime.parse(json['created_at'] as String),
   updatedAt: DateTime.parse(json['updated_at'] as String),
   version: (json['version'] as num).toInt(),
@@ -34,6 +41,9 @@ Map<String, dynamic> _$FixedCostToJson(_FixedCost instance) =>
       'start_month': instance.startMonth,
       'active': instance.active,
       'next_period': instance.nextPeriod,
+      'parts': instance.parts.map((e) => e.toJson()).toList(),
+      'split': instance.split.toJson(),
+      'shares': instance.shares.map((e) => e.toJson()).toList(),
       'created_at': instance.createdAt.toIso8601String(),
       'updated_at': instance.updatedAt.toIso8601String(),
       'version': instance.version,

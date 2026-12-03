@@ -1203,6 +1203,88 @@ final class ApiTest extends TestCase
         }
     }
 
+    public function testFixedCostSplitByRoomSizeWithParts(): void
+    {
+        [$anna, $a, $b, $c] = self::flatOfThree();
+        $token = $anna['token'];
+        $body = [
+            'title' => 'Rent', 'amount_cents' => 150000, 'paid_by' => $a,
+            'parts' => [['label' => ' Base rent ', 'amount_cents' => 130000], ['label' => 'Utilities', 'amount_cents' => 20000]],
+            'split' => ['mode' => 'area', 'equal_share_pct' => 50, 'members' => [
+                ['member_id' => $a, 'room_m2' => 20, 'factor' => 1],
+                ['member_id' => $b, 'room_m2' => 15.0],
+                ['member_id' => $c, 'room_m2' => 10.0, 'factor' => 1.0],
+            ]],
+        ];
+        $res = self::call('POST', '/v1/fixed-costs', $body, $token);
+        self::assertMatches('FixedCost', $res, 201);
+        self::assertIsArray($res['body']);
+        $rent = $res['body'];
+        self::assertSame('Base rent', $rent['parts'][0]['label']);
+        self::assertSame('area', $rent['split']['mode']);
+        self::assertEquals(1, $rent['split']['members'][1]['factor']);
+        self::assertEqualsCanonicalizing([$a, $b, $c], $rent['split_between']);
+        $byMember = array_column($rent['shares'], 'share_cents', 'member_id');
+        // 250.00 each for the common rooms, 750.00 as 20 : 15 : 10.
+        self::assertSame(58333 + 50000 + 41667, array_sum($byMember));
+        self::assertSame(50000, $byMember[$b]);
+        self::assertEqualsCanonicalizing([58333, 41667], [$byMember[$a], $byMember[$c]]);
+
+        // The booked expense uses the same shares.
+        $m = self::money($token);
+        self::assertSame($byMember, array_column($m['expenses'][0]['shares'], 'share_cents', 'member_id'));
+        self::assertSame($byMember, array_column($m['fixed_costs'][0]['shares'], 'share_cents', 'member_id'));
+
+        // Switch to income, without parts.
+        $body = ['title' => 'Rent', 'amount_cents' => 100000, 'paid_by' => $a, 'split' => ['mode' => 'income', 'equal_share_pct' => 50, 'members' => [
+            ['member_id' => $a, 'net_income_cents' => 300000], ['member_id' => $b, 'net_income_cents' => 100000],
+        ]]];
+        $res = self::call('PUT', '/v1/fixed-costs/' . $rent['id'], $body, $token);
+        self::assertMatches('FixedCost', $res, 200);
+        self::assertIsArray($res['body']);
+        self::assertSame([], $res['body']['parts']);
+        self::assertEqualsCanonicalizing([$a, $b], $res['body']['split_between']);
+        self::assertSame([$a => 75000, $b => 25000], array_intersect_key(array_column($res['body']['shares'], 'share_cents', 'member_id'), [$a => 1, $b => 1]));
+        self::assertCount(2, $res['body']['shares']);
+
+        // And back to equal.
+        $body = ['title' => 'Rent', 'amount_cents' => 90000, 'paid_by' => $a, 'split' => ['mode' => 'equal', 'equal_share_pct' => 50, 'members' => []]];
+        $res = self::call('PUT', '/v1/fixed-costs/' . $rent['id'], $body, $token);
+        self::assertIsArray($res['body']);
+        self::assertSame(['mode' => 'equal', 'equal_share_pct' => 50, 'members' => []], $res['body']['split']);
+        self::assertNull($res['body']['split_between']);
+        self::assertSame([30000, 30000, 30000], array_column($res['body']['shares'], 'share_cents'));
+    }
+
+    public function testFixedCostSplitValidation(): void
+    {
+        [$anna, $a, $b] = self::flatOfThree();
+        $token = $anna['token'];
+        $ok = ['title' => 'Rent', 'amount_cents' => 1000, 'paid_by' => $a];
+        $percent = static fn(float|int $x, float|int $y): array => ['mode' => 'percent', 'equal_share_pct' => 50, 'members' => [
+            ['member_id' => $a, 'percent' => $x], ['member_id' => $b, 'percent' => $y],
+        ]];
+        self::assertSame(201, self::call('POST', '/v1/fixed-costs', $ok + ['split' => $percent(60.5, 39.5)], $token)['status']);
+        $bad = [
+            ['parts' => [['label' => 'A', 'amount_cents' => 600], ['label' => 'B', 'amount_cents' => 300]]],
+            ['parts' => [['label' => '', 'amount_cents' => 1000]]],
+            ['parts' => array_fill(0, 13, ['label' => 'A', 'amount_cents' => 1])],
+            ['split' => ['mode' => 'shares']],
+            ['split' => $percent(60, 30)],
+            ['split' => $percent(60.555, 39.445)],
+            ['split' => ['mode' => 'income', 'members' => []]],
+            ['split' => ['mode' => 'income', 'members' => [['member_id' => $a, 'net_income_cents' => -1]]]],
+            ['split' => ['mode' => 'income', 'members' => [['member_id' => 'nobody', 'net_income_cents' => 1]]]],
+            ['split' => ['mode' => 'area', 'members' => [['member_id' => $a, 'room_m2' => 12.25]]]],
+            ['split' => ['mode' => 'area', 'members' => [['member_id' => $a, 'room_m2' => 12, 'factor' => 0]]]],
+            ['split' => ['mode' => 'area', 'equal_share_pct' => 101, 'members' => [['member_id' => $a, 'room_m2' => 12]]]],
+            ['split' => ['mode' => 'area', 'members' => [['member_id' => $a, 'room_m2' => 12], ['member_id' => $a, 'room_m2' => 3]]]],
+        ];
+        foreach ($bad as $change) {
+            self::assertError(self::call('POST', '/v1/fixed-costs', array_merge($ok, $change), $token), 422, 'validation_failed');
+        }
+    }
+
     public function testMoneyChangesScope(): void
     {
         [$anna, $a] = self::flatOfThree();

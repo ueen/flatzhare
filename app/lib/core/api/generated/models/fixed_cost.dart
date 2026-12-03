@@ -5,7 +5,10 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'cents.dart';
+import 'cost_split.dart';
+import 'expense_share.dart';
 import 'fixed_cost_interval.dart';
+import 'fixed_cost_part.dart';
 
 part 'fixed_cost.freezed.dart';
 part 'fixed_cost.g.dart';
@@ -20,7 +23,7 @@ abstract class FixedCost with _$FixedCost {
     /// The member who pays the landlord / provider.
     @JsonKey(name: 'paid_by') required String paidBy,
 
-    /// Member ids, or null for everyone in the flat (away or not) when the period starts.
+    /// Member ids, or null for everyone in the flat (away or not) when the period starts. With a split mode other than equal, the members the split lists.
     @JsonKey(name: 'split_between') required List<String>? splitBetween,
     required FixedCostInterval interval,
 
@@ -32,6 +35,13 @@ abstract class FixedCost with _$FixedCost {
 
     /// The next period that will be booked (`YYYY-MM`).
     @JsonKey(name: 'next_period') required String nextPeriod,
+
+    /// What the amount is made of (display only; the cost is split as a whole).
+    required List<FixedCostPart> parts,
+    required CostSplit split,
+
+    /// What each current member would pay for one period, as it would be booked now.
+    required List<ExpenseShare> shares,
     @JsonKey(name: 'created_at') required DateTime createdAt,
     @JsonKey(name: 'updated_at') required DateTime updatedAt,
     required int version,

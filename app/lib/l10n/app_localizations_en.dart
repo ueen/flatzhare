@@ -520,7 +520,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fixedCostsIntro =>
-      'Things like rent and internet are booked as an expense automatically every period. Everyone shares them, even while away.';
+      'Things like rent and internet are booked as an expense automatically every period. Everyone shares them, even while away. Rent can also be split by room size, by percentages or by income.';
 
   @override
   String get fixedCostsNone => 'No fixed costs yet';
@@ -1113,4 +1113,123 @@ class AppLocalizationsEn extends AppLocalizations {
   String flatmateAdded(String name) {
     return '$name added. Send them the invitation code.';
   }
+
+  @override
+  String get fixedCostPartsSum => 'The sum of the parts below';
+
+  @override
+  String get fixedCostPartLabel => 'Part';
+
+  @override
+  String get fixedCostPartHintFirst => 'e.g. base rent';
+
+  @override
+  String get fixedCostPartHint => 'e.g. heating';
+
+  @override
+  String get fixedCostPartAmount => 'Amount';
+
+  @override
+  String get fixedCostPartRemove => 'Remove part';
+
+  @override
+  String get fixedCostPartsAdd => 'Break it down';
+
+  @override
+  String get fixedCostPartAdd => 'Add a part';
+
+  @override
+  String fixedCostYourShare(String amount) {
+    return 'you: $amount';
+  }
+
+  @override
+  String get splitTitle => 'How it\'s split';
+
+  @override
+  String get splitModeEqual => 'Equally';
+
+  @override
+  String get splitModeArea => 'By room size';
+
+  @override
+  String get splitModePercent => 'By percent';
+
+  @override
+  String get splitModeIncome => 'By income';
+
+  @override
+  String get splitEqualHint => 'Everyone pays the same.';
+
+  @override
+  String get splitAreaHint =>
+      'Part of it is shared equally for the kitchen, bathroom and hall. The rest goes by the size of each person\'s room.';
+
+  @override
+  String get splitPercentHint =>
+      'Set each person\'s share yourselves. It has to add up to 100 %.';
+
+  @override
+  String get splitIncomeHint =>
+      'Whoever earns more pays more, in proportion to their net income.';
+
+  @override
+  String get splitEqualShareLabel => 'Shared equally';
+
+  @override
+  String get splitEqualShareHint =>
+      'For the rooms everyone uses. 50 % is common; set 0 % to go by room size only.';
+
+  @override
+  String get splitEqualShareInvalid => '0 to 100';
+
+  @override
+  String get splitFactorsSwitch => 'Adjust for the room itself';
+
+  @override
+  String get splitFactorsHint =>
+      '1 is a normal room. 1.2 counts it 20 % bigger (balcony, own bathroom), 0.8 smaller (dark, sloped ceiling).';
+
+  @override
+  String get splitRoomLabel => 'Room';
+
+  @override
+  String get splitRoomInvalid => 'A size up to 999.9';
+
+  @override
+  String get splitFactorLabel => 'Factor';
+
+  @override
+  String get splitFactorInvalid => '0.01 to 10';
+
+  @override
+  String get splitPercentLabel => 'Share';
+
+  @override
+  String get splitPercentInvalid => '0 to 100, two decimals at most';
+
+  @override
+  String splitPercentSum(String total) {
+    return 'Together: $total %';
+  }
+
+  @override
+  String get splitPercentTotal => 'The percentages must add up to 100.';
+
+  @override
+  String get splitIncomeLabel => 'Net income per month';
+
+  @override
+  String get splitIncomeInvalid => 'Up to 500,000';
+
+  @override
+  String get splitIncomePrivacy =>
+      'Everyone in the flat sees these amounts, and they\'re stored on the server. Rounded numbers are fine.';
+
+  @override
+  String get splitLeaveEmpty =>
+      'Leave a field empty to leave that person out. People who join later aren\'t included until you add them here.';
+
+  @override
+  String get splitNobody => 'Fill in at least one person.';
 }

@@ -13,6 +13,7 @@ use function Flatzhare\away_expired;
 use function Flatzhare\cleaning_balances;
 use function Flatzhare\equal_split;
 use function Flatzhare\first_due_on;
+use function Flatzhare\fixed_cost_shares;
 use function Flatzhare\new_code;
 use function Flatzhare\new_token;
 use function Flatzhare\next_due_on;
@@ -26,6 +27,7 @@ use function Flatzhare\task_state;
 use function Flatzhare\todo_sort_ms;
 use function Flatzhare\ms_iso;
 use function Flatzhare\ulid;
+use function Flatzhare\weighted_split;
 use function Flatzhare\weekday_occurs;
 
 use const Flatzhare\WORDS;
@@ -78,6 +80,12 @@ final class UnitTest extends TestCase
     {
         self::assertMatchesRegularExpression('/^[0-9A-HJKMNP-TV-Z]{26}$/', ulid());
         self::assertNotSame(ulid(), ulid());
+        // Ids made one after the other sort in that order, also within one millisecond.
+        $ids = array_map(static fn(): string => ulid(), range(1, 2000));
+        $sorted = $ids;
+        sort($sorted, SORT_STRING);
+        self::assertSame($ids, $sorted);
+        self::assertCount(2000, array_unique($ids));
         self::assertMatchesRegularExpression('/^[A-Za-z0-9_-]{43}$/', new_token());
     }
 
@@ -103,6 +111,59 @@ final class UnitTest extends TestCase
             sort($sorted);
             self::assertLessThanOrEqual(1, $sorted[$n - 1] - $sorted[0]);
         }
+    }
+
+    public function testWeightedSplit(): void
+    {
+        self::assertSame(['a' => 34, 'b' => 33, 'c' => 33], weighted_split(100, ['c' => 1, 'a' => 1, 'b' => 1]));
+        // 75.75 / 25.25: the leftover cent goes to the larger remainder.
+        self::assertSame(['a' => 76, 'b' => 25], weighted_split(101, ['b' => 1, 'a' => 3]));
+        // Equal remainders: the smaller id gets it.
+        self::assertSame(['a' => 2, 'b' => 1], weighted_split(3, ['b' => 1, 'a' => 1]));
+        // All zero: equal.
+        self::assertSame(['a' => 500, 'b' => 500], weighted_split(1000, ['a' => 0, 'b' => 0]));
+        self::assertSame(['a' => 0, 'b' => 1000], weighted_split(1000, ['a' => 0, 'b' => 7]));
+        // The largest amount by the largest weights stays exact.
+        $shares = weighted_split(100_000_000, ['a' => 9_999_000, 'b' => 1, 'c' => 7_777_777]);
+        self::assertSame(100_000_000, array_sum($shares));
+    }
+
+    public function testFixedCostSharesByRoomSize(): void
+    {
+        $split = ['mode' => 'area', 'equal_share_pct' => 50, 'members' => [
+            ['member_id' => 'a', 'room_m2' => 20.0, 'factor' => 1.0],
+            ['member_id' => 'b', 'room_m2' => 15, 'factor' => 1],
+            ['member_id' => 'c', 'room_m2' => 10.0, 'factor' => 1.0],
+        ]];
+        // 1500.00: 750.00 equally (250.00 each), 750.00 as 20:15:10.
+        self::assertSame(['a' => 58333, 'b' => 50000, 'c' => 41667], fixed_cost_shares(150000, ['a', 'b', 'c'], $split, ['a', 'b', 'c']));
+        // All by size.
+        $split['equal_share_pct'] = 0;
+        self::assertSame(['a' => 66667, 'b' => 50000, 'c' => 33333], fixed_cost_shares(150000, null, $split, ['a', 'b', 'c']));
+        // A bright room counts 1.5 times: 30 : 15 : 10.
+        $split['members'][0]['factor'] = 1.5;
+        self::assertSame(['a' => 81818, 'b' => 40909, 'c' => 27273], fixed_cost_shares(150000, null, $split, ['a', 'b', 'c']));
+        // Cleo left: Anna and Ben share it all; a new member not in the split pays nothing.
+        $split['members'][0]['factor'] = 1;
+        self::assertSame(['a' => 85714, 'b' => 64286], fixed_cost_shares(150000, null, $split, ['a', 'b', 'd']));
+        // Nobody listed is left: equal between whoever is.
+        self::assertSame(['d' => 75000, 'e' => 75000], fixed_cost_shares(150000, null, $split, ['d', 'e']));
+    }
+
+    public function testFixedCostSharesByPercentAndIncome(): void
+    {
+        $percent = ['mode' => 'percent', 'equal_share_pct' => 50, 'members' => [
+            ['member_id' => 'a', 'percent' => 33.33], ['member_id' => 'b', 'percent' => 33.33], ['member_id' => 'c', 'percent' => 33.34],
+        ]];
+        self::assertSame(['a' => 3333, 'b' => 3333, 'c' => 3334], fixed_cost_shares(10000, null, $percent, ['a', 'b', 'c']));
+        $income = ['mode' => 'income', 'equal_share_pct' => 50, 'members' => [
+            ['member_id' => 'a', 'net_income_cents' => 300000], ['member_id' => 'b', 'net_income_cents' => 100000],
+            ['member_id' => 'c', 'net_income_cents' => 0],
+        ]];
+        self::assertSame(['a' => 750, 'b' => 250, 'c' => 0], fixed_cost_shares(1000, null, $income, ['a', 'b', 'c']));
+        // Equal: split_between among those still here, or everyone.
+        self::assertSame(['a' => 500, 'c' => 500], fixed_cost_shares(1000, ['a', 'c', 'x'], null, ['a', 'b', 'c']));
+        self::assertSame(['a' => 334, 'b' => 333, 'c' => 333], fixed_cost_shares(1000, ['x'], null, ['a', 'b', 'c']));
     }
 
     public function testSettleUp(): void
