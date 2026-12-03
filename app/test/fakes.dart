@@ -2,6 +2,7 @@ import 'package:flatzhare/core/api/generated/export.dart';
 import 'package:flatzhare/features/cleaning/data/cleaning_repository.dart';
 import 'package:flatzhare/features/flat/data/flat_repository.dart';
 import 'package:flatzhare/features/money/data/money_repository.dart';
+import 'package:flatzhare/features/money/domain/cost_split.dart';
 import 'package:flatzhare/features/sync/application/sync_controller.dart';
 import 'package:flatzhare/features/todos/data/todo_repository.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -116,6 +117,18 @@ MoneyOverview moneyOverview({
   List<Expense> expenses = const [],
   List<Settlement> settlements = const [],
   List<FixedCost> fixedCosts = const [],
+  FixedSplit fixedSplit = const FixedSplit(
+    split: CostSplit(
+      mode: CostSplitMode.equal,
+      totalAreaM2: null,
+      equalSharePct: 50,
+      members: [],
+    ),
+    bufferCents: 0,
+    updatedAt: null,
+    version: 0,
+  ),
+  List<FixedTotal> fixedTotals = const [],
 }) => MoneyOverview(
   people: const [
     Person(id: 'me', name: 'Anna', removed: false),
@@ -125,6 +138,8 @@ MoneyOverview moneyOverview({
   transfers: transfers,
   expenses: expenses,
   fixedCosts: fixedCosts,
+  fixedSplit: fixedSplit,
+  fixedTotals: fixedTotals,
   settlements: settlements,
   activity: const [],
 );
@@ -169,27 +184,19 @@ FixedCost fixedCost(
   String title,
   int cents, {
   String paidBy = 'me',
-  CostSplit split = const CostSplit(
-    mode: CostSplitMode.equal,
-    equalSharePct: 50,
-    members: [],
-  ),
+  bool splitEqually = false,
+  FixedCostInterval interval = FixedCostInterval.monthly,
+  bool active = true,
   List<ExpenseShare> shares = const [],
-  List<FixedCostPart> parts = const [],
-  int bufferCents = 0,
 }) => FixedCost(
   id: id,
   title: title,
   amountCents: cents,
-  bufferCents: bufferCents,
+  interval: interval,
+  monthlyCents: monthlyCents(cents, interval),
   paidBy: paidBy,
-  splitBetween: null,
-  interval: FixedCostInterval.monthly,
-  startMonth: '2026-11',
-  active: true,
-  nextPeriod: '2026-12',
-  parts: parts,
-  split: split,
+  splitEqually: splitEqually,
+  active: active,
   shares: shares,
   createdAt: _t,
   updatedAt: _t,

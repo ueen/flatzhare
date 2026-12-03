@@ -520,25 +520,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fixedCostsIntro =>
-      'Things like rent and internet are booked as an expense automatically every period. Everyone shares them, even while away. Rent can also be split by room size, by percentages or by income.';
+      'Rent, internet and the like. They\'re kept apart from the balances: each month everyone pays their part to whoever pays the bill.';
 
   @override
   String get fixedCostsNone => 'No fixed costs yet';
 
   @override
   String get fixedCostsNoneHint => 'Tap + to add rent or internet.';
-
-  @override
-  String fixedCostsActiveCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count active',
-      one: '1 active',
-      zero: 'All paused',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get fixedCostNew => 'Add fixed cost';
@@ -553,13 +541,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fixedCostAmountLabel => 'Amount per period';
 
   @override
-  String get fixedCostStartMonth => 'First period';
-
-  @override
-  String get fixedCostStartMonthHint =>
-      'Pick a past month to book periods already paid (up to 24).';
-
-  @override
   String get fixedCostPaidBy => 'Who pays the landlord or provider';
 
   @override
@@ -567,28 +548,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'This person gets the others\' shares back.';
 
   @override
-  String get fixedCostEveryone => 'Shared by everyone';
-
-  @override
-  String get fixedCostEveryoneHint => 'Including people who join later.';
-
-  @override
   String get fixedCostActive => 'Active';
 
   @override
-  String get fixedCostActiveHint => 'Booked every period.';
+  String get fixedCostActiveHint => 'Counted every month.';
 
   @override
   String get fixedCostPausedHint =>
-      'Nothing is booked while paused, and the paused periods aren\'t booked later.';
+      'Left out of everyone\'s monthly amount while paused.';
 
   @override
   String get fixedCostPaused => 'paused';
-
-  @override
-  String fixedCostNext(String month) {
-    return 'next in $month';
-  }
 
   @override
   String fixedCostDeleteTitle(String title) {
@@ -597,7 +567,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fixedCostDeleteBody =>
-      'No more periods are booked. Expenses already booked stay.';
+      'It\'s taken out of everyone\'s monthly amount.';
 
   @override
   String get historyServer => 'Automatically';
@@ -1115,35 +1085,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get fixedCostPartsSum => 'The sum of the parts below';
-
-  @override
-  String get fixedCostPartLabel => 'Part';
-
-  @override
-  String get fixedCostPartHintFirst => 'e.g. base rent';
-
-  @override
-  String get fixedCostPartHint => 'e.g. heating';
-
-  @override
-  String get fixedCostPartAmount => 'Amount';
-
-  @override
-  String get fixedCostPartRemove => 'Remove part';
-
-  @override
-  String get fixedCostPartsAdd => 'Break it down';
-
-  @override
-  String get fixedCostPartAdd => 'Add a part';
-
-  @override
-  String fixedCostYourShare(String amount) {
-    return 'you: $amount';
-  }
-
-  @override
   String get splitTitle => 'How it\'s split';
 
   @override
@@ -1243,14 +1184,106 @@ class AppLocalizationsEn extends AppLocalizations {
       'When everyone is set by hand, the shares must add up to the amount.';
 
   @override
-  String get fixedCostBufferLabel => 'Buffer per person';
+  String get fixedCostBufferLabel => 'Buffer per person and month';
 
   @override
   String get fixedCostBufferHint =>
-      'Added to everyone\'s share each period, for example to put money aside for the yearly utilities bill. Leave it empty for none.';
+      'Added for everyone who pays something, for example to put money aside for the yearly utilities bill. Leave it empty for none.';
 
   @override
   String fixedCostBufferEach(String amount) {
     return '+ $amount buffer each';
+  }
+
+  @override
+  String get fixedCostSplitEqually => 'Split equally';
+
+  @override
+  String get fixedCostSplitEquallyHint =>
+      'For utilities or internet: everyone pays the same, whatever the flat\'s split says.';
+
+  @override
+  String get fixedCostSplitEquallyTag => 'split equally';
+
+  @override
+  String get fixedCostsCosts => 'Costs';
+
+  @override
+  String get fixedCostsEachMonth => 'Each month';
+
+  @override
+  String fixedCostsPerMonth(String amount) {
+    return '$amount a month';
+  }
+
+  @override
+  String fixedCostsYouPay(String amount) {
+    return 'You pay $amount a month';
+  }
+
+  @override
+  String fixedCostsTogether(String amount) {
+    return '$amount a month together';
+  }
+
+  @override
+  String fixedTotalPayTo(String amount, String name) {
+    return '$amount to $name';
+  }
+
+  @override
+  String fixedTotalGets(String amount) {
+    return 'gets $amount from the others';
+  }
+
+  @override
+  String fixedTotalBuffer(String amount) {
+    return 'incl. $amount buffer';
+  }
+
+  @override
+  String fixedSplitIntro(String amount) {
+    return 'The costs not marked “split equally” add up to $amount a month. This is how that\'s divided.';
+  }
+
+  @override
+  String fixedSplitEqualPreview(String amount) {
+    return '$amount each a month';
+  }
+
+  @override
+  String get splitCommonByPercent => 'As a percent';
+
+  @override
+  String get splitCommonByArea => 'From flat size';
+
+  @override
+  String get splitCommonHint =>
+      'Kitchen, bathroom and hall are shared equally. Give their part as a percent, or enter the size of the whole flat and it\'s worked out from the rooms.';
+
+  @override
+  String get splitTotalAreaLabel => 'Whole flat';
+
+  @override
+  String get splitTotalAreaInvalid => 'A size up to 9,999.9';
+
+  @override
+  String splitCommonFromArea(String area, String pct) {
+    return 'Common space $area m², so $pct % is shared equally.';
+  }
+
+  @override
+  String splitSummaryCommonPct(String pct) {
+    return '$pct % shared equally';
+  }
+
+  @override
+  String splitSummaryFlatArea(String area) {
+    return 'flat $area m²';
+  }
+
+  @override
+  String historyFixedSplitUpdated(String who) {
+    return '$who changed how fixed costs are split';
   }
 }

@@ -965,7 +965,7 @@ abstract class AppLocalizations {
   /// No description provided for @fixedCostsIntro.
   ///
   /// In en, this message translates to:
-  /// **'Things like rent and internet are booked as an expense automatically every period. Everyone shares them, even while away. Rent can also be split by room size, by percentages or by income.'**
+  /// **'Rent, internet and the like. They\'re kept apart from the balances: each month everyone pays their part to whoever pays the bill.'**
   String get fixedCostsIntro;
 
   /// No description provided for @fixedCostsNone.
@@ -979,12 +979,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap + to add rent or internet.'**
   String get fixedCostsNoneHint;
-
-  /// No description provided for @fixedCostsActiveCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =0{All paused} =1{1 active} other{{count} active}}'**
-  String fixedCostsActiveCount(int count);
 
   /// No description provided for @fixedCostNew.
   ///
@@ -1010,18 +1004,6 @@ abstract class AppLocalizations {
   /// **'Amount per period'**
   String get fixedCostAmountLabel;
 
-  /// No description provided for @fixedCostStartMonth.
-  ///
-  /// In en, this message translates to:
-  /// **'First period'**
-  String get fixedCostStartMonth;
-
-  /// No description provided for @fixedCostStartMonthHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Pick a past month to book periods already paid (up to 24).'**
-  String get fixedCostStartMonthHint;
-
   /// No description provided for @fixedCostPaidBy.
   ///
   /// In en, this message translates to:
@@ -1034,18 +1016,6 @@ abstract class AppLocalizations {
   /// **'This person gets the others\' shares back.'**
   String get fixedCostPaidByHint;
 
-  /// No description provided for @fixedCostEveryone.
-  ///
-  /// In en, this message translates to:
-  /// **'Shared by everyone'**
-  String get fixedCostEveryone;
-
-  /// No description provided for @fixedCostEveryoneHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Including people who join later.'**
-  String get fixedCostEveryoneHint;
-
   /// No description provided for @fixedCostActive.
   ///
   /// In en, this message translates to:
@@ -1055,13 +1025,13 @@ abstract class AppLocalizations {
   /// No description provided for @fixedCostActiveHint.
   ///
   /// In en, this message translates to:
-  /// **'Booked every period.'**
+  /// **'Counted every month.'**
   String get fixedCostActiveHint;
 
   /// No description provided for @fixedCostPausedHint.
   ///
   /// In en, this message translates to:
-  /// **'Nothing is booked while paused, and the paused periods aren\'t booked later.'**
+  /// **'Left out of everyone\'s monthly amount while paused.'**
   String get fixedCostPausedHint;
 
   /// No description provided for @fixedCostPaused.
@@ -1069,12 +1039,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'paused'**
   String get fixedCostPaused;
-
-  /// No description provided for @fixedCostNext.
-  ///
-  /// In en, this message translates to:
-  /// **'next in {month}'**
-  String fixedCostNext(String month);
 
   /// No description provided for @fixedCostDeleteTitle.
   ///
@@ -1085,7 +1049,7 @@ abstract class AppLocalizations {
   /// No description provided for @fixedCostDeleteBody.
   ///
   /// In en, this message translates to:
-  /// **'No more periods are booked. Expenses already booked stay.'**
+  /// **'It\'s taken out of everyone\'s monthly amount.'**
   String get fixedCostDeleteBody;
 
   /// No description provided for @historyServer.
@@ -1877,60 +1841,6 @@ abstract class AppLocalizations {
   /// **'{name} added. Send them the invitation code.'**
   String flatmateAdded(String name);
 
-  /// No description provided for @fixedCostPartsSum.
-  ///
-  /// In en, this message translates to:
-  /// **'The sum of the parts below'**
-  String get fixedCostPartsSum;
-
-  /// No description provided for @fixedCostPartLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Part'**
-  String get fixedCostPartLabel;
-
-  /// No description provided for @fixedCostPartHintFirst.
-  ///
-  /// In en, this message translates to:
-  /// **'e.g. base rent'**
-  String get fixedCostPartHintFirst;
-
-  /// No description provided for @fixedCostPartHint.
-  ///
-  /// In en, this message translates to:
-  /// **'e.g. heating'**
-  String get fixedCostPartHint;
-
-  /// No description provided for @fixedCostPartAmount.
-  ///
-  /// In en, this message translates to:
-  /// **'Amount'**
-  String get fixedCostPartAmount;
-
-  /// No description provided for @fixedCostPartRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove part'**
-  String get fixedCostPartRemove;
-
-  /// No description provided for @fixedCostPartsAdd.
-  ///
-  /// In en, this message translates to:
-  /// **'Break it down'**
-  String get fixedCostPartsAdd;
-
-  /// No description provided for @fixedCostPartAdd.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a part'**
-  String get fixedCostPartAdd;
-
-  /// No description provided for @fixedCostYourShare.
-  ///
-  /// In en, this message translates to:
-  /// **'you: {amount}'**
-  String fixedCostYourShare(String amount);
-
   /// No description provided for @splitTitle.
   ///
   /// In en, this message translates to:
@@ -2108,13 +2018,13 @@ abstract class AppLocalizations {
   /// No description provided for @fixedCostBufferLabel.
   ///
   /// In en, this message translates to:
-  /// **'Buffer per person'**
+  /// **'Buffer per person and month'**
   String get fixedCostBufferLabel;
 
   /// No description provided for @fixedCostBufferHint.
   ///
   /// In en, this message translates to:
-  /// **'Added to everyone\'s share each period, for example to put money aside for the yearly utilities bill. Leave it empty for none.'**
+  /// **'Added for everyone who pays something, for example to put money aside for the yearly utilities bill. Leave it empty for none.'**
   String get fixedCostBufferHint;
 
   /// No description provided for @fixedCostBufferEach.
@@ -2122,6 +2032,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'+ {amount} buffer each'**
   String fixedCostBufferEach(String amount);
+
+  /// No description provided for @fixedCostSplitEqually.
+  ///
+  /// In en, this message translates to:
+  /// **'Split equally'**
+  String get fixedCostSplitEqually;
+
+  /// No description provided for @fixedCostSplitEquallyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For utilities or internet: everyone pays the same, whatever the flat\'s split says.'**
+  String get fixedCostSplitEquallyHint;
+
+  /// No description provided for @fixedCostSplitEquallyTag.
+  ///
+  /// In en, this message translates to:
+  /// **'split equally'**
+  String get fixedCostSplitEquallyTag;
+
+  /// No description provided for @fixedCostsCosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Costs'**
+  String get fixedCostsCosts;
+
+  /// No description provided for @fixedCostsEachMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Each month'**
+  String get fixedCostsEachMonth;
+
+  /// No description provided for @fixedCostsPerMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} a month'**
+  String fixedCostsPerMonth(String amount);
+
+  /// No description provided for @fixedCostsYouPay.
+  ///
+  /// In en, this message translates to:
+  /// **'You pay {amount} a month'**
+  String fixedCostsYouPay(String amount);
+
+  /// No description provided for @fixedCostsTogether.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} a month together'**
+  String fixedCostsTogether(String amount);
+
+  /// No description provided for @fixedTotalPayTo.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} to {name}'**
+  String fixedTotalPayTo(String amount, String name);
+
+  /// No description provided for @fixedTotalGets.
+  ///
+  /// In en, this message translates to:
+  /// **'gets {amount} from the others'**
+  String fixedTotalGets(String amount);
+
+  /// No description provided for @fixedTotalBuffer.
+  ///
+  /// In en, this message translates to:
+  /// **'incl. {amount} buffer'**
+  String fixedTotalBuffer(String amount);
+
+  /// No description provided for @fixedSplitIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The costs not marked “split equally” add up to {amount} a month. This is how that\'s divided.'**
+  String fixedSplitIntro(String amount);
+
+  /// No description provided for @fixedSplitEqualPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} each a month'**
+  String fixedSplitEqualPreview(String amount);
+
+  /// No description provided for @splitCommonByPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'As a percent'**
+  String get splitCommonByPercent;
+
+  /// No description provided for @splitCommonByArea.
+  ///
+  /// In en, this message translates to:
+  /// **'From flat size'**
+  String get splitCommonByArea;
+
+  /// No description provided for @splitCommonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Kitchen, bathroom and hall are shared equally. Give their part as a percent, or enter the size of the whole flat and it\'s worked out from the rooms.'**
+  String get splitCommonHint;
+
+  /// No description provided for @splitTotalAreaLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole flat'**
+  String get splitTotalAreaLabel;
+
+  /// No description provided for @splitTotalAreaInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'A size up to 9,999.9'**
+  String get splitTotalAreaInvalid;
+
+  /// No description provided for @splitCommonFromArea.
+  ///
+  /// In en, this message translates to:
+  /// **'Common space {area} m², so {pct} % is shared equally.'**
+  String splitCommonFromArea(String area, String pct);
+
+  /// No description provided for @splitSummaryCommonPct.
+  ///
+  /// In en, this message translates to:
+  /// **'{pct} % shared equally'**
+  String splitSummaryCommonPct(String pct);
+
+  /// No description provided for @splitSummaryFlatArea.
+  ///
+  /// In en, this message translates to:
+  /// **'flat {area} m²'**
+  String splitSummaryFlatArea(String area);
+
+  /// No description provided for @historyFixedSplitUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} changed how fixed costs are split'**
+  String historyFixedSplitUpdated(String who);
 }
 
 class _AppLocalizationsDelegate

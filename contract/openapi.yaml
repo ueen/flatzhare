@@ -635,9 +635,9 @@ paths:
       operationId: createFixedCost
       summary: Add a fixed cost (rent, internet, …)
       description: |
-        The server books one expense per period, from `start_month` (at most 24 periods back)
-        up to the current period. Fixed costs are shared by everyone in the flat, away or not,
-        unless `split_between` names the members.
+        Fixed costs are not booked as expenses and don't change balances. The flat-wide split
+        (`PUT /fixed-split`) divides all active costs together, except costs with
+        `split_equally`, which everyone in the flat (away or not) shares equally.
       requestBody:
         required: true
         content:
@@ -658,12 +658,44 @@ paths:
         '426':
           $ref: '#/components/responses/UpdateRequired'
 
+  /fixed-split:
+    put:
+      tags: [money]
+      operationId: putFixedSplit
+      summary: Set how the flat splits its fixed costs
+      description: |
+        One split for the whole flat. It divides the monthly sum of all active fixed costs that
+        are not `split_equally`. Send `If-Match: 0` when `fixed_split.version` is 0 (never set).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FixedSplitRequest'
+      responses:
+        '200':
+          description: The new split.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FixedSplit'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
   /fixed-costs/{fixedCostId}:
     put:
       tags: [money]
       operationId: updateFixedCost
       summary: Edit, pause or resume a fixed cost
-      description: Replaces the fixed cost. Changes apply to periods that are not booked yet.
+      description: Replaces the fixed cost.
       parameters:
         - $ref: '#/components/parameters/FixedCostId'
         - $ref: '#/components/parameters/IfMatch'
@@ -694,7 +726,7 @@ paths:
       tags: [money]
       operationId: deleteFixedCost
       summary: Delete a fixed cost
-      description: No more periods are booked. Expenses booked so far stay.
+      description: Soft delete; it stays in the money history.
       parameters:
         - $ref: '#/components/parameters/FixedCostId'
         - $ref: '#/components/parameters/IfMatch'
@@ -1666,7 +1698,7 @@ components:
 
     FixedCost:
       type: object
-      required: [id, title, amount_cents, paid_by, split_between, interval, start_month, active, next_period, parts, split, buffer_cents, shares, created_at, updated_at, version]
+      required: [id, title, amount_cents, interval, monthly_cents, paid_by, split_equally, active, shares, created_at, updated_at, version]
       properties:
         id:
           type: string
@@ -1674,41 +1706,23 @@ components:
           type: string
         amount_cents:
           $ref: '#/components/schemas/Cents'
+        interval:
+          $ref: '#/components/schemas/FixedCostInterval'
+        monthly_cents:
+          type: integer
+          description: amount_cents per month (quarterly ÷ 3, yearly ÷ 12, rounded to cents).
         paid_by:
           type: string
           description: The member who pays the landlord / provider.
-        split_between:
-          type: [array, 'null']
-          description: >-
-            Member ids, or null for everyone in the flat (away or not) when the period starts.
-            With a split mode other than equal, the members the split lists.
-          items:
-            type: string
-        interval:
-          $ref: '#/components/schemas/FixedCostInterval'
-        start_month:
-          type: string
-          description: The first period (`YYYY-MM`).
-          example: 2026-11
+        split_equally:
+          type: boolean
+          description: Shared equally by everyone in the flat instead of by the flat's split (e.g. utilities).
         active:
           type: boolean
-          description: Paused fixed costs book nothing.
-        next_period:
-          type: string
-          description: The next period that will be booked (`YYYY-MM`).
-        parts:
-          type: array
-          description: What the amount is made of (display only; the cost is split as a whole).
-          items:
-            $ref: '#/components/schemas/FixedCostPart'
-        split:
-          $ref: '#/components/schemas/CostSplit'
-        buffer_cents:
-          type: integer
-          description: Added to every share each period; the booked expense is amount_cents plus all buffers.
+          description: Paused fixed costs count for nobody.
         shares:
           type: array
-          description: What each current member would pay for one period (buffer included), as it would be booked now.
+          description: What each current member pays of it per month. Empty when paused.
           items:
             $ref: '#/components/schemas/ExpenseShare'
         created_at:
@@ -1734,64 +1748,84 @@ components:
           maximum: 100000000
         paid_by:
           type: string
-        split_between:
-          type: [array, 'null']
-          description: Member ids; null or missing = everyone. Ignored unless the split mode is equal.
-          minItems: 1
-          uniqueItems: true
-          items:
-            type: string
         interval:
           $ref: '#/components/schemas/FixedCostInterval'
-        start_month:
-          type: string
-          description: Default the current month.
-          pattern: '^\d{4}-\d{2}$'
+        split_equally:
+          type: boolean
+          default: false
         active:
           type: boolean
           default: true
-        parts:
-          type: array
-          description: Optional breakdown. When given, amount_cents must be the sum of the parts.
-          maxItems: 12
-          items:
-            $ref: '#/components/schemas/FixedCostPart'
+
+    FixedSplit:
+      type: object
+      required: [split, buffer_cents, updated_at, version]
+      properties:
         split:
           $ref: '#/components/schemas/CostSplit'
-          description: Missing = equal.
+        buffer_cents:
+          type: integer
+          description: Per person and month, on top of their fixed costs (only for those who pay something).
+        updated_at:
+          type: [string, 'null']
+          format: date-time
+        version:
+          type: integer
+          description: 0 while the flat has never set a split (then it is equal).
+
+    FixedSplitRequest:
+      type: object
+      required: [split]
+      properties:
+        split:
+          $ref: '#/components/schemas/CostSplit'
         buffer_cents:
           type: integer
           minimum: 0
           maximum: 1000000
           default: 0
-          description: Added to every share each period, e.g. towards a utilities top-up later.
 
-    FixedCostPart:
+    FixedTotal:
       type: object
-      required: [label, amount_cents]
+      description: One person's fixed costs per month, and whom to pay.
+      required: [member_id, total_cents, buffer_cents, pay_to]
       properties:
-        label:
+        member_id:
           type: string
-          minLength: 1
-          maxLength: 60
+        total_cents:
+          type: integer
+          description: Their shares of all active fixed costs plus the buffer.
+        buffer_cents:
+          type: integer
+        pay_to:
+          type: array
+          description: The members who pay the providers, and how much to give them. Without themselves.
+          items:
+            $ref: '#/components/schemas/PayTo'
+
+    PayTo:
+      type: object
+      required: [member_id, amount_cents]
+      properties:
+        member_id:
+          type: string
         amount_cents:
           type: integer
-          minimum: 1
-          maximum: 100000000
 
     CostSplitMode:
       type: string
       description: >-
-        equal: split_between share equally. area: members set by hand (amount_cents or percent of
-        the whole amount) keep that share; of the rest, equal_share_pct % is split equally (common
-        rooms) between the others and the remainder by room_m2. percent: by fixed percentages
+        equal: everyone shares equally. area: members set by hand (amount_cents or percent of
+        the whole amount) keep that share; of the rest, the common space is split equally between
+        the others and the remainder by room_m2. The common space is (total_area_m2 − all rooms) ÷
+        total_area_m2 when total_area_m2 is set, else equal_share_pct %. percent: by fixed percentages
         (adding up to 100). income: by net income. Shares are rounded to cents by the largest remainder. Members listed who have left
         drop out and the others share their part.
       enum: [equal, area, percent, income]
 
     CostSplit:
       type: object
-      required: [mode, equal_share_pct, members]
+      required: [mode, equal_share_pct, total_area_m2, members]
       properties:
         mode:
           $ref: '#/components/schemas/CostSplitMode'
@@ -1800,7 +1834,14 @@ components:
           minimum: 0
           maximum: 100
           default: 50
-          description: Area mode only. The part split equally between everyone listed.
+          description: Area mode only. The part split equally between everyone listed (the common space).
+        total_area_m2:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 9999.9
+          description: >-
+            Area mode only, optional. The whole flat in m² (one decimal); when set, the common space
+            is worked out from it instead of equal_share_pct. Not smaller than all rooms together.
         members:
           type: array
           description: Who shares, with the number their mode needs. Empty for equal.
@@ -1915,6 +1956,7 @@ components:
         - fixed_cost_created
         - fixed_cost_updated
         - fixed_cost_deleted
+        - fixed_split_updated
         - settlement_created
         - settlement_deleted
 
@@ -1949,7 +1991,7 @@ components:
 
     MoneyOverview:
       type: object
-      required: [people, balances, transfers, expenses, fixed_costs, settlements, activity]
+      required: [people, balances, transfers, expenses, fixed_costs, fixed_split, fixed_totals, settlements, activity]
       properties:
         people:
           type: array
@@ -1971,8 +2013,16 @@ components:
             $ref: '#/components/schemas/Expense'
         fixed_costs:
           type: array
+          description: Oldest first. Not part of balances.
           items:
             $ref: '#/components/schemas/FixedCost'
+        fixed_split:
+          $ref: '#/components/schemas/FixedSplit'
+        fixed_totals:
+          type: array
+          description: Per current member, in member order.
+          items:
+            $ref: '#/components/schemas/FixedTotal'
         settlements:
           type: array
           description: Newest first.

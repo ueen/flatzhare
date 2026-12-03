@@ -27,8 +27,20 @@ class CostSplitDraft extends ChangeNotifier {
 
   final CostSplit? _initial;
   final equalShare = TextEditingController();
+
+  /// The whole flat in m², when the common space comes from the flat size.
+  final totalArea = TextEditingController();
   final _fields = <(SplitField, String), TextEditingController>{};
   bool _filled = false;
+
+  /// Area mode: whether the common space comes from the flat's total area
+  /// rather than a percent.
+  bool get useTotalArea => _useTotalArea;
+  late bool _useTotalArea = _initial?.totalAreaM2 != null;
+  set useTotalArea(bool value) {
+    _useTotalArea = value;
+    notifyListeners();
+  }
 
   CostSplitMode get mode => _mode;
   CostSplitMode _mode;
@@ -71,6 +83,7 @@ class CostSplitDraft extends ChangeNotifier {
     final split = _initial;
     equalShare.text = '${split?.equalSharePct ?? 50}';
     equalShare.addListener(notifyListeners);
+    totalArea.addListener(notifyListeners);
     if (split == null) return;
     final locale = Localizations.localeOf(context).toString();
     String decimal(num v) =>
@@ -78,6 +91,7 @@ class CostSplitDraft extends ChangeNotifier {
             .format(v)
             .replaceAll(RegExp(r'[^\d.,]'), '')
             .replaceFirst(RegExp(r'[.,]?0+$'), '');
+    if (split.totalAreaM2 case final v?) totalArea.text = decimal(v);
     final area = split.mode == CostSplitMode.area;
     for (final m in split.members) {
       final id = m.memberId;
@@ -104,6 +118,7 @@ class CostSplitDraft extends ChangeNotifier {
   @override
   void dispose() {
     equalShare.dispose();
+    totalArea.dispose();
     for (final c in _fields.values) {
       c.dispose();
     }
@@ -124,17 +139,30 @@ class CostSplitDraft extends ChangeNotifier {
     final errors = <(SplitField, String), String>{};
     if (_mode == CostSplitMode.equal) {
       return const SplitCheck(
-        split: CostSplit(mode: CostSplitMode.equal, members: []),
+        split: CostSplit(
+          mode: CostSplitMode.equal,
+          totalAreaM2: null,
+          members: [],
+        ),
       );
     }
-    var equalPct = 50;
+    var equalPct = _initial?.equalSharePct ?? 50;
+    num? total;
     String? equalShareError;
+    String? totalAreaError;
     if (_mode == CostSplitMode.area) {
       final pct = parseDecimal(equalShare.text, decimals: 0);
-      if (pct == null || pct > 100) {
-        equalShareError = l.splitEqualShareInvalid;
-      } else {
+      if (pct != null && pct <= 100) {
         equalPct = pct.toInt();
+      } else if (!_useTotalArea) {
+        equalShareError = l.splitEqualShareInvalid;
+      }
+      if (_useTotalArea) {
+        total = parseDecimal(totalArea.text, decimals: 1);
+        if (total == null || total <= 0 || total > maxFlatAreaM2) {
+          totalAreaError = l.splitTotalAreaInvalid;
+          total = null;
+        }
       }
     }
 
@@ -222,15 +250,22 @@ class CostSplitDraft extends ChangeNotifier {
         errors.isEmpty &&
         error == null &&
         handSetError == null &&
-        equalShareError == null;
+        equalShareError == null &&
+        totalAreaError == null;
     return SplitCheck(
       split: ok
-          ? CostSplit(mode: _mode, equalSharePct: equalPct, members: members)
+          ? CostSplit(
+              mode: _mode,
+              equalSharePct: equalPct,
+              totalAreaM2: total,
+              members: members,
+            )
           : null,
       // A sum that's still off is only an error on save; before that the
       // running total says enough.
       fieldErrors: errors,
       equalShareError: equalShareError,
+      totalAreaError: totalAreaError,
       error: error ?? handSetError,
       errorNow: handSetError != null,
       percentTotal: basisPoints,
@@ -272,6 +307,7 @@ class SplitCheck {
     this.split,
     this.fieldErrors = const {},
     this.equalShareError,
+    this.totalAreaError,
     this.error,
     this.errorNow = false,
     this.percentTotal = 0,
@@ -280,6 +316,7 @@ class SplitCheck {
   final CostSplit? split;
   final Map<(SplitField, String), String> fieldErrors;
   final String? equalShareError;
+  final String? totalAreaError;
   final String? error;
 
   /// Whether [error] shows right away rather than only after a save attempt.
@@ -291,8 +328,9 @@ class SplitCheck {
 
 /// Picks the mode and asks for each member's number. [names] maps the flat's
 /// current members (in display order) to their names. [shares] is the
-/// preview without the buffer; [bufferCents] is added where a total shows.
-/// [amountCents] lets area mode show each share as a percent.
+/// preview without the buffer; [bufferCents] is added where a total shows,
+/// for those who pay something. [amountCents] lets area mode show each share
+/// as a percent.
 class CostSplitEditor extends StatelessWidget {
   const CostSplitEditor({
     super.key,
@@ -301,7 +339,7 @@ class CostSplitEditor extends StatelessWidget {
     required this.names,
     required this.shares,
     required this.showErrors,
-    required this.equalPicker,
+    this.equalPicker,
     this.amountCents,
     this.bufferCents = 0,
   });
@@ -314,8 +352,8 @@ class CostSplitEditor extends StatelessWidget {
   final int? amountCents;
   final int bufferCents;
 
-  /// The "Shared by everyone" switch and chips of equal mode.
-  final Widget equalPicker;
+  /// Shown under the hint in equal mode, e.g. what everyone pays.
+  final Widget? equalPicker;
 
   @override
   Widget build(BuildContext context) {
@@ -371,12 +409,12 @@ class CostSplitEditor extends StatelessWidget {
     );
 
     Widget shareText(int? share) => Text(
-      share == null ? '' : amountText(context, share + bufferCents),
+      share == null
+          ? ''
+          : amountText(context, share + (share > 0 ? bufferCents : 0)),
       textAlign: TextAlign.end,
       style: theme.textTheme.bodyLarge?.copyWith(
-        color: share == 0 && bufferCents == 0
-            ? theme.colorScheme.onSurfaceVariant
-            : null,
+        color: share == 0 ? theme.colorScheme.onSurfaceVariant : null,
       ),
     );
 
@@ -484,8 +522,6 @@ class CostSplitEditor extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l.splitTitle, style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -506,38 +542,14 @@ class CostSplitEditor extends StatelessWidget {
           _ => l.splitEqualHint,
         }, style: muted),
         if (mode == CostSplitMode.equal) ...[
-          const SizedBox(height: 4),
-          equalPicker,
+          if (equalPicker case final picker?) ...[
+            const SizedBox(height: 8),
+            picker,
+          ],
         ] else ...[
           if (mode == CostSplitMode.area) ...[
-            const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 120,
-                  child: TextField(
-                    controller: draft.equalShare,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: InputDecoration(
-                      isDense: true,
-                      labelText: l.splitEqualShareLabel,
-                      suffixText: '%',
-                      errorText: check.equalShareError,
-                      errorMaxLines: 2,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(l.splitEqualShareHint, style: muted),
-                  ),
-                ),
-              ],
-            ),
+            const SizedBox(height: 16),
+            _CommonSpace(draft: draft, check: check),
             const SizedBox(height: 12),
             Text(l.splitHandSetHint, style: muted),
           ],
@@ -594,3 +606,107 @@ String splitModeText(AppLocalizations l, CostSplitMode mode) => switch (mode) {
   CostSplitMode.income => l.splitModeIncome,
   _ => l.splitModeEqual,
 };
+
+/// Area mode: the common space shared equally, as a percent or worked out
+/// from the size of the whole flat.
+class _CommonSpace extends StatelessWidget {
+  const _CommonSpace({required this.draft, required this.check});
+
+  final CostSplitDraft draft;
+  final SplitCheck check;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final locale = Localizations.localeOf(context).toString();
+    final byArea = draft.useTotalArea;
+    final split = check.split;
+    String? computed;
+    if (byArea && split != null && split.totalAreaM2 != null) {
+      final (common, of) = commonSpace(split);
+      computed = l.splitCommonFromArea(
+        NumberFormat.decimalPatternDigits(
+          locale: locale,
+          decimalDigits: 1,
+        ).format(common / 10).replaceFirst(RegExp(r'[.,]0$'), ''),
+        NumberFormat.decimalPatternDigits(
+          locale: locale,
+          decimalDigits: 0,
+        ).format(common * 100 / of),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l.splitCommonHint, style: muted),
+        const SizedBox(height: 8),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: SegmentedButton<bool>(
+            segments: [
+              ButtonSegment(value: false, label: Text(l.splitCommonByPercent)),
+              ButtonSegment(value: true, label: Text(l.splitCommonByArea)),
+            ],
+            selected: {byArea},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) => draft.useTotalArea = s.first,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 140,
+              child: byArea
+                  ? TextField(
+                      key: const ValueKey('totalArea'),
+                      controller: draft.totalArea,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
+                      ],
+                      decoration: InputDecoration(
+                        isDense: true,
+                        labelText: l.splitTotalAreaLabel,
+                        suffixText: 'm²',
+                        errorText: check.totalAreaError,
+                        errorMaxLines: 2,
+                      ),
+                    )
+                  : TextField(
+                      key: const ValueKey('equalShare'),
+                      controller: draft.equalShare,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: InputDecoration(
+                        isDense: true,
+                        labelText: l.splitEqualShareLabel,
+                        suffixText: '%',
+                        errorText: check.equalShareError,
+                        errorMaxLines: 2,
+                      ),
+                    ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  byArea ? computed ?? '' : l.splitEqualShareHint,
+                  style: muted,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}

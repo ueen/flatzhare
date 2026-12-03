@@ -8,7 +8,7 @@ import '../../../core/api/generated/export.dart';
 import '../../../core/db/app_database.dart';
 
 /// Money: the server owns the numbers (shares, balances, the settle-up
-/// suggestion, booked fixed costs), so the app keeps the whole overview it
+/// suggestion, what everyone pays for fixed costs), so the app keeps the whole overview it
 /// returns as one cached JSON blob and refetches it after every change.
 /// Every error comes out as an [ApiException].
 class MoneyRepository {
@@ -103,6 +103,19 @@ class MoneyRepository {
     () => _api.money.deleteFixedCost(
       fixedCostId: cost.id,
       ifMatch: '${cost.version}',
+    ),
+  );
+
+  /// Sets how the flat splits its fixed costs. [before] is the current split
+  /// (version 0 when the flat never set one).
+  Future<FixedSplit> saveFixedSplit(
+    FixedSplit before,
+    CostSplit split,
+    int bufferCents,
+  ) => _change(
+    () => _api.money.putFixedSplit(
+      ifMatch: '${before.version}',
+      body: FixedSplitRequest(split: split, bufferCents: bufferCents),
     ),
   );
 

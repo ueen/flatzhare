@@ -584,6 +584,32 @@ function migrations(): array
             // utilities top-up later); the booked expense is the amount plus all buffers.
             'ALTER TABLE fixed_costs ADD COLUMN buffer_cents INTEGER NOT NULL DEFAULT 0',
         ],
+        10 => [
+            // Fixed costs are no longer booked as expenses: the money page only settles one-off
+            // expenses, and the fixed costs screen shows what everyone pays per month and to whom.
+            // One split per flat divides all fixed costs that aren't shared equally. The latest
+            // cost's split and buffer become the flat's, costs without one are shared equally, and
+            // the bookings made so far are deleted (soft, they stay in the history).
+            // fixed_costs.split_between, start_month, resume_from, parts, split and buffer_cents
+            // are no longer used.
+            'CREATE TABLE fixed_splits (
+                flat_id VARCHAR(26) NOT NULL PRIMARY KEY,
+                split TEXT NULL,
+                buffer_cents INTEGER NOT NULL DEFAULT 0,
+                updated_at VARCHAR(20) NOT NULL,
+                version INTEGER NOT NULL DEFAULT 1,
+                FOREIGN KEY (flat_id) REFERENCES flats (id)
+            ) {opts}',
+            'ALTER TABLE fixed_costs ADD COLUMN split_equally INTEGER NOT NULL DEFAULT 0',
+            'INSERT INTO fixed_splits (flat_id, split, buffer_cents, updated_at)
+             SELECT f.flat_id, f.split, f.buffer_cents, f.updated_at FROM fixed_costs f
+             WHERE f.id = (SELECT MAX(g.id) FROM fixed_costs g
+                 WHERE g.flat_id = f.flat_id AND g.deleted_at IS NULL AND (g.split IS NOT NULL OR g.buffer_cents > 0))',
+            'UPDATE fixed_costs SET split_equally = 1
+             WHERE split IS NULL AND flat_id IN (SELECT flat_id FROM fixed_splits)',
+            'UPDATE expenses SET deleted_at = updated_at, version = version + 1
+             WHERE fixed_cost_id IS NOT NULL AND deleted_at IS NULL',
+        ],
     ];
 }
 
@@ -1428,7 +1454,6 @@ function get_changes(Ctx $ctx): Response
     }
     expire_away($ctx, $flatId);
     purge_done_todos($ctx, $flatId);
-    book_fixed_costs($ctx, $flatId);
     refresh_cleaning($ctx, $flatId);
 
     $cursor = as_int($ctx->db->one('SELECT rev FROM flats WHERE id = ?', [$flatId])['rev'] ?? 0);
@@ -1685,7 +1710,6 @@ function delete_todo(Ctx $ctx, array $params): Response
 // ---------------------------------------------------------------------------- money: pure rules
 
 const MAX_CENTS = 100_000_000;
-const FIXED_COST_BACKFILL = 24;
 const MONEY_ACTIVITY = 100;
 /** @var array<string, int> */
 const INTERVAL_MONTHS = ['monthly' => 1, 'quarterly' => 3, 'yearly' => 12];
@@ -1717,8 +1741,8 @@ function equal_split(int $amount, array $ids): array
 
 /** How a fixed cost can be split. */
 const SPLIT_MODES = ['equal', 'area', 'percent', 'income'];
-const MAX_FIXED_COST_PARTS = 12;
 const MAX_ROOM_M2 = 999.9;
+const MAX_FLAT_AREA_M2 = 9999.9;
 /** Net income per member, in cents. Bounded so amount × weight stays exact in JavaScript too. */
 const MAX_INCOME_CENTS = 50_000_000;
 /** The largest buffer per person and period (10,000.00). */
@@ -1765,56 +1789,39 @@ function decimal_units(mixed $value, int $scale): int
 }
 
 /**
- * One period's shares of a fixed cost, among the $current members only. Members listed in the
- * split who have left drop out and the rest share their part; if nobody listed is left, everyone
- * shares equally.
+ * Shares of $amount among the $current members by a flat's split (as stored, see body_split).
+ * Members the split lists who have left drop out and the rest share their part; if nobody listed is
+ * left, everyone shares equally. Shares always add up to $amount exactly.
  *
- * - equal: $splitBetween (null = everyone) share equally.
+ * - equal (or null): everyone equally.
  * - area: members set by hand keep their share: a fixed amount_cents, or a percent of the whole
- *   amount. What's left goes to the others: equal_share_pct % of it equally (common rooms), the
- *   rest by room m². If everyone is set by hand, a leftover (someone listed has left) is shared in
- *   proportion to their shares.
+ *   amount. Of what's left, the common space share goes equally to the others and the rest by
+ *   room m². The common space share is (total_area_m2 − all listed rooms) ÷ total_area_m2 when the
+ *   flat's total area is given, else equal_share_pct %. If everyone is set by hand, a leftover
+ *   (someone listed has left) is shared in proportion to their shares.
  * - percent: by the agreed percentages.
  * - income: by net income.
  *
- * $bufferCents is then added to every share.
- *
- * @param list<string>|null $splitBetween
- * @param array<string, mixed>|null $split as stored (see body_split)
- * @param list<string> $current
- * @return array<string, int>
- */
-function fixed_cost_shares(int $amount, ?array $splitBetween, ?array $split, array $current, int $bufferCents = 0): array
-{
-    $shares = base_cost_shares($amount, $splitBetween, $split, $current);
-    foreach ($shares as $id => $cents) {
-        $shares[$id] = $cents + $bufferCents;
-    }
-
-    return $shares;
-}
-
-/**
- * fixed_cost_shares without the buffer: always adds up to $amount exactly.
- *
- * @param list<string>|null $splitBetween
  * @param array<string, mixed>|null $split
  * @param list<string> $current
  * @return array<string, int>
  */
-function base_cost_shares(int $amount, ?array $splitBetween, ?array $split, array $current): array
+function split_shares(int $amount, ?array $split, array $current): array
 {
     $mode = $split === null ? 'equal' : as_string($split['mode'] ?? 'equal');
     if ($mode === 'equal' || $split === null) {
-        $ids = array_values(array_intersect($splitBetween ?? $current, $current));
-
-        return equal_split($amount, $ids === [] ? $current : $ids);
+        return equal_split($amount, $current);
     }
     $listed = [];
+    $allRooms = 0;
     $members = $split['members'] ?? [];
     foreach (is_array($members) ? $members : [] as $m) {
-        $id = is_array($m) ? as_string($m['member_id'] ?? '') : '';
-        if (is_array($m) && in_array($id, $current, true)) {
+        if (!is_array($m)) {
+            continue;
+        }
+        $id = as_string($m['member_id'] ?? '');
+        $allRooms += decimal_units($m['room_m2'] ?? 0, 10);
+        if (in_array($id, $current, true)) {
             $listed[$id] = $m;
         }
     }
@@ -1822,7 +1829,10 @@ function base_cost_shares(int $amount, ?array $splitBetween, ?array $split, arra
         return equal_split($amount, $current);
     }
     if ($mode === 'area') {
-        return area_shares($amount, $listed, as_int($split['equal_share_pct'] ?? 50));
+        $total = decimal_units($split['total_area_m2'] ?? null, 10);
+        [$common, $of] = $total > 0 ? [max(0, $total - $allRooms), $total] : [as_int($split['equal_share_pct'] ?? 50), 100];
+
+        return area_shares($amount, $listed, $common, $of);
     }
 
     return weighted_split($amount, array_map(
@@ -1832,12 +1842,13 @@ function base_cost_shares(int $amount, ?array $splitBetween, ?array $split, arra
 }
 
 /**
- * The area split (see fixed_cost_shares) of the listed current members, keyed by id.
+ * The area split (see split_shares) of the listed current members, keyed by id. $common ÷ $of of
+ * what's left after the shares set by hand is the common space, shared equally.
  *
  * @param array<string, array<string, mixed>> $listed
  * @return array<string, int>
  */
-function area_shares(int $amount, array $listed, int $equalSharePct): array
+function area_shares(int $amount, array $listed, int $common, int $of): array
 {
     $fixed = [];
     $percent = [];
@@ -1854,7 +1865,7 @@ function area_shares(int $amount, array $listed, int $equalSharePct): array
     }
     $left = $amount - array_sum($fixed);
     if ($left < 0) {
-        // Only possible if the amount changed without the split being checked again.
+        // The shares set by hand are more than the costs (they went down since): in proportion.
         return weighted_split($amount, $fixed) + array_fill_keys(array_map(strval(...), array_keys($percent + $rooms)), 0);
     }
     $shares = $fixed;
@@ -1873,7 +1884,8 @@ function area_shares(int $amount, array $listed, int $equalSharePct): array
 
         return $shares;
     }
-    $equalPart = intdiv($left * $equalSharePct + 50, 100);
+    // Rounded half up: $left × $common ÷ $of.
+    $equalPart = $of > 0 ? intdiv(2 * $left * $common + $of, 2 * $of) : 0;
     $shares += equal_split($equalPart, array_map(strval(...), array_keys($rooms)));
     foreach (weighted_split($left - $equalPart, $rooms) as $id => $cents) {
         $shares[$id] += $cents;
@@ -1883,6 +1895,79 @@ function area_shares(int $amount, array $listed, int $equalSharePct): array
     return $shares;
 }
 
+/** A fixed cost per month: a quarterly or yearly amount divided, rounded half up to the cent. */
+function monthly_cents(int $amount, int $intervalMonths): int
+{
+    return intdiv(2 * $amount + $intervalMonths, 2 * max(1, $intervalMonths));
+}
+
+/**
+ * What everyone pays per month for the fixed costs, and to whom. Fixed costs are not booked as
+ * expenses; this is the standing arrangement.
+ *
+ * Every active cost counts with its monthly amount. Costs marked split_equally (utilities, internet)
+ * are shared equally by all current members. The others add up to one pool that the flat's split
+ * divides. Each person's pool share is then spread over the pool costs one cost at a time, so every
+ * cost's shares add up to its monthly amount and every person's to their pool share. The buffer is
+ * per person on top and goes to the people they pay, in proportion.
+ *
+ * @param list<array<string, mixed>> $costs fixed_costs rows, active and not deleted
+ * @param array<string, mixed>|null $split
+ * @param list<string> $current in display order
+ * @return array{shares: array<string, array<string, int>>, totals: list<array{member_id: string, total_cents: int, buffer_cents: int, pay_to: list<array{member_id: string, amount_cents: int}>}>}
+ */
+function fixed_cost_plan(array $costs, ?array $split, int $bufferCents, array $current): array
+{
+    $shares = [];
+    $pool = [];
+    foreach ($costs as $cost) {
+        $id = as_string($cost['id']);
+        $monthly = monthly_cents(as_int($cost['amount_cents']), as_int($cost['interval_months']));
+        if (as_bool($cost['split_equally'])) {
+            $shares[$id] = equal_split($monthly, $current);
+        } else {
+            $pool[$id] = $monthly;
+        }
+    }
+    ksort($pool, SORT_STRING);
+    $quota = split_shares(array_sum($pool), $split, $current);
+    foreach ($pool as $id => $monthly) {
+        // Never more than anyone's remaining quota, and the last cost takes exactly what's left.
+        $part = weighted_split($monthly, $quota);
+        foreach ($part as $member => $cents) {
+            $quota[$member] -= $cents;
+        }
+        $shares[(string) $id] = $part;
+    }
+
+    $owed = [];
+    foreach ($costs as $cost) {
+        $payer = as_string($cost['paid_by']);
+        foreach ($shares[as_string($cost['id'])] ?? [] as $member => $cents) {
+            $owed[$member][$payer] = ($owed[$member][$payer] ?? 0) + $cents;
+        }
+    }
+    $totals = [];
+    foreach ($current as $member) {
+        $toPayers = $owed[$member] ?? [];
+        $buffer = array_sum($toPayers) > 0 ? $bufferCents : 0;
+        if ($buffer > 0) {
+            foreach (weighted_split($buffer, $toPayers) as $payer => $cents) {
+                $toPayers[$payer] += $cents;
+            }
+        }
+        ksort($toPayers, SORT_STRING);
+        $payTo = [];
+        foreach ($toPayers as $payer => $cents) {
+            if ((string) $payer !== $member && $cents > 0) {
+                $payTo[] = ['member_id' => (string) $payer, 'amount_cents' => $cents];
+            }
+        }
+        $totals[] = ['member_id' => $member, 'total_cents' => array_sum($toPayers), 'buffer_cents' => $buffer, 'pay_to' => $payTo];
+    }
+
+    return ['shares' => $shares, 'totals' => $totals];
+}
 /**
  * The fewest-transfers suggestion: the largest debtor pays the largest creditor, repeat.
  * Ties go to the smaller id, so the answer is stable.
@@ -1930,49 +2015,6 @@ function settle_up(array $balances): array
     return $transfers;
 }
 
-function month_index(string $month): int
-{
-    return (int) substr($month, 0, 4) * 12 + (int) substr($month, 5, 2) - 1;
-}
-
-function month_key(int $index): string
-{
-    return sprintf('%04d-%02d', intdiv($index, 12), $index % 12 + 1);
-}
-
-/**
- * The periods of a fixed cost that have started by $currentMonth (at most the last $max).
- *
- * @return list<string>
- */
-function period_keys(string $startMonth, int $intervalMonths, string $currentMonth, int $max = FIXED_COST_BACKFILL): array
-{
-    $start = month_index($startMonth);
-    $current = month_index($currentMonth);
-    if ($intervalMonths < 1 || $current < $start) {
-        return [];
-    }
-    $last = $start + intdiv($current - $start, $intervalMonths) * $intervalMonths;
-    $keys = [];
-    for ($i = $last; $i >= $start && count($keys) < $max; $i -= $intervalMonths) {
-        $keys[] = month_key($i);
-    }
-
-    return array_reverse($keys);
-}
-
-/** The first period of a fixed cost that starts after $currentMonth. */
-function next_period(string $startMonth, int $intervalMonths, string $currentMonth): string
-{
-    $start = month_index($startMonth);
-    $current = month_index($currentMonth);
-    if ($current < $start) {
-        return $startMonth;
-    }
-
-    return month_key($start + (intdiv($current - $start, $intervalMonths) + 1) * $intervalMonths);
-}
-
 // ---------------------------------------------------------------------------- money: validation
 
 /** @param array<string, mixed> $body */
@@ -1981,20 +2023,6 @@ function body_cents(array $body, string $field): int
     $value = $body[$field] ?? null;
     if (!is_int($value) || $value < 1 || $value > MAX_CENTS) {
         throw invalid($field, "$field must be a whole number of cents from 1 to " . MAX_CENTS . '.');
-    }
-
-    return $value;
-}
-
-/** @param array<string, mixed> $body */
-function body_month(array $body, string $field, string $default): string
-{
-    $value = $body[$field] ?? null;
-    if ($value === null) {
-        return $default;
-    }
-    if (!is_string($value) || preg_match('/^(\d{4})-(\d{2})$/', $value, $m) !== 1 || (int) $m[2] < 1 || (int) $m[2] > 12 || (int) $m[1] < 2000) {
-        throw invalid($field, "$field must be a month (YYYY-MM).");
     }
 
     return $value;
@@ -2100,41 +2128,12 @@ function body_decimal(mixed $value, string $field, float $min, float $max, int $
 }
 
 /**
- * The parts of a fixed cost (display only): a list of {label, amount_cents}, [] when missing.
- *
- * @param array<string, mixed> $body
- * @return list<array{label: string, amount_cents: int}>
- */
-function body_parts(array $body, string $field): array
-{
-    $value = $body[$field] ?? null;
-    if ($value === null) {
-        return [];
-    }
-    if (!is_array($value) || !array_is_list($value) || count($value) > MAX_FIXED_COST_PARTS) {
-        throw invalid($field, "$field must be a list of at most " . MAX_FIXED_COST_PARTS . ' parts.');
-    }
-    $parts = [];
-    foreach ($value as $part) {
-        if (!is_array($part)) {
-            throw invalid($field, "$field must be a list of {label, amount_cents}.");
-        }
-        $parts[] = [
-            'label' => (string) body_name($part, 'label', 60, true),
-            'amount_cents' => body_cents($part, 'amount_cents'),
-        ];
-    }
-
-    return $parts;
-}
-
-/**
- * How a fixed cost is split, normalised for storage, or null for an equal split. Members must be
+ * How the flat splits its fixed costs, normalised for storage, or null for an equal split. Members must be
  * current members (or $alsoAllowed); only the numbers the mode needs are kept.
  *
  * @param array<string, mixed> $body
  * @param list<string> $alsoAllowed
- * @return array{mode: string, equal_share_pct: int, members: list<array<string, mixed>>}|null
+ * @return array{mode: string, equal_share_pct: int, total_area_m2: float|null, members: list<array<string, mixed>>}|null
  */
 function body_split(Ctx $ctx, array $body, string $field, array $alsoAllowed = []): ?array
 {
@@ -2150,8 +2149,12 @@ function body_split(Ctx $ctx, array $body, string $field, array $alsoAllowed = [
         return null;
     }
     $pct = 50;
+    $total = null;
     if ($mode === 'area') {
         $pct = body_int($value, 'equal_share_pct', 0, 100, 50);
+        if (($value['total_area_m2'] ?? null) !== null) {
+            $total = body_decimal($value['total_area_m2'], 'total_area_m2', 0, MAX_FLAT_AREA_M2, 10);
+        }
     }
     $raw = $value['members'] ?? null;
     if (!is_array($raw) || !array_is_list($raw) || $raw === []) {
@@ -2189,8 +2192,11 @@ function body_split(Ctx $ctx, array $body, string $field, array $alsoAllowed = [
     if ($mode === 'percent' && $basisPoints !== 10_000) {
         throw invalid($field, 'The percentages must add up to 100.');
     }
+    if ($total !== null && decimal_units($total, 10) < array_sum(array_map(static fn(array $m): int => decimal_units($m['room_m2'] ?? 0, 10), $members))) {
+        throw invalid($field, "The flat can't be smaller than the rooms together.");
+    }
 
-    return ['mode' => $mode, 'equal_share_pct' => $pct, 'members' => $members];
+    return ['mode' => $mode, 'equal_share_pct' => $pct, 'total_area_m2' => $total, 'members' => $members];
 }
 
 /**
@@ -2278,28 +2284,22 @@ function decode_json_object(mixed $json): ?array
 
 /**
  * @param array<string, mixed> $row
- * @param list<string> $current ids of the current members, for the share preview
+ * @param array<string, int> $shares this cost's monthly shares (none while paused)
  * @return array<string, mixed>
  */
-function fixed_cost_json(array $row, string $currentMonth, array $current): array
+function fixed_cost_json(array $row, array $shares): array
 {
     $interval = as_int($row['interval_months']);
-    $split = decode_json_object($row['split']);
-    $shares = fixed_cost_shares(as_int($row['amount_cents']), decode_ids($row['split_between']), $split, $current, as_int($row['buffer_cents']));
 
     return [
         'id' => as_string($row['id']),
         'title' => as_string($row['title']),
         'amount_cents' => as_int($row['amount_cents']),
-        'buffer_cents' => as_int($row['buffer_cents']),
-        'paid_by' => as_string($row['paid_by']),
-        'split_between' => decode_ids($row['split_between']),
         'interval' => (string) array_search($interval, INTERVAL_MONTHS, true),
-        'start_month' => as_string($row['start_month']),
+        'monthly_cents' => monthly_cents(as_int($row['amount_cents']), $interval),
+        'paid_by' => as_string($row['paid_by']),
+        'split_equally' => as_bool($row['split_equally']),
         'active' => as_bool($row['active']),
-        'next_period' => next_period(as_string($row['start_month']), $interval, $currentMonth),
-        'parts' => array_values(decode_json_object($row['parts']) ?? []),
-        'split' => $split ?? ['mode' => 'equal', 'equal_share_pct' => 50, 'members' => []],
         'shares' => array_map(
             static fn(string $id): array => ['member_id' => $id, 'share_cents' => $shares[$id]],
             array_map(strval(...), array_keys($shares)),
@@ -2310,6 +2310,23 @@ function fixed_cost_json(array $row, string $currentMonth, array $current): arra
     ];
 }
 
+/**
+ * The flat's split of its fixed costs; version 0 while nobody has set one (equal, no buffer).
+ *
+ * @param array<string, mixed>|null $row a fixed_splits row
+ * @return array<string, mixed>
+ */
+function fixed_split_json(?array $row): array
+{
+    $split = $row === null ? null : decode_json_object($row['split']);
+
+    return [
+        'split' => $split ?? ['mode' => 'equal', 'equal_share_pct' => 50, 'total_area_m2' => null, 'members' => []],
+        'buffer_cents' => $row === null ? 0 : as_int($row['buffer_cents']),
+        'updated_at' => $row === null ? null : as_string($row['updated_at']),
+        'version' => $row === null ? 0 : as_int($row['version']),
+    ];
+}
 /**
  * @param array<string, mixed> $row
  * @return array<string, mixed>
@@ -2412,72 +2429,12 @@ function soft_delete(Ctx $ctx, string $table, array $row, string $action, string
     });
 }
 
-/**
- * Books one expense per started period of every active fixed cost (up to FIXED_COST_BACKFILL
- * back, and never periods skipped while it was paused). A unique index makes concurrent
- * bookings of the same period harmless.
- */
-function book_fixed_costs(Ctx $ctx, string $flatId): void
-{
-    $currentMonth = substr($ctx->today(), 0, 7);
-    $costs = $ctx->db->all('SELECT * FROM fixed_costs WHERE flat_id = ? AND active = 1 AND deleted_at IS NULL', [$flatId]);
-    $booked = 0;
-    foreach ($costs as $cost) {
-        $costId = as_string($cost['id']);
-        $periods = period_keys(as_string($cost['start_month']), as_int($cost['interval_months']), $currentMonth);
-        $resumeFrom = $cost['resume_from'] === null ? null : as_string($cost['resume_from']);
-        $done = array_map(
-            static fn(array $r): string => as_string($r['period']),
-            $ctx->db->all('SELECT period FROM expenses WHERE fixed_cost_id = ?', [$costId]),
-        );
-        foreach ($periods as $period) {
-            if (in_array($period, $done, true) || ($resumeFrom !== null && $period < $resumeFrom)) {
-                continue;
-            }
-            $current = array_map(strval(...), array_keys(flat_member_ids($ctx)));
-            $shares = fixed_cost_shares(
-                as_int($cost['amount_cents']),
-                decode_ids($cost['split_between']),
-                decode_json_object($cost['split']),
-                $current,
-                as_int($cost['buffer_cents']),
-            );
-            // The booked amount includes everyone's buffer.
-            $amount = array_sum($shares);
-            try {
-                $ctx->db->tx(static function () use ($ctx, $flatId, $cost, $costId, $period, $shares, $amount): void {
-                    $id = ulid();
-                    $now = now_iso();
-                    $ctx->db->run(
-                        'INSERT INTO expenses (id, flat_id, title, amount_cents, paid_by, spent_on, fixed_cost_id, period, created_by, created_at, updated_at)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)',
-                        [$id, $flatId, as_string($cost['title']), $amount, as_string($cost['paid_by']), $period . '-01', $costId, $period, $now, $now],
-                    );
-                    insert_shares($ctx->db, $id, $shares);
-                    audit($ctx->db, $flatId, null, 'expense.book', 'expense', $id, ['title' => $cost['title'], 'amount_cents' => $amount]);
-                });
-                ++$booked;
-            } catch (PDOException $e) {
-                if ((string) $e->getCode() !== '23000') {
-                    throw $e;
-                }
-                // Someone else booked this period at the same moment.
-            }
-        }
-    }
-    if ($booked > 0) {
-        $ctx->db->tx(static fn() => touch($ctx->db, $flatId, 'money'));
-    }
-}
-
 // ---------------------------------------------------------------------------- money: handlers
 
 function get_money(Ctx $ctx): Response
 {
     $flatId = $ctx->flatId();
-    book_fixed_costs($ctx, $flatId);
     $db = $ctx->db;
-    $currentMonth = substr($ctx->today(), 0, 7);
 
     $members = $db->all('SELECT * FROM members WHERE flat_id = ? ORDER BY joined_at, id', [$flatId]);
     $expenses = $db->all('SELECT * FROM expenses WHERE flat_id = ? AND deleted_at IS NULL ORDER BY spent_on DESC, created_at DESC, id DESC', [$flatId]);
@@ -2486,9 +2443,9 @@ function get_money(Ctx $ctx): Response
         [$flatId],
     );
     $settlements = $db->all('SELECT * FROM settlements WHERE flat_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC', [$flatId]);
-    $fixedCosts = $db->all('SELECT * FROM fixed_costs WHERE flat_id = ? AND deleted_at IS NULL ORDER BY created_at, id', [$flatId]);
+    $fixed = fixed_cost_state($ctx);
     $activity = $db->all(
-        "SELECT * FROM audit_log WHERE flat_id = ? AND entity IN ('expense', 'fixed_cost', 'settlement') ORDER BY created_at DESC, id DESC LIMIT " . MONEY_ACTIVITY,
+        "SELECT * FROM audit_log WHERE flat_id = ? AND entity IN ('expense', 'fixed_cost', 'fixed_split', 'settlement') ORDER BY created_at DESC, id DESC LIMIT " . MONEY_ACTIVITY,
         [$flatId],
     );
 
@@ -2541,9 +2498,11 @@ function get_money(Ctx $ctx): Response
             $expenses,
         ),
         'fixed_costs' => array_map(
-            static fn(array $f): array => fixed_cost_json($f, $currentMonth, array_keys($current)),
-            $fixedCosts,
+            static fn(array $f): array => fixed_cost_json($f, $fixed['plan']['shares'][as_string($f['id'])] ?? []),
+            $fixed['costs'],
         ),
+        'fixed_split' => fixed_split_json($fixed['split']),
+        'fixed_totals' => $fixed['plan']['totals'],
         'settlements' => array_map(settlement_json(...), $settlements),
         'activity' => array_map(money_event_json(...), $activity),
     ]);
@@ -2631,41 +2590,21 @@ function delete_expense(Ctx $ctx, array $params): Response
 }
 
 /**
- * The validated fields of a FixedCostRequest, JSON columns already encoded. With a split mode
- * other than equal, split_between is the members the split lists.
+ * The validated fields of a FixedCostRequest.
  *
  * @param array<string, mixed>|null $existing
- * @return array{title: string, amount: int, buffer: int, paid_by: string, split_between: string|null, parts: string|null, split: string|null, mode: string, interval: int, start_month: string, active: bool}
+ * @return array{title: string, amount: int, paid_by: string, equally: bool, interval: int, active: bool}
  */
 function fixed_cost_input(Ctx $ctx, ?array $existing): array
 {
     $body = $ctx->req->json();
-    $onRecord = $existing === null ? [] : (decode_ids($existing['split_between']) ?? []);
-    $amount = body_cents($body, 'amount_cents');
-    $parts = body_parts($body, 'parts');
-    if ($parts !== [] && array_sum(array_column($parts, 'amount_cents')) !== $amount) {
-        throw invalid('amount_cents', 'amount_cents must be the sum of the parts.');
-    }
-    $split = body_split($ctx, $body, 'split', $onRecord);
-    if ($split !== null && $split['mode'] === 'area') {
-        check_hand_set_shares($amount, $split['members']);
-    }
-    $between = $split === null
-        ? body_members($ctx, $body, 'split_between', $onRecord)
-        : array_column($split['members'], 'member_id');
-    $json = static fn(?array $v): ?string => $v === null || $v === [] ? null : json_encode($v, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
 
     return [
         'title' => (string) body_name($body, 'title', 120, true),
-        'amount' => $amount,
-        'buffer' => body_int($body, 'buffer_cents', 0, MAX_BUFFER_CENTS, 0),
+        'amount' => body_cents($body, 'amount_cents'),
         'paid_by' => body_payer($ctx, $body, 'paid_by', $existing === null ? [] : [as_string($existing['paid_by'])]),
-        'split_between' => $json($between),
-        'parts' => $json($parts),
-        'split' => $json($split),
-        'mode' => $split['mode'] ?? 'equal',
+        'equally' => body_bool($body, 'split_equally', false),
         'interval' => INTERVAL_MONTHS[body_interval($body, 'interval')],
-        'start_month' => body_month($body, 'start_month', substr($ctx->today(), 0, 7)),
         'active' => body_bool($body, 'active', true),
     ];
 }
@@ -2692,21 +2631,44 @@ function check_hand_set_shares(int $amount, array $members): void
     }
     $handSet = $fixed + intdiv($amount * $basisPoints + 5_000, 10_000);
     if ($handSet > $amount) {
-        throw invalid('split', 'The shares set by hand are more than the amount.');
+        throw invalid('split', 'The shares set by hand are more than the fixed costs.');
     }
     if (!$byRoom && $handSet !== $amount) {
-        throw invalid('split', 'When everyone is set by hand, the shares must add up to the amount.');
+        throw invalid('split', 'When everyone is set by hand, the shares must add up to the fixed costs.');
     }
+}
+
+/**
+ * The fixed costs of the flat (not deleted), its split row and the monthly plan.
+ *
+ * @return array{costs: list<array<string, mixed>>, split: array<string, mixed>|null, plan: array{shares: array<string, array<string, int>>, totals: list<array<string, mixed>>}}
+ */
+function fixed_cost_state(Ctx $ctx): array
+{
+    $flatId = $ctx->flatId();
+    $costs = $ctx->db->all('SELECT * FROM fixed_costs WHERE flat_id = ? AND deleted_at IS NULL ORDER BY created_at, id', [$flatId]);
+    $split = $ctx->db->one('SELECT * FROM fixed_splits WHERE flat_id = ?', [$flatId]);
+    $current = array_map(
+        static fn(array $m): string => as_string($m['id']),
+        $ctx->db->all('SELECT id FROM members WHERE flat_id = ? AND removed_at IS NULL ORDER BY joined_at, id', [$flatId]),
+    );
+    $active = array_values(array_filter($costs, static fn(array $c): bool => as_bool($c['active'])));
+    $plan = fixed_cost_plan(
+        $active,
+        $split === null ? null : decode_json_object($split['split']),
+        $split === null ? 0 : as_int($split['buffer_cents']),
+        $current,
+    );
+
+    return ['costs' => $costs, 'split' => $split, 'plan' => $plan];
 }
 
 /** @return array<string, mixed> */
 function load_fixed_cost(Ctx $ctx, string $id): array
 {
-    return fixed_cost_json(
-        find_money_row($ctx, 'fixed_costs', $id, 'Fixed cost'),
-        substr($ctx->today(), 0, 7),
-        array_map(strval(...), array_keys(flat_member_ids($ctx))),
-    );
+    $row = find_money_row($ctx, 'fixed_costs', $id, 'Fixed cost');
+
+    return fixed_cost_json($row, fixed_cost_state($ctx)['plan']['shares'][$id] ?? []);
 }
 
 function create_fixed_cost(Ctx $ctx): Response
@@ -2716,19 +2678,18 @@ function create_fixed_cost(Ctx $ctx): Response
     $ctx->db->tx(static function () use ($ctx, $id, $in): void {
         $now = now_iso();
         $ctx->db->run(
-            'INSERT INTO fixed_costs (id, flat_id, title, amount_cents, buffer_cents, paid_by, split_between, parts, split, interval_months, start_month, active, created_by, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO fixed_costs (id, flat_id, title, amount_cents, paid_by, split_equally, interval_months, start_month, active, created_by, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [
-                $id, $ctx->flatId(), $in['title'], $in['amount'], $in['buffer'], $in['paid_by'], $in['split_between'], $in['parts'], $in['split'],
-                $in['interval'], $in['start_month'], $in['active'] ? 1 : 0, $ctx->memberId(), $now, $now,
+                $id, $ctx->flatId(), $in['title'], $in['amount'], $in['paid_by'], $in['equally'] ? 1 : 0,
+                $in['interval'], substr($ctx->today(), 0, 7), $in['active'] ? 1 : 0, $ctx->memberId(), $now, $now,
             ],
         );
         audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'fixed_cost.create', 'fixed_cost', $id, [
-            'title' => $in['title'], 'amount_cents' => $in['amount'], 'split' => $in['mode'],
+            'title' => $in['title'], 'amount_cents' => $in['amount'],
         ]);
         touch($ctx->db, $ctx->flatId(), 'money');
     });
-    book_fixed_costs($ctx, $ctx->flatId());
 
     return new Response(201, load_fixed_cost($ctx, $id));
 }
@@ -2740,18 +2701,14 @@ function update_fixed_cost(Ctx $ctx, array $params): Response
     check_if_match($ctx->req, $cost['version']);
     $in = fixed_cost_input($ctx, $cost);
     $id = as_string($cost['id']);
-    // Resuming a paused fixed cost does not book the periods it was paused for.
-    $resumeFrom = !as_bool($cost['active']) && $in['active'] ? substr($ctx->today(), 0, 7) : $cost['resume_from'];
 
-    $ctx->db->tx(static function () use ($ctx, $cost, $id, $in, $resumeFrom): void {
+    $ctx->db->tx(static function () use ($ctx, $cost, $id, $in): void {
         $changed = $ctx->db->run(
-            'UPDATE fixed_costs SET title = ?, amount_cents = ?, buffer_cents = ?, paid_by = ?, split_between = ?, parts = ?, split = ?, interval_months = ?,
-                start_month = ?, active = ?, resume_from = ?, updated_at = ?, version = version + 1
+            'UPDATE fixed_costs SET title = ?, amount_cents = ?, paid_by = ?, split_equally = ?, interval_months = ?, active = ?, updated_at = ?, version = version + 1
              WHERE id = ? AND version = ? AND deleted_at IS NULL',
             [
-                $in['title'], $in['amount'], $in['buffer'], $in['paid_by'], $in['split_between'], $in['parts'], $in['split'],
-                $in['interval'], $in['start_month'], $in['active'] ? 1 : 0,
-                $resumeFrom === null ? null : as_string($resumeFrom), now_iso(), $id, as_int($cost['version']),
+                $in['title'], $in['amount'], $in['paid_by'], $in['equally'] ? 1 : 0, $in['interval'], $in['active'] ? 1 : 0,
+                now_iso(), $id, as_int($cost['version']),
             ],
         );
         if ($changed === 0) {
@@ -2759,11 +2716,9 @@ function update_fixed_cost(Ctx $ctx, array $params): Response
         }
         audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'fixed_cost.update', 'fixed_cost', $id, [
             'title' => $in['title'], 'amount_cents' => $in['amount'], 'previous_amount_cents' => as_int($cost['amount_cents']),
-            'split' => $in['mode'],
         ]);
         touch($ctx->db, $ctx->flatId(), 'money');
     });
-    book_fixed_costs($ctx, $ctx->flatId());
 
     return new Response(200, load_fixed_cost($ctx, $id));
 }
@@ -2779,6 +2734,64 @@ function delete_fixed_cost(Ctx $ctx, array $params): Response
     return new Response(204);
 }
 
+/** Sets how the flat splits its fixed costs (all but those split equally), and the buffer. */
+function put_fixed_split(Ctx $ctx): Response
+{
+    $state = fixed_cost_state($ctx);
+    $row = $state['split'];
+    check_if_match($ctx->req, $row['version'] ?? 0);
+    $body = $ctx->req->json();
+    $onRecord = [];
+    foreach ((decode_json_object($row['split'] ?? null) ?? [])['members'] ?? [] as $m) {
+        if (is_array($m)) {
+            $onRecord[] = as_string($m['member_id'] ?? '');
+        }
+    }
+    if (!is_array($body['split'] ?? null)) {
+        throw invalid('split', 'split is required.');
+    }
+    $split = body_split($ctx, $body, 'split', $onRecord);
+    $pool = 0;
+    foreach ($state['costs'] as $cost) {
+        if (as_bool($cost['active']) && !as_bool($cost['split_equally'])) {
+            $pool += monthly_cents(as_int($cost['amount_cents']), as_int($cost['interval_months']));
+        }
+    }
+    // Amounts set by hand are checked against the costs there are now; without any, they can't be.
+    if ($split !== null && $split['mode'] === 'area' && $pool > 0) {
+        check_hand_set_shares($pool, $split['members']);
+    }
+    $buffer = body_int($body, 'buffer_cents', 0, MAX_BUFFER_CENTS, 0);
+    $json = $split === null ? null : json_encode($split, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+
+    $ctx->db->tx(static function () use ($ctx, $row, $json, $buffer, $split): void {
+        $now = now_iso();
+        if ($row === null) {
+            try {
+                $ctx->db->run(
+                    'INSERT INTO fixed_splits (flat_id, split, buffer_cents, updated_at) VALUES (?, ?, ?, ?)',
+                    [$ctx->flatId(), $json, $buffer, $now],
+                );
+            } catch (PDOException $e) {
+                throw (string) $e->getCode() === '23000' ? conflict() : $e;
+            }
+        } else {
+            $changed = $ctx->db->run(
+                'UPDATE fixed_splits SET split = ?, buffer_cents = ?, updated_at = ?, version = version + 1 WHERE flat_id = ? AND version = ?',
+                [$json, $buffer, $now, $ctx->flatId(), as_int($row['version'])],
+            );
+            if ($changed === 0) {
+                throw conflict();
+            }
+        }
+        audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'fixed_split.update', 'fixed_split', null, [
+            'split' => $split['mode'] ?? 'equal', 'buffer_cents' => $buffer,
+        ]);
+        touch($ctx->db, $ctx->flatId(), 'money');
+    });
+
+    return new Response(200, fixed_split_json($ctx->db->one('SELECT * FROM fixed_splits WHERE flat_id = ?', [$ctx->flatId()])));
+}
 function create_settlement(Ctx $ctx): Response
 {
     $body = $ctx->req->json();
@@ -3925,6 +3938,7 @@ function routes(): array
         ['POST', '#^/v1/fixed-costs$#', create_fixed_cost(...), true],
         ['PUT', '#^/v1/fixed-costs/(?<fixedCostId>[0-9A-Za-z]{26})$#', update_fixed_cost(...), true],
         ['DELETE', '#^/v1/fixed-costs/(?<fixedCostId>[0-9A-Za-z]{26})$#', delete_fixed_cost(...), true],
+        ['PUT', '#^/v1/fixed-split$#', put_fixed_split(...), true],
         ['POST', '#^/v1/settlements$#', create_settlement(...), true],
         ['DELETE', '#^/v1/settlements/(?<settlementId>[0-9A-Za-z]{26})$#', delete_settlement(...), true],
         ['GET', '#^/v1/cleaning$#', get_cleaning(...), true],

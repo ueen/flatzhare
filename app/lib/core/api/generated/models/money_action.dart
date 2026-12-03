@@ -20,6 +20,8 @@ enum MoneyAction {
   fixedCostUpdated('fixed_cost_updated'),
   @JsonValue('fixed_cost_deleted')
   fixedCostDeleted('fixed_cost_deleted'),
+  @JsonValue('fixed_split_updated')
+  fixedSplitUpdated('fixed_split_updated'),
   @JsonValue('settlement_created')
   settlementCreated('settlement_created'),
   @JsonValue('settlement_deleted')

@@ -339,39 +339,19 @@
   },
   "settleDone": "Payment recorded",
   "fixedCostsTitle": "Fixed costs",
-  "fixedCostsIntro": "Things like rent and internet are booked as an expense automatically every period. Everyone shares them, even while away. Rent can also be split by room size, by percentages or by income.",
+  "fixedCostsIntro": "Rent, internet and the like. They're kept apart from the balances: each month everyone pays their part to whoever pays the bill.",
   "fixedCostsNone": "No fixed costs yet",
   "fixedCostsNoneHint": "Tap + to add rent or internet.",
-  "fixedCostsActiveCount": "{count, plural, =0{All paused} =1{1 active} other{{count} active}}",
-  "@fixedCostsActiveCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "fixedCostNew": "Add fixed cost",
   "fixedCostEdit": "Edit fixed cost",
   "fixedCostTitleHint": "e.g. rent",
   "fixedCostAmountLabel": "Amount per period",
-  "fixedCostStartMonth": "First period",
-  "fixedCostStartMonthHint": "Pick a past month to book periods already paid (up to 24).",
   "fixedCostPaidBy": "Who pays the landlord or provider",
   "fixedCostPaidByHint": "This person gets the others' shares back.",
-  "fixedCostEveryone": "Shared by everyone",
-  "fixedCostEveryoneHint": "Including people who join later.",
   "fixedCostActive": "Active",
-  "fixedCostActiveHint": "Booked every period.",
-  "fixedCostPausedHint": "Nothing is booked while paused, and the paused periods aren't booked later.",
+  "fixedCostActiveHint": "Counted every month.",
+  "fixedCostPausedHint": "Left out of everyone's monthly amount while paused.",
   "fixedCostPaused": "paused",
-  "fixedCostNext": "next in {month}",
-  "@fixedCostNext": {
-    "placeholders": {
-      "month": {
-        "type": "String"
-      }
-    }
-  },
   "fixedCostDeleteTitle": "Delete “{title}”?",
   "@fixedCostDeleteTitle": {
     "placeholders": {
@@ -380,7 +360,7 @@
       }
     }
   },
-  "fixedCostDeleteBody": "No more periods are booked. Expenses already booked stay.",
+  "fixedCostDeleteBody": "It's taken out of everyone's monthly amount.",
   "historyServer": "Automatically",
   "historyYou": "You",
   "historyExpenseCreated": "{who} added “{title}” ({amount})",
@@ -841,22 +821,6 @@
       }
     }
   },
-  "fixedCostPartsSum": "The sum of the parts below",
-  "fixedCostPartLabel": "Part",
-  "fixedCostPartHintFirst": "e.g. base rent",
-  "fixedCostPartHint": "e.g. heating",
-  "fixedCostPartAmount": "Amount",
-  "fixedCostPartRemove": "Remove part",
-  "fixedCostPartsAdd": "Break it down",
-  "fixedCostPartAdd": "Add a part",
-  "fixedCostYourShare": "you: {amount}",
-  "@fixedCostYourShare": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
   "splitTitle": "How it's split",
   "splitModeEqual": "Equally",
   "splitModeArea": "By room size",
@@ -893,12 +857,124 @@
   "splitAreaLeaveEmpty": "Leave all of a person's fields empty to leave them out. People who join later aren't included until you add them here.",
   "splitHandSetTooMuch": "The shares set by hand are more than the amount.",
   "splitHandSetAll": "When everyone is set by hand, the shares must add up to the amount.",
-  "fixedCostBufferLabel": "Buffer per person",
-  "fixedCostBufferHint": "Added to everyone's share each period, for example to put money aside for the yearly utilities bill. Leave it empty for none.",
+  "fixedCostBufferLabel": "Buffer per person and month",
+  "fixedCostBufferHint": "Added for everyone who pays something, for example to put money aside for the yearly utilities bill. Leave it empty for none.",
   "fixedCostBufferEach": "+ {amount} buffer each",
   "@fixedCostBufferEach": {
     "placeholders": {
       "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "fixedCostSplitEqually": "Split equally",
+  "fixedCostSplitEquallyHint": "For utilities or internet: everyone pays the same, whatever the flat's split says.",
+  "fixedCostSplitEquallyTag": "split equally",
+  "fixedCostsCosts": "Costs",
+  "fixedCostsEachMonth": "Each month",
+  "fixedCostsPerMonth": "{amount} a month",
+  "@fixedCostsPerMonth": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "fixedCostsYouPay": "You pay {amount} a month",
+  "@fixedCostsYouPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "fixedCostsTogether": "{amount} a month together",
+  "@fixedCostsTogether": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "fixedTotalPayTo": "{amount} to {name}",
+  "@fixedTotalPayTo": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fixedTotalGets": "gets {amount} from the others",
+  "@fixedTotalGets": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "fixedTotalBuffer": "incl. {amount} buffer",
+  "@fixedTotalBuffer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "fixedSplitIntro": "The costs not marked “split equally” add up to {amount} a month. This is how that's divided.",
+  "@fixedSplitIntro": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "fixedSplitEqualPreview": "{amount} each a month",
+  "@fixedSplitEqualPreview": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "splitCommonByPercent": "As a percent",
+  "splitCommonByArea": "From flat size",
+  "splitCommonHint": "Kitchen, bathroom and hall are shared equally. Give their part as a percent, or enter the size of the whole flat and it's worked out from the rooms.",
+  "splitTotalAreaLabel": "Whole flat",
+  "splitTotalAreaInvalid": "A size up to 9,999.9",
+  "splitCommonFromArea": "Common space {area} m², so {pct} % is shared equally.",
+  "@splitCommonFromArea": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      },
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "splitSummaryCommonPct": "{pct} % shared equally",
+  "@splitSummaryCommonPct": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "splitSummaryFlatArea": "flat {area} m²",
+  "@splitSummaryFlatArea": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "historyFixedSplitUpdated": "{who} changed how fixed costs are split",
+  "@historyFixedSplitUpdated": {
+    "placeholders": {
+      "who": {
         "type": "String"
       }
     }

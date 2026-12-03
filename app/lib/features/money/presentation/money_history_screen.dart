@@ -54,7 +54,8 @@ class MoneyHistoryScreen extends ConsumerWidget {
   static IconData _icon(MoneyAction action) => switch (action) {
     MoneyAction.expenseCreated => Icons.add_circle_outline,
     MoneyAction.expenseUpdated ||
-    MoneyAction.fixedCostUpdated => Icons.edit_outlined,
+    MoneyAction.fixedCostUpdated ||
+    MoneyAction.fixedSplitUpdated => Icons.edit_outlined,
     MoneyAction.expenseDeleted ||
     MoneyAction.fixedCostDeleted ||
     MoneyAction.settlementDeleted => Icons.delete_outline,
@@ -99,6 +100,7 @@ String eventText(
     MoneyAction.fixedCostCreated => l.historyFixedCostCreated(who, title, now),
     MoneyAction.fixedCostUpdated => l.historyFixedCostUpdated(who, title),
     MoneyAction.fixedCostDeleted => l.historyFixedCostDeleted(who, title),
+    MoneyAction.fixedSplitUpdated => l.historyFixedSplitUpdated(who),
     MoneyAction.settlementCreated => l.historySettlementCreated(
       who,
       names.of(e.fromId),

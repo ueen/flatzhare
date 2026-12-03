@@ -172,7 +172,15 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
       ),
     );
 
-    final activeFixed = o.fixedCosts.where((c) => c.active).length;
+    final myFixed =
+        o.fixedTotals
+            .where((t) => t.memberId == flat.meId)
+            .firstOrNull
+            ?.totalCents ??
+        0;
+    final fixedTogether = o.fixedCosts
+        .where((c) => c.active)
+        .fold(0, (sum, c) => sum + c.monthlyCents);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -208,9 +216,11 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
               leading: const Icon(Icons.event_repeat_outlined),
               title: Text(l.fixedCostsTitle),
               subtitle: Text(
-                o.fixedCosts.isEmpty
+                myFixed > 0
+                    ? l.fixedCostsYouPay(amountText(context, myFixed))
+                    : o.fixedCosts.isEmpty
                     ? l.fixedCostsNone
-                    : l.fixedCostsActiveCount(activeFixed),
+                    : l.fixedCostsTogether(amountText(context, fixedTogether)),
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push(Routes.fixedCosts),

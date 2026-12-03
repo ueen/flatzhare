@@ -9,6 +9,8 @@ import '../models/create_expense_request.dart';
 import '../models/expense.dart';
 import '../models/fixed_cost.dart';
 import '../models/fixed_cost_request.dart';
+import '../models/fixed_split.dart';
+import '../models/fixed_split_request.dart';
 import '../models/money_overview.dart';
 import '../models/settlement.dart';
 import '../models/settlement_request.dart';
@@ -66,15 +68,27 @@ abstract class MoneyClient {
 
   /// Add a fixed cost (rent, internet, …).
   ///
-  /// The server books one expense per period, from `start_month` (at most 24 periods back).
-  /// up to the current period. Fixed costs are shared by everyone in the flat, away or not,.
-  /// unless `split_between` names the members.
+  /// Fixed costs are not booked as expenses and don't change balances. The flat-wide split.
+  /// (`PUT /fixed-split`) divides all active costs together, except costs with.
+  /// `split_equally`, which everyone in the flat (away or not) shares equally.
   @POST('/fixed-costs')
   Future<FixedCost> createFixedCost({@Body() required FixedCostRequest body});
 
+  /// Set how the flat splits its fixed costs.
+  ///
+  /// One split for the whole flat. It divides the monthly sum of all active fixed costs that.
+  /// are not `split_equally`. Send `If-Match: 0` when `fixed_split.version` is 0 (never set).
+  ///
+  /// [ifMatch] - The `version` the client last saw. A mismatch answers 409.
+  @PUT('/fixed-split')
+  Future<FixedSplit> putFixedSplit({
+    @Body() required FixedSplitRequest body,
+    @Header('If-Match') String? ifMatch,
+  });
+
   /// Edit, pause or resume a fixed cost.
   ///
-  /// Replaces the fixed cost. Changes apply to periods that are not booked yet.
+  /// Replaces the fixed cost.
   ///
   /// [ifMatch] - The `version` the client last saw. A mismatch answers 409.
   @PUT('/fixed-costs/{fixedCostId}')
@@ -86,7 +100,7 @@ abstract class MoneyClient {
 
   /// Delete a fixed cost.
   ///
-  /// No more periods are booked. Expenses booked so far stay.
+  /// Soft delete; it stays in the money history.
   ///
   /// [ifMatch] - The `version` the client last saw. A mismatch answers 409.
   @DELETE('/fixed-costs/{fixedCostId}')

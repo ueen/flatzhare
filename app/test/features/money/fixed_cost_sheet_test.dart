@@ -16,6 +16,8 @@ void main() {
     registerFallbackValue(
       const FixedCostRequest(title: 'x', amountCents: 1, paidBy: 'me'),
     );
+    registerFallbackValue(moneyOverview().fixedSplit);
+    registerFallbackValue(moneyOverview().fixedSplit.split);
   });
 
   setUp(() {
@@ -27,11 +29,15 @@ void main() {
     when(
       () => money.saveFixedCost(any(), any()),
     ).thenAnswer((_) async => fixedCost('f', 'Rent', 1));
+    when(
+      () => money.saveFixedSplit(any(), any(), any()),
+    ).thenAnswer((_) async => moneyOverview().fixedSplit);
   });
 
   Future<void> openFixedCosts(
     WidgetTester tester, [
     List<FixedCost> costs = const [],
+    List<FixedTotal> totals = const [],
   ]) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
@@ -40,7 +46,7 @@ void main() {
       ProviderScope(
         overrides: appOverrides(
           repo,
-          money: moneyOverview(fixedCosts: costs),
+          money: moneyOverview(fixedCosts: costs, fixedTotals: totals),
           moneyRepo: money,
         ),
         child: const FlatzhareApp(),
@@ -75,18 +81,47 @@ void main() {
       verify(() => money.saveFixedCost(any(), captureAny())).captured.single
           as FixedCostRequest;
 
-  Future<void> newRent(WidgetTester tester) async {
+  /// The split and buffer sent from the split sheet.
+  (CostSplit, int) savedSplit() {
+    final captured = verify(
+      () => money.saveFixedSplit(any(), captureAny(), captureAny()),
+    ).captured;
+    return (captured[0] as CostSplit, captured[1] as int);
+  }
+
+  /// Opens the split sheet with 1500.00 rent to divide.
+  Future<void> openSplit(WidgetTester tester) async {
+    await openFixedCosts(tester, [fixedCost('f', 'Rent', 150000)]);
+    await tester.tap(find.text("How it's split"));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a new cost is sent with the split-equally switch', (
+    tester,
+  ) async {
     await openFixedCosts(tester);
     await tester.tap(find.byTooltip('Add fixed cost'));
     await tester.pumpAndSettle();
-    await type(tester, 'What for?', 'Rent');
-    await type(tester, 'Amount per period', '1500');
-  }
+    await type(tester, 'What for?', 'Internet');
+    await type(tester, 'Amount per period', '60');
+    await tapIn(tester, find.text('Quarterly'));
+    expect(find.text('20.00 a month'), findsOneWidget);
+    await tapIn(tester, find.text('Split equally'));
+
+    await tapIn(tester, find.widgetWithText(FilledButton, 'Save'));
+    final r = saved();
+    expect(r.title, 'Internet');
+    expect(r.amountCents, 6000);
+    expect(r.interval, FixedCostInterval.quarterly);
+    expect(r.splitEqually, isTrue);
+    expect(r.paidBy, 'me');
+  });
 
   testWidgets('by room size: live shares and the split that is sent', (
     tester,
   ) async {
-    await newRent(tester);
+    await openSplit(tester);
+    expect(find.textContaining('add up to 1,500.00 a month'), findsOneWidget);
     await tapIn(tester, find.widgetWithText(ChoiceChip, 'By room size'));
     expect(find.widgetWithText(TextField, 'Shared equally'), findsOneWidget);
 
@@ -97,65 +132,42 @@ void main() {
     expect(find.text('875.00'), findsOneWidget);
     expect(find.text('625.00'), findsOneWidget);
 
+    await type(tester, 'Buffer per person and month', '10');
+    expect(find.text('885.00'), findsOneWidget);
+
     await tapIn(tester, find.widgetWithText(FilledButton, 'Save'));
-    final r = saved();
-    expect(r.amountCents, 150000);
-    expect(r.splitBetween, isNull);
-    expect(r.split!.mode, CostSplitMode.area);
-    expect(r.split!.equalSharePct, 50);
+    final (split, buffer) = savedSplit();
+    expect(buffer, 1000);
+    expect(split.mode, CostSplitMode.area);
+    expect(split.equalSharePct, 50);
+    expect(split.totalAreaM2, isNull);
     expect(
-      {for (final m in r.split!.members) m.memberId: m.roomM2},
+      {for (final m in split.members) m.memberId: m.roomM2},
       {'me': 20, 'jonas': 10},
     );
   });
 
-  testWidgets('by room size: set by hand, and a buffer per person', (
-    tester,
-  ) async {
-    await newRent(tester);
+  testWidgets('by room size: common space from the whole flat', (tester) async {
+    await openSplit(tester);
     await tapIn(tester, find.widgetWithText(ChoiceChip, 'By room size'));
     await tester.enterText(rowField('Room', 0), '20');
     await tester.enterText(rowField('Room', 1), '10');
-    await tester.enterText(rowField('Amount', 1), '500');
-    await tester.pumpAndSettle();
-    // Jonas pays 500.00, so Anna pays the other 1000.00: 66.67 %.
-    expect(find.text('66.67'), findsOneWidget);
-    expect(find.text('set by hand'), findsOneWidget);
-
-    // Everyone set by hand and it doesn't add up: said right away.
-    await tester.enterText(rowField('Share', 0), '40');
-    await tester.pumpAndSettle();
+    await tapIn(tester, find.text('From flat size'));
+    await type(tester, 'Whole flat', '60');
+    // 30 m² of 60 are common, so half is shared equally.
     expect(
-      find.text(
-        'When everyone is set by hand, the shares must add up to the amount.',
-      ),
+      find.text('Common space 30 m², so 50 % is shared equally.'),
       findsOneWidget,
     );
+    expect(find.text('875.00'), findsOneWidget);
 
-    // A percent replaces the amount.
-    await tester.enterText(rowField('Share', 1), '60');
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<TextField>(rowField('Amount', 1)).controller!.text,
-      isEmpty,
-    );
-    expect(find.textContaining('must add up'), findsNothing);
-
-    await type(tester, 'Buffer per person', '10');
     await tapIn(tester, find.widgetWithText(FilledButton, 'Save'));
-    final r = saved();
-    expect(r.bufferCents, 1000);
-    expect(
-      {
-        for (final m in r.split!.members)
-          m.memberId: (m.roomM2, m.percent, m.amountCents),
-      },
-      {'me': (20, 40, null), 'jonas': (10, 60, null)},
-    );
+    final (split, _) = savedSplit();
+    expect(split.totalAreaM2, 60);
   });
 
   testWidgets('by percent: Save waits until it adds up to 100', (tester) async {
-    await newRent(tester);
+    await openSplit(tester);
     await tapIn(tester, find.widgetWithText(ChoiceChip, 'By percent'));
     await tester.enterText(rowField('Share', 0), '60');
     await tester.enterText(rowField('Share', 1), '30');
@@ -164,62 +176,52 @@ void main() {
 
     await tapIn(tester, find.widgetWithText(FilledButton, 'Save'));
     expect(find.text('The percentages must add up to 100.'), findsOneWidget);
-    verifyNever(() => money.saveFixedCost(any(), any()));
+    verifyNever(() => money.saveFixedSplit(any(), any(), any()));
 
     await tester.enterText(rowField('Share', 1), '40');
     await tester.pumpAndSettle();
     await tapIn(tester, find.widgetWithText(FilledButton, 'Save'));
-    final r = saved();
-    expect(r.split!.mode, CostSplitMode.percent);
+    final (split, _) = savedSplit();
+    expect(split.mode, CostSplitMode.percent);
     expect(
-      {for (final m in r.split!.members) m.memberId: m.percent},
+      {for (final m in split.members) m.memberId: m.percent},
       {'me': 60, 'jonas': 40},
     );
   });
 
-  testWidgets('parts add up to the amount and are sent', (tester) async {
-    await newRent(tester);
-    await tapIn(tester, find.text('Break it down'));
-    // The first part starts with the whole amount.
-    await tester.enterText(rowField('Part', 0), 'Base rent');
-    await tester.enterText(rowField('Amount', 0), '1300');
-    await tapIn(tester, find.text('Add a part'));
-    await tester.enterText(rowField('Part', 1), 'Heating');
-    await tester.enterText(rowField('Amount', 1), '250');
-    await tester.pumpAndSettle();
-    expect(find.text('The sum of the parts below'), findsOneWidget);
-
-    await tapIn(tester, find.widgetWithText(FilledButton, 'Save'));
-    final r = saved();
-    expect(r.amountCents, 155000);
-    expect(r.split!.mode, CostSplitMode.equal);
-    expect(r.parts, const [
-      FixedCostPart(label: 'Base rent', amountCents: 130000),
-      FixedCostPart(label: 'Heating', amountCents: 25000),
-    ]);
-  });
-
-  testWidgets('the list shows the split mode and your share', (tester) async {
-    await openFixedCosts(tester, [
-      fixedCost(
-        'f',
-        'Rent',
-        150000,
-        split: const CostSplit(
-          mode: CostSplitMode.area,
-          equalSharePct: 50,
-          members: [
-            CostSplitMember(memberId: 'me', roomM2: 20),
-            CostSplitMember(memberId: 'jonas', roomM2: 10),
-          ],
+  testWidgets('the screen shows what everyone pays and to whom', (
+    tester,
+  ) async {
+    await openFixedCosts(
+      tester,
+      [
+        fixedCost('f', 'Rent', 150000),
+        fixedCost('i', 'Internet', 6000, paidBy: 'jonas', splitEqually: true),
+      ],
+      const [
+        FixedTotal(
+          memberId: 'me',
+          totalCents: 78000,
+          bufferCents: 0,
+          payTo: [PayTo(memberId: 'jonas', amountCents: 3000)],
         ),
-        shares: const [
-          ExpenseShare(memberId: 'me', shareCents: 87500),
-          ExpenseShare(memberId: 'jonas', shareCents: 62500),
-        ],
-      ),
-    ]);
-    expect(find.textContaining('paid by you, by room size'), findsOneWidget);
-    expect(find.text('you: 875.00'), findsOneWidget);
+        FixedTotal(
+          memberId: 'jonas',
+          totalCents: 78000,
+          bufferCents: 0,
+          payTo: [PayTo(memberId: 'me', amountCents: 75000)],
+        ),
+      ],
+    );
+    expect(find.text('1,560.00 a month'), findsOneWidget);
+    expect(find.textContaining('split equally'), findsOneWidget);
+    expect(
+      find.text('30.00 to Jonas\ngets 750.00 from the others'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('750.00 to you\ngets 30.00 from the others'),
+      findsOneWidget,
+    );
   });
 }

@@ -13,15 +13,15 @@ use function Flatzhare\away_expired;
 use function Flatzhare\cleaning_balances;
 use function Flatzhare\equal_split;
 use function Flatzhare\first_due_on;
-use function Flatzhare\fixed_cost_shares;
+use function Flatzhare\fixed_cost_plan;
 use function Flatzhare\new_code;
 use function Flatzhare\new_token;
 use function Flatzhare\next_due_on;
-use function Flatzhare\next_period;
+use function Flatzhare\monthly_cents;
 use function Flatzhare\normalize_code;
-use function Flatzhare\period_keys;
 use function Flatzhare\pick_assignee;
 use function Flatzhare\settle_up;
+use function Flatzhare\split_shares;
 use function Flatzhare\tally_period;
 use function Flatzhare\task_state;
 use function Flatzhare\todo_sort_ms;
@@ -128,25 +128,42 @@ final class UnitTest extends TestCase
         self::assertSame(100_000_000, array_sum($shares));
     }
 
-    public function testFixedCostSharesByRoomSize(): void
+    public function testSplitSharesByRoomSize(): void
     {
-        $split = ['mode' => 'area', 'equal_share_pct' => 50, 'members' => [
+        $split = ['mode' => 'area', 'equal_share_pct' => 50, 'total_area_m2' => null, 'members' => [
             ['member_id' => 'a', 'room_m2' => 20.0],
             ['member_id' => 'b', 'room_m2' => 15],
             ['member_id' => 'c', 'room_m2' => 10.0],
         ]];
         // 1500.00: 750.00 equally (250.00 each), 750.00 as 20:15:10.
-        self::assertSame(['a' => 58333, 'b' => 50000, 'c' => 41667], fixed_cost_shares(150000, ['a', 'b', 'c'], $split, ['a', 'b', 'c']));
+        self::assertSame(['a' => 58333, 'b' => 50000, 'c' => 41667], split_shares(150000, $split, ['a', 'b', 'c']));
         // All by size.
         $split['equal_share_pct'] = 0;
-        self::assertSame(['a' => 66667, 'b' => 50000, 'c' => 33333], fixed_cost_shares(150000, null, $split, ['a', 'b', 'c']));
+        self::assertSame(['a' => 66667, 'b' => 50000, 'c' => 33333], split_shares(150000, $split, ['a', 'b', 'c']));
         // Cleo left: Anna and Ben share it all; a new member not in the split pays nothing.
-        self::assertSame(['a' => 85714, 'b' => 64286], fixed_cost_shares(150000, null, $split, ['a', 'b', 'd']));
+        self::assertSame(['a' => 85714, 'b' => 64286], split_shares(150000, $split, ['a', 'b', 'd']));
         // Nobody listed is left: equal between whoever is.
-        self::assertSame(['d' => 75000, 'e' => 75000], fixed_cost_shares(150000, null, $split, ['d', 'e']));
+        self::assertSame(['d' => 75000, 'e' => 75000], split_shares(150000, $split, ['d', 'e']));
     }
 
-    public function testFixedCostSharesSetByHandAndBuffer(): void
+    public function testSplitSharesByTotalArea(): void
+    {
+        // An 80 m² flat with rooms of 45 m²: 35/80 of the rent is common space, shared equally
+        // (218.75 each), the rest (843.75) as 20:15:10. The percentage is then ignored.
+        $split = ['mode' => 'area', 'equal_share_pct' => 0, 'total_area_m2' => 80.0, 'members' => [
+            ['member_id' => 'a', 'room_m2' => 20.0],
+            ['member_id' => 'b', 'room_m2' => 15],
+            ['member_id' => 'c', 'room_m2' => 10.0],
+        ]];
+        self::assertSame(['a' => 59375, 'b' => 50000, 'c' => 40625], split_shares(150000, $split, ['a', 'b', 'c']));
+        // Cleo left: her room is still not common space; it goes by room size.
+        self::assertSame(['a' => 81027, 'b' => 68973], split_shares(150000, $split, ['a', 'b']));
+        // No common space at all: by room size only.
+        $split['total_area_m2'] = 45.0;
+        self::assertSame(['a' => 66667, 'b' => 50000, 'c' => 33333], split_shares(150000, $split, ['a', 'b', 'c']));
+    }
+
+    public function testSplitSharesSetByHand(): void
     {
         $split = ['mode' => 'area', 'equal_share_pct' => 50, 'members' => [
             ['member_id' => 'a', 'room_m2' => 20, 'amount_cents' => 70000],
@@ -154,37 +171,103 @@ final class UnitTest extends TestCase
             ['member_id' => 'c', 'room_m2' => 10],
         ]];
         // Anna pays 700.00; of the 800.00 left, 400.00 equally and 400.00 as 15 : 10.
-        self::assertSame(['a' => 70000, 'b' => 44000, 'c' => 36000], fixed_cost_shares(150000, null, $split, ['a', 'b', 'c']));
+        self::assertSame(['a' => 70000, 'b' => 44000, 'c' => 36000], split_shares(150000, $split, ['a', 'b', 'c']));
         // 40 % of the whole amount; of the 900.00 left, 450.00 equally and 450.00 as 15 : 10.
         unset($split['members'][0]['amount_cents']);
         $split['members'][0]['percent'] = 40;
-        self::assertSame(['a' => 60000, 'b' => 49500, 'c' => 40500], fixed_cost_shares(150000, null, $split, ['a', 'b', 'c']));
+        self::assertSame(['a' => 60000, 'b' => 49500, 'c' => 40500], split_shares(150000, $split, ['a', 'b', 'c']));
         // Everyone set by hand, and it adds up.
         $all = ['mode' => 'area', 'equal_share_pct' => 50, 'members' => [
             ['member_id' => 'a', 'amount_cents' => 90000], ['member_id' => 'b', 'percent' => 40],
         ]];
-        self::assertSame(['a' => 90000, 'b' => 60000], fixed_cost_shares(150000, null, $all, ['a', 'b']));
+        self::assertSame(['a' => 90000, 'b' => 60000], split_shares(150000, $all, ['a', 'b']));
         // Ben left: Anna, the only one listed who is still here, pays it all.
-        self::assertSame(['a' => 150000], fixed_cost_shares(150000, null, $all, ['a', 'c']));
-        // A buffer goes on top of every share.
-        self::assertSame(['a' => 600, 'b' => 600], fixed_cost_shares(1000, null, null, ['a', 'b'], 100));
-        self::assertSame(['a' => 90100, 'b' => 60100], fixed_cost_shares(150000, null, $all, ['a', 'b'], 100));
+        self::assertSame(['a' => 150000], split_shares(150000, $all, ['a', 'c']));
+        // The costs went down below the amount set by hand: in proportion.
+        self::assertSame(['a' => 50000], split_shares(50000, $all, ['a']));
     }
 
-    public function testFixedCostSharesByPercentAndIncome(): void
+    public function testSplitSharesByPercentAndIncome(): void
     {
         $percent = ['mode' => 'percent', 'equal_share_pct' => 50, 'members' => [
             ['member_id' => 'a', 'percent' => 33.33], ['member_id' => 'b', 'percent' => 33.33], ['member_id' => 'c', 'percent' => 33.34],
         ]];
-        self::assertSame(['a' => 3333, 'b' => 3333, 'c' => 3334], fixed_cost_shares(10000, null, $percent, ['a', 'b', 'c']));
+        self::assertSame(['a' => 3333, 'b' => 3333, 'c' => 3334], split_shares(10000, $percent, ['a', 'b', 'c']));
         $income = ['mode' => 'income', 'equal_share_pct' => 50, 'members' => [
             ['member_id' => 'a', 'net_income_cents' => 300000], ['member_id' => 'b', 'net_income_cents' => 100000],
             ['member_id' => 'c', 'net_income_cents' => 0],
         ]];
-        self::assertSame(['a' => 750, 'b' => 250, 'c' => 0], fixed_cost_shares(1000, null, $income, ['a', 'b', 'c']));
-        // Equal: split_between among those still here, or everyone.
-        self::assertSame(['a' => 500, 'c' => 500], fixed_cost_shares(1000, ['a', 'c', 'x'], null, ['a', 'b', 'c']));
-        self::assertSame(['a' => 334, 'b' => 333, 'c' => 333], fixed_cost_shares(1000, ['x'], null, ['a', 'b', 'c']));
+        self::assertSame(['a' => 750, 'b' => 250, 'c' => 0], split_shares(1000, $income, ['a', 'b', 'c']));
+        // Equal (or no split): everyone.
+        self::assertSame(['a' => 334, 'b' => 333, 'c' => 333], split_shares(1000, null, ['a', 'b', 'c']));
+    }
+
+    public function testMonthlyCents(): void
+    {
+        self::assertSame(150000, monthly_cents(150000, 1));
+        self::assertSame(3333, monthly_cents(10000, 3));
+        self::assertSame(10000, monthly_cents(120000, 12));
+        self::assertSame(8, monthly_cents(100, 12));
+        self::assertSame(1, monthly_cents(2, 3));
+    }
+
+    public function testFixedCostPlan(): void
+    {
+        $costs = [
+            ['id' => 'r1', 'amount_cents' => 150000, 'interval_months' => 1, 'paid_by' => 'a', 'split_equally' => 0],
+            ['id' => 'r2', 'amount_cents' => 6000, 'interval_months' => 1, 'paid_by' => 'b', 'split_equally' => 1],
+            ['id' => 'r3', 'amount_cents' => 120000, 'interval_months' => 12, 'paid_by' => 'a', 'split_equally' => 0],
+        ];
+        $split = ['mode' => 'area', 'equal_share_pct' => 50, 'members' => [
+            ['member_id' => 'a', 'room_m2' => 20], ['member_id' => 'b', 'room_m2' => 15], ['member_id' => 'c', 'room_m2' => 10],
+        ]];
+        $plan = fixed_cost_plan($costs, $split, 1000, ['a', 'b', 'c']);
+        // Internet is split equally; rent and heating (100.00 a month) together by room size:
+        // 1600.00 → 622.22 / 533.34 / 444.44, spread over both costs.
+        self::assertSame(['a' => 2000, 'b' => 2000, 'c' => 2000], $plan['shares']['r2']);
+        self::assertSame(['a' => 58333, 'b' => 50001, 'c' => 41666], $plan['shares']['r1']);
+        self::assertSame(['a' => 3889, 'b' => 3333, 'c' => 2778], $plan['shares']['r3']);
+        // Everyone pays their share plus the 10.00 buffer, to whoever pays the costs.
+        self::assertSame([
+            ['member_id' => 'a', 'total_cents' => 65222, 'buffer_cents' => 1000, 'pay_to' => [['member_id' => 'b', 'amount_cents' => 2031]]],
+            ['member_id' => 'b', 'total_cents' => 56334, 'buffer_cents' => 1000, 'pay_to' => [['member_id' => 'a', 'amount_cents' => 54298]]],
+            ['member_id' => 'c', 'total_cents' => 47444, 'buffer_cents' => 1000, 'pay_to' => [
+                ['member_id' => 'a', 'amount_cents' => 45401], ['member_id' => 'b', 'amount_cents' => 2043],
+            ]],
+        ], $plan['totals']);
+
+        // Random plans: every cost adds up to its monthly amount, everyone to their quota.
+        mt_srand(7);
+        for ($run = 0; $run < 200; ++$run) {
+            $people = array_map(static fn(int $i): string => "m$i", range(1, mt_rand(1, 6)));
+            $costs = [];
+            for ($i = 0, $n = mt_rand(1, 6); $i < $n; ++$i) {
+                $costs[] = [
+                    'id' => "c$i", 'amount_cents' => mt_rand(1, 300_000), 'interval_months' => [1, 3, 12][mt_rand(0, 2)],
+                    'paid_by' => $people[mt_rand(0, count($people) - 1)], 'split_equally' => mt_rand(0, 3) === 0 ? 1 : 0,
+                ];
+            }
+            $split = ['mode' => 'income', 'members' => array_map(
+                static fn(string $id): array => ['member_id' => $id, 'net_income_cents' => mt_rand(0, 500_000)],
+                $people,
+            )];
+            $plan = fixed_cost_plan($costs, $split, 0, $people);
+            $pool = 0;
+            foreach ($costs as $c) {
+                $monthly = monthly_cents($c['amount_cents'], $c['interval_months']);
+                self::assertSame($monthly, array_sum($plan['shares'][$c['id']]));
+                self::assertSame([], array_filter($plan['shares'][$c['id']], static fn(int $v): bool => $v < 0));
+                $pool += $c['split_equally'] === 1 ? 0 : $monthly;
+            }
+            $quota = split_shares($pool, $split, $people);
+            foreach ($people as $m) {
+                $mine = 0;
+                foreach ($costs as $c) {
+                    $mine += $c['split_equally'] === 1 ? 0 : $plan['shares'][$c['id']][$m];
+                }
+                self::assertSame($quota[$m], $mine);
+            }
+        }
     }
 
     public function testSettleUp(): void
@@ -222,29 +305,6 @@ final class UnitTest extends TestCase
             }
             self::assertSame(array_fill_keys(array_keys($balances), 0), $balances);
         }
-    }
-
-    public function testPeriodKeys(): void
-    {
-        self::assertSame(['2026-01', '2026-02', '2026-03'], period_keys('2026-01', 1, '2026-03'));
-        self::assertSame(['2025-11', '2026-02'], period_keys('2025-11', 3, '2026-04'));
-        self::assertSame(['2024-06', '2025-06', '2026-06'], period_keys('2024-06', 12, '2026-11'));
-        self::assertSame([], period_keys('2026-12', 1, '2026-11'));
-        self::assertSame(['2026-11'], period_keys('2026-11', 1, '2026-11'));
-        // Only the latest periods are back-filled.
-        $keys = period_keys('2020-01', 1, '2026-11', 24);
-        self::assertCount(24, $keys);
-        self::assertSame('2024-12', $keys[0]);
-        self::assertSame('2026-11', $keys[23]);
-    }
-
-    public function testNextPeriod(): void
-    {
-        self::assertSame('2026-12', next_period('2026-01', 1, '2026-11'));
-        self::assertSame('2027-01', next_period('2025-10', 3, '2026-11'));
-        self::assertSame('2027-06', next_period('2024-06', 12, '2026-11'));
-        self::assertSame('2027-03', next_period('2027-03', 1, '2026-11'));
-        self::assertSame('2027-01', next_period('2026-12', 1, '2026-12'));
     }
 
     // ------------------------------------------------------------------ cleaning

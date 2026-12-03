@@ -15,8 +15,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CostSplit {
 
- CostSplitMode get mode;/// Who shares, with the number their mode needs. Empty for equal.
- List<CostSplitMember> get members;/// Area mode only. The part split equally between everyone listed.
+ CostSplitMode get mode;/// Area mode only, optional. The whole flat in m² (one decimal); when set, the common space is worked out from it instead of equal_share_pct. Not smaller than all rooms together.
+@JsonKey(name: 'total_area_m2') num? get totalAreaM2;/// Who shares, with the number their mode needs. Empty for equal.
+ List<CostSplitMember> get members;/// Area mode only. The part split equally between everyone listed (the common space).
 @JsonKey(name: 'equal_share_pct') int get equalSharePct;
 /// Create a copy of CostSplit
 /// with the given fields replaced by the non-null parameter values.
@@ -30,16 +31,16 @@ $CostSplitCopyWith<CostSplit> get copyWith => _$CostSplitCopyWithImpl<CostSplit>
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CostSplit&&(identical(other.mode, mode) || other.mode == mode)&&const DeepCollectionEquality().equals(other.members, members)&&(identical(other.equalSharePct, equalSharePct) || other.equalSharePct == equalSharePct));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CostSplit&&(identical(other.mode, mode) || other.mode == mode)&&(identical(other.totalAreaM2, totalAreaM2) || other.totalAreaM2 == totalAreaM2)&&const DeepCollectionEquality().equals(other.members, members)&&(identical(other.equalSharePct, equalSharePct) || other.equalSharePct == equalSharePct));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,mode,const DeepCollectionEquality().hash(members),equalSharePct);
+int get hashCode => Object.hash(runtimeType,mode,totalAreaM2,const DeepCollectionEquality().hash(members),equalSharePct);
 
 @override
 String toString() {
-  return 'CostSplit(mode: $mode, members: $members, equalSharePct: $equalSharePct)';
+  return 'CostSplit(mode: $mode, totalAreaM2: $totalAreaM2, members: $members, equalSharePct: $equalSharePct)';
 }
 
 
@@ -50,7 +51,7 @@ abstract mixin class $CostSplitCopyWith<$Res>  {
   factory $CostSplitCopyWith(CostSplit value, $Res Function(CostSplit) _then) = _$CostSplitCopyWithImpl;
 @useResult
 $Res call({
- CostSplitMode mode, List<CostSplitMember> members,@JsonKey(name: 'equal_share_pct') int equalSharePct
+ CostSplitMode mode,@JsonKey(name: 'total_area_m2') num? totalAreaM2, List<CostSplitMember> members,@JsonKey(name: 'equal_share_pct') int equalSharePct
 });
 
 
@@ -67,10 +68,11 @@ class _$CostSplitCopyWithImpl<$Res>
 
 /// Create a copy of CostSplit
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? mode = null,Object? members = null,Object? equalSharePct = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? mode = null,Object? totalAreaM2 = freezed,Object? members = null,Object? equalSharePct = null,}) {
   return _then(_self.copyWith(
 mode: null == mode ? _self.mode : mode // ignore: cast_nullable_to_non_nullable
-as CostSplitMode,members: null == members ? _self.members : members // ignore: cast_nullable_to_non_nullable
+as CostSplitMode,totalAreaM2: freezed == totalAreaM2 ? _self.totalAreaM2 : totalAreaM2 // ignore: cast_nullable_to_non_nullable
+as num?,members: null == members ? _self.members : members // ignore: cast_nullable_to_non_nullable
 as List<CostSplitMember>,equalSharePct: null == equalSharePct ? _self.equalSharePct : equalSharePct // ignore: cast_nullable_to_non_nullable
 as int,
   ));
@@ -157,10 +159,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( CostSplitMode mode,  List<CostSplitMember> members, @JsonKey(name: 'equal_share_pct')  int equalSharePct)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( CostSplitMode mode, @JsonKey(name: 'total_area_m2')  num? totalAreaM2,  List<CostSplitMember> members, @JsonKey(name: 'equal_share_pct')  int equalSharePct)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CostSplit() when $default != null:
-return $default(_that.mode,_that.members,_that.equalSharePct);case _:
+return $default(_that.mode,_that.totalAreaM2,_that.members,_that.equalSharePct);case _:
   return orElse();
 
 }
@@ -178,10 +180,10 @@ return $default(_that.mode,_that.members,_that.equalSharePct);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( CostSplitMode mode,  List<CostSplitMember> members, @JsonKey(name: 'equal_share_pct')  int equalSharePct)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( CostSplitMode mode, @JsonKey(name: 'total_area_m2')  num? totalAreaM2,  List<CostSplitMember> members, @JsonKey(name: 'equal_share_pct')  int equalSharePct)  $default,) {final _that = this;
 switch (_that) {
 case _CostSplit():
-return $default(_that.mode,_that.members,_that.equalSharePct);case _:
+return $default(_that.mode,_that.totalAreaM2,_that.members,_that.equalSharePct);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -198,10 +200,10 @@ return $default(_that.mode,_that.members,_that.equalSharePct);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( CostSplitMode mode,  List<CostSplitMember> members, @JsonKey(name: 'equal_share_pct')  int equalSharePct)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( CostSplitMode mode, @JsonKey(name: 'total_area_m2')  num? totalAreaM2,  List<CostSplitMember> members, @JsonKey(name: 'equal_share_pct')  int equalSharePct)?  $default,) {final _that = this;
 switch (_that) {
 case _CostSplit() when $default != null:
-return $default(_that.mode,_that.members,_that.equalSharePct);case _:
+return $default(_that.mode,_that.totalAreaM2,_that.members,_that.equalSharePct);case _:
   return null;
 
 }
@@ -213,10 +215,12 @@ return $default(_that.mode,_that.members,_that.equalSharePct);case _:
 @JsonSerializable()
 
 class _CostSplit implements CostSplit {
-  const _CostSplit({required this.mode, required final  List<CostSplitMember> members, @JsonKey(name: 'equal_share_pct') this.equalSharePct = 50}): _members = members;
+  const _CostSplit({required this.mode, @JsonKey(name: 'total_area_m2') required this.totalAreaM2, required final  List<CostSplitMember> members, @JsonKey(name: 'equal_share_pct') this.equalSharePct = 50}): _members = members;
   factory _CostSplit.fromJson(Map<String, dynamic> json) => _$CostSplitFromJson(json);
 
 @override final  CostSplitMode mode;
+/// Area mode only, optional. The whole flat in m² (one decimal); when set, the common space is worked out from it instead of equal_share_pct. Not smaller than all rooms together.
+@override@JsonKey(name: 'total_area_m2') final  num? totalAreaM2;
 /// Who shares, with the number their mode needs. Empty for equal.
  final  List<CostSplitMember> _members;
 /// Who shares, with the number their mode needs. Empty for equal.
@@ -226,7 +230,7 @@ class _CostSplit implements CostSplit {
   return EqualUnmodifiableListView(_members);
 }
 
-/// Area mode only. The part split equally between everyone listed.
+/// Area mode only. The part split equally between everyone listed (the common space).
 @override@JsonKey(name: 'equal_share_pct') final  int equalSharePct;
 
 /// Create a copy of CostSplit
@@ -242,16 +246,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CostSplit&&(identical(other.mode, mode) || other.mode == mode)&&const DeepCollectionEquality().equals(other._members, _members)&&(identical(other.equalSharePct, equalSharePct) || other.equalSharePct == equalSharePct));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CostSplit&&(identical(other.mode, mode) || other.mode == mode)&&(identical(other.totalAreaM2, totalAreaM2) || other.totalAreaM2 == totalAreaM2)&&const DeepCollectionEquality().equals(other._members, _members)&&(identical(other.equalSharePct, equalSharePct) || other.equalSharePct == equalSharePct));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,mode,const DeepCollectionEquality().hash(_members),equalSharePct);
+int get hashCode => Object.hash(runtimeType,mode,totalAreaM2,const DeepCollectionEquality().hash(_members),equalSharePct);
 
 @override
 String toString() {
-  return 'CostSplit(mode: $mode, members: $members, equalSharePct: $equalSharePct)';
+  return 'CostSplit(mode: $mode, totalAreaM2: $totalAreaM2, members: $members, equalSharePct: $equalSharePct)';
 }
 
 
@@ -262,7 +266,7 @@ abstract mixin class _$CostSplitCopyWith<$Res> implements $CostSplitCopyWith<$Re
   factory _$CostSplitCopyWith(_CostSplit value, $Res Function(_CostSplit) _then) = __$CostSplitCopyWithImpl;
 @override @useResult
 $Res call({
- CostSplitMode mode, List<CostSplitMember> members,@JsonKey(name: 'equal_share_pct') int equalSharePct
+ CostSplitMode mode,@JsonKey(name: 'total_area_m2') num? totalAreaM2, List<CostSplitMember> members,@JsonKey(name: 'equal_share_pct') int equalSharePct
 });
 
 
@@ -279,10 +283,11 @@ class __$CostSplitCopyWithImpl<$Res>
 
 /// Create a copy of CostSplit
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? mode = null,Object? members = null,Object? equalSharePct = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? mode = null,Object? totalAreaM2 = freezed,Object? members = null,Object? equalSharePct = null,}) {
   return _then(_CostSplit(
 mode: null == mode ? _self.mode : mode // ignore: cast_nullable_to_non_nullable
-as CostSplitMode,members: null == members ? _self._members : members // ignore: cast_nullable_to_non_nullable
+as CostSplitMode,totalAreaM2: freezed == totalAreaM2 ? _self.totalAreaM2 : totalAreaM2 // ignore: cast_nullable_to_non_nullable
+as num?,members: null == members ? _self._members : members // ignore: cast_nullable_to_non_nullable
 as List<CostSplitMember>,equalSharePct: null == equalSharePct ? _self.equalSharePct : equalSharePct // ignore: cast_nullable_to_non_nullable
 as int,
   ));

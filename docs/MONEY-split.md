@@ -38,8 +38,8 @@ formula gives and then agree on a number for that one room ("you pay 650 because
 
 ### 5. Hybrid: rent by room, utilities per head
 Base rent goes by one of the room formulas, while utilities, heating and internet are shared per head.
-In Flatzhare this means two fixed costs ("Rent" by room size, "Utilities" equally), or one cost with
-parts if you only want the breakdown for information.
+In Flatzhare this means the flat's split is *By room size*, and "Utilities" and "Internet" have the
+*Split equally* switch on.
 
 ### 6. Agreed percentages
 The flat simply agrees on numbers, for example after a negotiation, or when one person also uses
@@ -55,32 +55,47 @@ everyone to share their income, which not everyone wants.
 
 ## What Flatzhare does
 
-A fixed cost has an amount per period, an optional **breakdown into parts**, an optional
-**buffer per person**, and one of four **split modes**. The parts (e.g. base rent 1,300 + heating 200)
-are only shown for information, and the whole amount is split the same way.
+Fixed costs are kept apart from the balances: they are **not booked** as expenses and never show up in
+settle-up. The fixed costs screen shows what each person pays per month and to whom, and that's it.
+One-off expenses (shopping, toilet paper) stay in the balances and are always split equally.
 
-| Mode | Entered per person | How the amount is split |
+- **One split for the whole flat.** A header on the fixed costs screen sets how the flat divides its
+  fixed costs: one of four **split modes**, plus an optional **buffer**. Every cost uses it.
+- **Split equally (per cost).** A switch on a cost (for utilities or internet) takes it out of the
+  flat's split: everyone pays the same part of it.
+- **The pool.** All active costs without that switch are turned into a monthly amount (quarterly ÷ 3,
+  yearly ÷ 12, rounded to the cent) and added up. The flat's split divides that sum. Each person's
+  part is then spread over the pool's costs one at a time, so it's clear whom they pay.
+- **Paused costs** count for nobody.
+
+| Mode | Entered per person | How the pool is split |
 |---|---|---|
-| Equally | who shares it (or "everyone", which includes people who join later) | equal parts |
-| By room size | room in m² (one decimal); or a share set by hand, as % of the whole amount (two decimals) or as an amount | hand-set shares first; of what's left, *equal share %* (default 50) split equally among the others, the rest by m² |
+| Equally | nothing | equal parts among everyone in the flat |
+| By room size | room in m² (one decimal); or a share set by hand, as % of the pool (two decimals) or as an amount | hand-set shares first; of what's left, the common space is split equally among the others, the rest by m² |
 | By percent | share in % (two decimals), must total 100 | by the percentages |
 | By income | net income per month | proportional to income; 0 is allowed and pays nothing |
 
-- **Flächenformel in the app:** choose *By room size* and set *Shared equally* to common area ÷ total
-  area (44 % in the example above). *0 %* gives "by room size only".
+- **Common space (room size mode)** is given one of two ways:
+  - *As a percent* (default 50 %): that part of the pool is shared equally.
+  - *From flat size*: enter the whole flat in m² (one decimal, up to 9,999.9). The common space is the
+    flat minus everyone's rooms, and its share of the flat is shared equally. With 30 m² of rooms in a
+    60 m² flat, half is shared equally. This is the Flächenformel without working out the percent.
+    Rooms bigger than the flat give 0 % common space.
 - **Set by hand (room size mode):** each person's row shows the computed share as % and as an amount.
   Typing into either fixes that person's share (typing one clears the other); the others share the
-  rest by the room formula. Shares set by hand can't be more than the amount, and if everyone is set by
+  rest by the room formula. Shares set by hand can't be more than the pool, and if everyone is set by
   hand they must add up to it. If someone set by hand leaves while everyone is set by hand, the rest
   goes to the others in proportion to their shares.
-- **Buffer:** an amount per person and period (default 0, at most 10,000.00), added on top of every
-  share in every mode. The booked expense is the amount plus everyone's buffer, paid by the same person,
-  for example to put money aside for the yearly utilities bill.
+- **Buffer:** an amount per person and month (default 0, at most 10,000.00), added for everyone who
+  pays something, for example to put money aside for the yearly utilities bill. It goes to the people
+  they pay, in proportion.
+- **Pay to:** each person's monthly total is listed by whom they pay (the person who pays each bill).
+  What you'd pay yourself is left out of the list.
 - **Leaving a field empty** leaves that person out of the split (in room size mode: all three fields).
 - **Who has left:** only current members share. If someone in the split has left, the others share
   their part in the same proportions. If nobody listed is left, everyone current shares equally.
-- **Who joins later** is not in a room/percent/income split until someone adds them. In *Equally* with
-  "everyone", they are included automatically.
+- **Who joins later** is not in a room/percent/income split until someone adds them. In *Equally*,
+  they are included automatically.
 - **Away members** still share fixed costs.
 - **Rounding:** shares are whole cents. The largest-remainder method gives the leftover cents to the
   people with the largest remainders (ties go to the smaller member id), so the shares always add up
@@ -88,6 +103,6 @@ are only shown for information, and the whole amount is split the same way.
 - **Privacy:** income amounts are visible to everyone in the flat and stored on the server. The sheet
   says so, and rounded numbers are fine.
 
-The rules live in `fixed_cost_shares` in `api/index.php` (what gets booked). They are mirrored in
-`app/lib/features/money/domain/cost_split.dart` for the live preview, and both test suites use the
-same cases.
+The rules live in `split_shares` and `fixed_cost_plan` in `api/index.php`. They are mirrored in
+`splitShares` and `fixedCostPlan` in `app/lib/features/money/domain/cost_split.dart` for the live
+preview, and both test suites use the same cases.

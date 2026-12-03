@@ -5,10 +5,8 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'cents.dart';
-import 'cost_split.dart';
 import 'expense_share.dart';
 import 'fixed_cost_interval.dart';
-import 'fixed_cost_part.dart';
 
 part 'fixed_cost.freezed.dart';
 part 'fixed_cost.g.dart';
@@ -19,31 +17,21 @@ abstract class FixedCost with _$FixedCost {
     required String id,
     required String title,
     @JsonKey(name: 'amount_cents') required Cents amountCents,
+    required FixedCostInterval interval,
+
+    /// amount_cents per month (quarterly ÷ 3, yearly ÷ 12, rounded to cents).
+    @JsonKey(name: 'monthly_cents') required int monthlyCents,
 
     /// The member who pays the landlord / provider.
     @JsonKey(name: 'paid_by') required String paidBy,
 
-    /// Member ids, or null for everyone in the flat (away or not) when the period starts. With a split mode other than equal, the members the split lists.
-    @JsonKey(name: 'split_between') required List<String>? splitBetween,
-    required FixedCostInterval interval,
+    /// Shared equally by everyone in the flat instead of by the flat's split (e.g. utilities).
+    @JsonKey(name: 'split_equally') required bool splitEqually,
 
-    /// The first period (`YYYY-MM`).
-    @JsonKey(name: 'start_month') required String startMonth,
-
-    /// Paused fixed costs book nothing.
+    /// Paused fixed costs count for nobody.
     required bool active,
 
-    /// The next period that will be booked (`YYYY-MM`).
-    @JsonKey(name: 'next_period') required String nextPeriod,
-
-    /// What the amount is made of (display only; the cost is split as a whole).
-    required List<FixedCostPart> parts,
-    required CostSplit split,
-
-    /// Added to every share each period; the booked expense is amount_cents plus all buffers.
-    @JsonKey(name: 'buffer_cents') required int bufferCents,
-
-    /// What each current member would pay for one period (buffer included), as it would be booked now.
+    /// What each current member pays of it per month. Empty when paused.
     required List<ExpenseShare> shares,
     @JsonKey(name: 'created_at') required DateTime createdAt,
     @JsonKey(name: 'updated_at') required DateTime updatedAt,

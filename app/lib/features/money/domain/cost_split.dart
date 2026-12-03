@@ -6,43 +6,28 @@ const maxIncomeCents = 50000000;
 /// The largest room the API takes, in m².
 const maxRoomM2 = 999.9;
 
-/// The largest buffer per person and period the API takes (10,000.00).
+/// The largest whole flat the API takes, in m².
+const maxFlatAreaM2 = 9999.9;
+
+/// The largest buffer per person and month the API takes (10,000.00).
 const maxBufferCents = 1000000;
 
-/// How a fixed cost is shared, mirrored from the API (`fixed_cost_shares` in
-/// `api/index.php`) so the sheet can preview exactly what will be booked.
-/// Keep both in step; the unit tests use the same cases.
+/// How the flat's split shares [amount], mirrored from the API
+/// (`split_shares` in `api/index.php`) so the editor can preview exactly what
+/// the server will compute. Keep both in step; the unit tests use the same
+/// cases.
 ///
 /// Only [current] members share. Members the split lists who have left drop
 /// out and the others share their part; if nobody listed is left, everyone
-/// current shares equally. Away members still share. [bufferCents] is added
-/// to every share.
-Map<String, int> fixedCostShares(
-  int amount, {
-  required List<String> current,
-  List<String>? splitBetween,
+/// current shares equally. Away members still share.
+Map<String, int> splitShares(
+  int amount,
   CostSplit? split,
-  int bufferCents = 0,
-}) => {
-  for (final MapEntry(:key, :value) in _baseShares(
-    amount,
-    current: current,
-    splitBetween: splitBetween,
-    split: split,
-  ).entries)
-    key: value + bufferCents,
-};
-
-Map<String, int> _baseShares(
-  int amount, {
-  required List<String> current,
-  List<String>? splitBetween,
-  CostSplit? split,
-}) {
+  List<String> current,
+) {
   final mode = split?.mode ?? CostSplitMode.equal;
   if (split == null || mode == CostSplitMode.equal) {
-    final ids = (splitBetween ?? current).where(current.contains).toList();
-    return equalShares(amount, ids.isEmpty ? current : ids);
+    return equalShares(amount, current);
   }
   final listed = [
     for (final m in split.members)
@@ -50,7 +35,8 @@ Map<String, int> _baseShares(
   ];
   if (listed.isEmpty) return equalShares(amount, current);
   if (mode == CostSplitMode.area) {
-    return _areaShares(amount, listed, split.equalSharePct);
+    final (common, of) = commonSpace(split);
+    return _areaShares(amount, listed, common, of);
   }
   return weightedShares(amount, {
     for (final m in listed)
@@ -60,15 +46,29 @@ Map<String, int> _baseShares(
   });
 }
 
+/// The common space of an area split as a fraction `(common, of)`: from the
+/// flat's total area when it is set (everything that isn't someone's room,
+/// counting the rooms of everyone listed, also those who left), else
+/// `equalSharePct` of 100.
+(int, int) commonSpace(CostSplit split) {
+  final total = decimalUnits(split.totalAreaM2, 10);
+  if (total <= 0) return (split.equalSharePct, 100);
+  final rooms = _sum([
+    for (final m in split.members) decimalUnits(m.roomM2, 10),
+  ]);
+  return (total - rooms > 0 ? total - rooms : 0, total);
+}
+
 /// Area mode: members set by hand keep their share (a fixed amount, or a
-/// percent of the whole amount). Of what's left, `equalSharePct` % is split
+/// percent of the whole amount). Of what's left, [common] ÷ [of] is split
 /// equally between the others and the rest by room m². If everyone is set by
 /// hand, a leftover (someone listed has left) goes in proportion to their
 /// shares.
 Map<String, int> _areaShares(
   int amount,
   List<CostSplitMember> listed,
-  int equalSharePct,
+  int common,
+  int of,
 ) {
   final fixed = <String, int>{};
   final percent = <String, int>{};
@@ -104,12 +104,90 @@ Map<String, int> _areaShares(
     }
     return shares;
   }
-  final equalPart = (left * equalSharePct + 50) ~/ 100;
+  // Rounded half up: left × common ÷ of.
+  final equalPart = of > 0 ? (2 * left * common + of) ~/ (2 * of) : 0;
   shares.addAll(equalShares(equalPart, rooms.keys));
   weightedShares(left - equalPart, rooms).forEach((id, c) {
     shares[id] = shares[id]! + c;
   });
   return shares;
+}
+
+/// Months per period.
+int intervalMonths(FixedCostInterval interval) => switch (interval) {
+  FixedCostInterval.quarterly => 3,
+  FixedCostInterval.yearly => 12,
+  _ => 1,
+};
+
+/// A fixed cost per month, rounded half up to the cent.
+int monthlyCents(int amount, FixedCostInterval interval) {
+  final m = intervalMonths(interval);
+  return (2 * amount + m) ~/ (2 * m);
+}
+
+/// What everyone pays per month for the fixed costs, and to whom, mirrored
+/// from `fixed_cost_plan` in `api/index.php`. [costs] are the active ones.
+///
+/// Costs marked `splitEqually` are shared equally. The others add up to one
+/// pool that [split] divides; each person's part of the pool is then spread
+/// over the pool costs one at a time (in id order). The buffer is per person
+/// on top, for those who pay something, and goes to the people they pay.
+({Map<String, Map<String, int>> shares, List<FixedTotal> totals}) fixedCostPlan(
+  List<FixedCost> costs,
+  CostSplit? split,
+  int bufferCents,
+  List<String> current,
+) {
+  final shares = <String, Map<String, int>>{};
+  final pool = <String, int>{};
+  for (final c in costs) {
+    final monthly = monthlyCents(c.amountCents, c.interval);
+    if (c.splitEqually) {
+      shares[c.id] = equalShares(monthly, current);
+    } else {
+      pool[c.id] = monthly;
+    }
+  }
+  final quota = splitShares(_sum(pool.values), split, current);
+  for (final id in pool.keys.toList()..sort()) {
+    final part = weightedShares(pool[id]!, quota);
+    part.forEach((m, cents) => quota[m] = quota[m]! - cents);
+    shares[id] = part;
+  }
+
+  final owed = <String, Map<String, int>>{};
+  for (final c in costs) {
+    shares[c.id]?.forEach((m, cents) {
+      final toPayers = owed.putIfAbsent(m, () => {});
+      toPayers[c.paidBy] = (toPayers[c.paidBy] ?? 0) + cents;
+    });
+  }
+  final totals = <FixedTotal>[];
+  for (final m in current) {
+    final toPayers = {...?owed[m]};
+    final buffer = _sum(toPayers.values) > 0 ? bufferCents : 0;
+    if (buffer > 0) {
+      weightedShares(
+        buffer,
+        toPayers,
+      ).forEach((payer, cents) => toPayers[payer] = toPayers[payer]! + cents);
+    }
+    final payers = toPayers.keys.toList()..sort();
+    totals.add(
+      FixedTotal(
+        memberId: m,
+        totalCents: _sum(toPayers.values),
+        bufferCents: buffer,
+        payTo: [
+          for (final p in payers)
+            if (p != m && toPayers[p]! > 0)
+              PayTo(memberId: p, amountCents: toPayers[p]!),
+        ],
+      ),
+    );
+  }
+  return (shares: shares, totals: totals);
 }
 
 /// [basisPoints] (10000 = 100 %) of [amount], rounded to the cent.

@@ -22,138 +22,182 @@ void main() {
 
   CostSplitMember room(String id, num m2) =>
       CostSplitMember(memberId: id, roomM2: m2);
+  const abc = ['a', 'b', 'c'];
+  CostSplit area(List<CostSplitMember> members, {int pct = 50, num? total}) =>
+      CostSplit(
+        mode: CostSplitMode.area,
+        equalSharePct: pct,
+        totalAreaM2: total,
+        members: members,
+      );
 
   test('by room size', () {
-    var split = CostSplit(
-      mode: CostSplitMode.area,
-      equalSharePct: 50,
-      members: [room('a', 20), room('b', 15), room('c', 10)],
-    );
-    const abc = ['a', 'b', 'c'];
-    expect(
-      fixedCostShares(150000, current: abc, splitBetween: abc, split: split),
-      {'a': 58333, 'b': 50000, 'c': 41667},
-    );
-    split = split.copyWith(equalSharePct: 0);
-    expect(fixedCostShares(150000, current: abc, split: split), {
+    final rooms = [room('a', 20), room('b', 15), room('c', 10)];
+    expect(splitShares(150000, area(rooms), abc), {
+      'a': 58333,
+      'b': 50000,
+      'c': 41667,
+    });
+    final split = area(rooms, pct: 0);
+    expect(splitShares(150000, split, abc), {
       'a': 66667,
       'b': 50000,
       'c': 33333,
     });
     // Cleo left; a new member who isn't in the split pays nothing.
-    expect(fixedCostShares(150000, current: ['a', 'b', 'd'], split: split), {
+    expect(splitShares(150000, split, ['a', 'b', 'd']), {
       'a': 85714,
       'b': 64286,
     });
     // Nobody listed is left: equal.
-    expect(fixedCostShares(150000, current: ['d', 'e'], split: split), {
-      'd': 75000,
-      'e': 75000,
+    expect(splitShares(150000, split, ['d', 'e']), {'d': 75000, 'e': 75000});
+  });
+
+  test('by the total area of the flat', () {
+    final rooms = [room('a', 20), room('b', 15), room('c', 10)];
+    // 35 of 80 m² is common space; the percentage is then ignored.
+    expect(commonSpace(area(rooms, pct: 0, total: 80)), (350, 800));
+    expect(splitShares(150000, area(rooms, pct: 0, total: 80), abc), {
+      'a': 59375,
+      'b': 50000,
+      'c': 40625,
+    });
+    // Cleo left: her room is still not common space.
+    expect(splitShares(150000, area(rooms, pct: 0, total: 80), ['a', 'b']), {
+      'a': 81027,
+      'b': 68973,
+    });
+    expect(splitShares(150000, area(rooms, total: 45), abc), {
+      'a': 66667,
+      'b': 50000,
+      'c': 33333,
     });
   });
 
-  test('set by hand, and the buffer', () {
-    const abc = ['a', 'b', 'c'];
-    var split = CostSplit(
-      mode: CostSplitMode.area,
-      equalSharePct: 50,
-      members: [
-        const CostSplitMember(memberId: 'a', roomM2: 20, amountCents: 70000),
-        room('b', 15),
-        room('c', 10),
-      ],
-    );
+  test('set by hand', () {
+    var split = area([
+      const CostSplitMember(memberId: 'a', roomM2: 20, amountCents: 70000),
+      room('b', 15),
+      room('c', 10),
+    ]);
     // Anna pays 700.00; of the 800.00 left, 400.00 equally, 400.00 as 15 : 10.
-    expect(fixedCostShares(150000, current: abc, split: split), {
+    expect(splitShares(150000, split, abc), {
       'a': 70000,
       'b': 44000,
       'c': 36000,
     });
     // 40 % of the whole amount; of the 900.00 left, half equally.
-    split = split.copyWith(
-      members: [
-        const CostSplitMember(memberId: 'a', roomM2: 20, percent: 40),
-        room('b', 15),
-        room('c', 10),
-      ],
-    );
-    expect(fixedCostShares(150000, current: abc, split: split), {
+    split = area([
+      const CostSplitMember(memberId: 'a', roomM2: 20, percent: 40),
+      room('b', 15),
+      room('c', 10),
+    ]);
+    expect(splitShares(150000, split, abc), {
       'a': 60000,
       'b': 49500,
       'c': 40500,
     });
     // Everyone set by hand, and it adds up.
-    const all = CostSplit(
-      mode: CostSplitMode.area,
-      equalSharePct: 50,
-      members: [
-        CostSplitMember(memberId: 'a', amountCents: 90000),
-        CostSplitMember(memberId: 'b', percent: 40),
-      ],
-    );
-    expect(fixedCostShares(150000, current: ['a', 'b'], split: all), {
-      'a': 90000,
-      'b': 60000,
-    });
+    final all = area(const [
+      CostSplitMember(memberId: 'a', amountCents: 90000),
+      CostSplitMember(memberId: 'b', percent: 40),
+    ]);
+    expect(splitShares(150000, all, ['a', 'b']), {'a': 90000, 'b': 60000});
     // Ben left: Anna, the only one listed who is still here, pays it all.
-    expect(fixedCostShares(150000, current: ['a', 'c'], split: all), {
-      'a': 150000,
-    });
-    // A buffer goes on top of every share.
-    expect(fixedCostShares(1000, current: ['a', 'b'], bufferCents: 100), {
-      'a': 600,
-      'b': 600,
-    });
-    expect(
-      fixedCostShares(
-        150000,
-        current: ['a', 'b'],
-        split: all,
-        bufferCents: 100,
-      ),
-      {'a': 90100, 'b': 60100},
-    );
+    expect(splitShares(150000, all, ['a', 'c']), {'a': 150000});
+    // The costs went down below the amount set by hand: in proportion.
+    expect(splitShares(50000, all, ['a']), {'a': 50000});
   });
 
   test('by percent, by income, equally', () {
-    const abc = ['a', 'b', 'c'];
     const percent = CostSplit(
       mode: CostSplitMode.percent,
-      equalSharePct: 50,
+      totalAreaM2: null,
       members: [
         CostSplitMember(memberId: 'a', percent: 33.33),
         CostSplitMember(memberId: 'b', percent: 33.33),
         CostSplitMember(memberId: 'c', percent: 33.34),
       ],
     );
-    expect(fixedCostShares(10000, current: abc, split: percent), {
-      'a': 3333,
-      'b': 3333,
-      'c': 3334,
-    });
+    expect(splitShares(10000, percent, abc), {'a': 3333, 'b': 3333, 'c': 3334});
     const income = CostSplit(
       mode: CostSplitMode.income,
-      equalSharePct: 50,
+      totalAreaM2: null,
       members: [
         CostSplitMember(memberId: 'a', netIncomeCents: 300000),
         CostSplitMember(memberId: 'b', netIncomeCents: 100000),
         CostSplitMember(memberId: 'c', netIncomeCents: 0),
       ],
     );
-    expect(fixedCostShares(1000, current: abc, split: income), {
-      'a': 750,
-      'b': 250,
-      'c': 0,
-    });
-    expect(fixedCostShares(1000, current: abc, splitBetween: ['a', 'c', 'x']), {
-      'a': 500,
-      'c': 500,
-    });
-    expect(fixedCostShares(1000, current: abc, splitBetween: ['x']), {
-      'a': 334,
-      'b': 333,
-      'c': 333,
-    });
+    expect(splitShares(1000, income, abc), {'a': 750, 'b': 250, 'c': 0});
+    expect(splitShares(1000, null, abc), {'a': 334, 'b': 333, 'c': 333});
+  });
+
+  test('monthlyCents', () {
+    expect(monthlyCents(150000, FixedCostInterval.monthly), 150000);
+    expect(monthlyCents(10000, FixedCostInterval.quarterly), 3333);
+    expect(monthlyCents(120000, FixedCostInterval.yearly), 10000);
+    expect(monthlyCents(100, FixedCostInterval.yearly), 8);
+    expect(monthlyCents(2, FixedCostInterval.quarterly), 1);
+  });
+
+  test('fixedCostPlan', () {
+    FixedCost cost(
+      String id,
+      int amount,
+      FixedCostInterval interval,
+      String paidBy, {
+      bool equally = false,
+    }) => FixedCost(
+      id: id,
+      title: id,
+      amountCents: amount,
+      interval: interval,
+      monthlyCents: monthlyCents(amount, interval),
+      paidBy: paidBy,
+      splitEqually: equally,
+      active: true,
+      shares: const [],
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+      version: 1,
+    );
+    final plan = fixedCostPlan(
+      [
+        cost('r1', 150000, FixedCostInterval.monthly, 'a'),
+        cost('r2', 6000, FixedCostInterval.monthly, 'b', equally: true),
+        cost('r3', 120000, FixedCostInterval.yearly, 'a'),
+      ],
+      area([room('a', 20), room('b', 15), room('c', 10)]),
+      1000,
+      abc,
+    );
+    expect(plan.shares['r2'], {'a': 2000, 'b': 2000, 'c': 2000});
+    expect(plan.shares['r1'], {'a': 58333, 'b': 50001, 'c': 41666});
+    expect(plan.shares['r3'], {'a': 3889, 'b': 3333, 'c': 2778});
+    expect(plan.totals, const [
+      FixedTotal(
+        memberId: 'a',
+        totalCents: 65222,
+        bufferCents: 1000,
+        payTo: [PayTo(memberId: 'b', amountCents: 2031)],
+      ),
+      FixedTotal(
+        memberId: 'b',
+        totalCents: 56334,
+        bufferCents: 1000,
+        payTo: [PayTo(memberId: 'a', amountCents: 54298)],
+      ),
+      FixedTotal(
+        memberId: 'c',
+        totalCents: 47444,
+        bufferCents: 1000,
+        payTo: [
+          PayTo(memberId: 'a', amountCents: 45401),
+          PayTo(memberId: 'b', amountCents: 2043),
+        ],
+      ),
+    ]);
   });
 
   test('parseDecimal', () {

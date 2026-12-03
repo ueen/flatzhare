@@ -15,10 +15,13 @@ abstract class CostSplit with _$CostSplit {
   const factory CostSplit({
     required CostSplitMode mode,
 
+    /// Area mode only, optional. The whole flat in m² (one decimal); when set, the common space is worked out from it instead of equal_share_pct. Not smaller than all rooms together.
+    @JsonKey(name: 'total_area_m2') required num? totalAreaM2,
+
     /// Who shares, with the number their mode needs. Empty for equal.
     required List<CostSplitMember> members,
 
-    /// Area mode only. The part split equally between everyone listed.
+    /// Area mode only. The part split equally between everyone listed (the common space).
     @JsonKey(name: 'equal_share_pct') @Default(50) int equalSharePct,
   }) = _CostSplit;
 

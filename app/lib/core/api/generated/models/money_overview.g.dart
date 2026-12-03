@@ -23,6 +23,12 @@ _MoneyOverview _$MoneyOverviewFromJson(Map<String, dynamic> json) =>
       fixedCosts: (json['fixed_costs'] as List<dynamic>)
           .map((e) => FixedCost.fromJson(e as Map<String, dynamic>))
           .toList(),
+      fixedSplit: FixedSplit.fromJson(
+        json['fixed_split'] as Map<String, dynamic>,
+      ),
+      fixedTotals: (json['fixed_totals'] as List<dynamic>)
+          .map((e) => FixedTotal.fromJson(e as Map<String, dynamic>))
+          .toList(),
       settlements: (json['settlements'] as List<dynamic>)
           .map((e) => Settlement.fromJson(e as Map<String, dynamic>))
           .toList(),
@@ -38,6 +44,8 @@ Map<String, dynamic> _$MoneyOverviewToJson(_MoneyOverview instance) =>
       'transfers': instance.transfers.map((e) => e.toJson()).toList(),
       'expenses': instance.expenses.map((e) => e.toJson()).toList(),
       'fixed_costs': instance.fixedCosts.map((e) => e.toJson()).toList(),
+      'fixed_split': instance.fixedSplit.toJson(),
+      'fixed_totals': instance.fixedTotals.map((e) => e.toJson()).toList(),
       'settlements': instance.settlements.map((e) => e.toJson()).toList(),
       'activity': instance.activity.map((e) => e.toJson()).toList(),
     };

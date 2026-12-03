@@ -7,6 +7,8 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'balance.dart';
 import 'expense.dart';
 import 'fixed_cost.dart';
+import 'fixed_split.dart';
+import 'fixed_total.dart';
 import 'money_event.dart';
 import 'person.dart';
 import 'settlement.dart';
@@ -26,7 +28,13 @@ abstract class MoneyOverview with _$MoneyOverview {
 
     /// Newest first (spent_on, then created_at).
     required List<Expense> expenses,
+
+    /// Oldest first. Not part of balances.
     @JsonKey(name: 'fixed_costs') required List<FixedCost> fixedCosts,
+    @JsonKey(name: 'fixed_split') required FixedSplit fixedSplit,
+
+    /// Per current member, in member order.
+    @JsonKey(name: 'fixed_totals') required List<FixedTotal> fixedTotals,
 
     /// Newest first.
     required List<Settlement> settlements,
