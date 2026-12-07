@@ -1,6 +1,6 @@
 # Flat info transfer protocol (vault v1)
 
-Status: **approved by the owner (2026-12-07).** Nothing here is built yet beyond the local store (PR #12).
+Status: **approved by the owner (2026-12-07).** Built in the API and the app (branch `feat/vault-transfer`).
 
 The *Flat info* tab (internally: the vault) holds the Wi-Fi details, door codes, contacts and the flat's address. It lives only on members' devices. This document covers the one job the server has: **passing a copy to another flatmate without being able to read it.**
 
@@ -105,8 +105,8 @@ DELETE /vault/envelopes/{id} ────────▶ deletes it
 - **The address check is done by a person.** The card shows the address exactly as typed, with the flat's address underneath for comparison, plus a short fingerprint of D (first 4 bytes of SHA-256, in hex). The app never declines on its own.
 - **The first flatmate** has nobody to ask. They type the address once in the tab, and their device adds its own key as the first trusted device.
 - **The flat info JSON** is the export format from PR #12, plus the address, the current code and the trusted devices:
-  `{"format":"flatzhare-info","version":1,"address":"…","code":"…","devices":[{"pubkey":"…","member_id":"…","removed":false}],"entries":[…]}`.
-  Entries merge one by one (newest wins); tombstones are included, so deletions spread too. Devices merge by public key; `removed: true` wins.
+  `{"format":"flatzhare-info","version":1,"address":"…","address_updated_at":…,"code":"…","code_rev":…,"devices":[{"pubkey":"…","member_id":"…","removed":false}],"entries":[…]}`.
+  Entries merge one by one (newest wins); tombstones are included, so deletions spread too. The address merges the same way by `address_updated_at` (ms since epoch). Devices merge by public key; `removed: true` wins. `code_rev` is the revision of `code`: a device takes the code (and switches to its K) only when `code_rev` is higher than the one it knows, so two rotations racing each other can't move it back to an older code.
 - **Limits:** one open request per device (a new one replaces it), 10 requests per member per hour, a box ≤ 1 KB for `address` and ≤ 256 KB for `info`. Ciphertext is deleted once the recipient has opened it, when a request is declined or cancelled, when the device gets a new key, or after 24 h.
 
 ## Keeping copies up to date (owner: automatic for known members)
@@ -152,7 +152,7 @@ Tables: `flats.join_lookup` and `flats.code_rev` (replacing `code_hash` and `cod
 
 ## Test vectors
 
-Produced by [`tools/vault_vectors.py`](tools/vault_vectors.py) (Python `cryptography` and `argon2-cffi`). The Dart code must reproduce every line. Values are hex unless stated otherwise. The fixed keys, nonces and server secret are for the vectors only; real runs use `Random.secure()`.
+Produced by [`tools/vault_vectors.py`](tools/vault_vectors.py) (Python `cryptography` and `argon2-cffi`). The Dart code must reproduce every line. Values are hex unless stated otherwise; public keys inside the JSON are base64url without padding, as in the API. The fixed keys, nonces and server secret are for the vectors only; real runs use `Random.secure()`.
 
 ```
 typed code:           ' Tulip  Otter-maple CRANE '
@@ -182,6 +182,6 @@ info sender e:        6162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d
 info sender E:        244fe3b963e899dd295baffce248d3530f3a9a7479ba063002680ebfe7adad49
 X25519(e, D):         f14f39609e38389ffdbbd30e7f789ef10ba2d111f891063485de45fcb2700f58
 info key:             4153cb4cc49a60534ec3539e203e7032af86bf3fc3f1584911be7caf31e189eb
-payload (UTF-8):      {"format":"flatzhare-info","version":1,"address":"Bahnhofstr. 12a","code":"tulip-otter-maple-crane","devices":[{"pubkey":"B6N8vBQgk8i3VdwbEOhstCY3StFqqFPtC9/AsrhtHHw=","member_id":"01M8Z0NCXG8XADVWFDY524902P","removed":false}],"entries":[]}
-info box:             8c8d8e8f9091929394959697d8e3451438d52cb316d84738ae1ff269c9c3bb8311f1138cd5fc827dc693b6a77f2eb9fd2603d4d0976c801ffff40231aae2dafe245942581b3a16d2f19910f4b5aa719a7de63f647a76104ffb52ac6df50a7fe5708bb6cf870379aee38d42b57d7698b3d68c6ef0c77c609368d191ff3125911e891dc1728edcf257c3595583fb2f5b1a99b2b37753cd63a9b465049d3820a1682a8d80c316462373de807523c159a11077bed170f183ceeb0292ae9e4393f3c6718e7bb5e7620f6c822c5f4279a561225e24f876823ad3003d3a29e91c2e23d3647be05b5b9feed794a9e94152593b238ca8ae2e72024118897afdafe105199272baaccd1d8ccc21802f1846
+payload (UTF-8):      {"format":"flatzhare-info","version":1,"address":"Bahnhofstr. 12a","address_updated_at":1765065600000,"code":"tulip-otter-maple-crane","code_rev":2,"devices":[{"pubkey":"B6N8vBQgk8i3VdwbEOhstCY3StFqqFPtC9_AsrhtHHw","member_id":"01M8Z0NCXG8XADVWFDY524902P","removed":false}],"entries":[]}
+info box:             8c8d8e8f9091929394959697d8e3451438d52cb316d84738ae1ff269c9c3bb8311f1138cd5fc827dc693b6a77f2eb9fd2603d4d0976c801ffff40231aae2dafe245942581b3a16d2f19910f4b5aa719a7fed3f733d3f4164fb4ea17cac006fce748db998d74423fefed805e223238aafc4c429e5c17b60c270c9bef17f3c94518d0ccc35c6d3dd00fd0d46ecc93a514c95a3c93147c04283836415a84329c0304e9894f32f510539d3fb5d2a8b5d9c3a6be68a7ee9cce9b02ecfaa837b90bac43a8d1c9ca85a7a6da9076c3978d776004f13cd69e77ca40052490ab9587819fe7e36ba1c52d8b9d390b7c54d4b262d23d9f7976441577c79eb66988ad005ba10c6fa943ea9abd52f7a748be91c07423cf67adc370e3f36afe92c878d46a022635603082de647e4c46292cdfc878b094d0505041ec47b4fb9f9037c
 ```

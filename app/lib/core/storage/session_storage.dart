@@ -16,6 +16,7 @@ class SessionStorage {
   static const _tokenKey = 'member_token';
   static const _stateKey = 'flat_state';
   static const _inviteKey = 'invite';
+  static const _vaultDeviceKey = 'vault_device';
 
   /// The flat info (Wi-Fi, codes …); written by the info feature, but it goes
   /// with the session: leaving the flat deletes it.
@@ -67,11 +68,27 @@ class SessionStorage {
   Future<void> saveInvite(StoredInvite invite) =>
       _storage.write(key: _inviteKey, value: jsonEncode(invite.toJson()));
 
+  /// This device's key for the flat info transfer and its device id, as
+  /// JSON (see VaultDeviceState). Goes with the session.
+  Future<Map<String, Object?>?> readVaultDevice() async {
+    final raw = await _storage.read(key: _vaultDeviceKey);
+    if (raw == null) return null;
+    try {
+      return jsonDecode(raw) as Map<String, Object?>;
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> saveVaultDevice(Map<String, Object?> json) =>
+      _storage.write(key: _vaultDeviceKey, value: jsonEncode(json));
+
   Future<void> clear() async {
     await _storage.delete(key: _tokenKey);
     await _storage.delete(key: _stateKey);
     await _storage.delete(key: _inviteKey);
     await _storage.delete(key: infoKey);
+    await _storage.delete(key: _vaultDeviceKey);
     _token = null;
     _tokenLoaded = true;
   }

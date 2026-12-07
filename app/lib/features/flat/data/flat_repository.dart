@@ -60,6 +60,29 @@ class FlatRepository {
     );
   }
 
+  /// Takes [code] (normalised) as this flat's current invitation code, after
+  /// a flatmate made a new one and told it. False if it isn't the current
+  /// code of the flat called [flatName].
+  Future<bool> adoptCode(
+    String code, {
+    required String flatName,
+    required int codeRev,
+  }) async {
+    final JoinPreview preview;
+    try {
+      preview = await previewJoin(code);
+    } on ApiException catch (e) {
+      if (e.kind == ApiErrorKind.notFound) return false;
+      rethrow;
+    }
+    if (preview.flatName != flatName) return false;
+    final keys = await _deriver.derive(code);
+    await _storage.saveInvite(
+      StoredInvite(code: code, codeRev: codeRev, flatKey: keys.flatKey),
+    );
+    return true;
+  }
+
   /// Joins as the flatmate [memberId] (from [previewJoin]) or, without it, as
   /// someone new called [memberName].
   Future<FlatState> join({

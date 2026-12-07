@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/api/generated/export.dart';
 import '../../../core/storage/session_storage.dart';
+import '../../info/application/vault_controller.dart';
 import '../data/flat_repository.dart';
 
 /// The flat this device belongs to: `null` = not in a flat yet.
@@ -77,12 +80,30 @@ class SessionController extends AsyncNotifier<FlatState?> {
   /// Makes a new invitation code on this device (old links stop working) and
   /// returns it.
   Future<String> rotateCode() async {
+    final vault = ref.read(vaultControllerProvider.notifier);
+    // Flatmates still have the old K: the new code goes to them sealed with it.
+    final old = await vault.currentInvite();
     late String code;
     await _run(() async {
       code = await _repo.rotateCode();
       state = AsyncData(await _repo.fetch());
     });
+    unawaited(vault.afterRotation(old));
     return code;
+  }
+
+  /// Takes [code] as the flat's current invitation code (a flatmate made a
+  /// new one). False if it isn't.
+  Future<bool> adoptCode(String code) async {
+    await refresh();
+    final flat = _current!.flat;
+    final ok = await _repo.adoptCode(
+      code,
+      flatName: flat.name,
+      codeRev: flat.codeRev,
+    );
+    if (ok) ref.invalidate(currentInviteProvider);
+    return ok;
   }
 
   /// Renames the flat; the 4-word invite code does not change.
@@ -117,6 +138,9 @@ class SessionController extends AsyncNotifier<FlatState?> {
 
   Future<void> removeMember(String memberId) => _run(() async {
     await _repo.removeMember(memberId);
+    unawaited(
+      ref.read(vaultControllerProvider.notifier).memberRemoved(memberId),
+    );
     final current = _current!;
     await _apply(
       current.copyWith(

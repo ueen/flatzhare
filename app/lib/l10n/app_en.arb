@@ -1018,5 +1018,79 @@
   "infoImportInvalid": "This is not a Flatzhare flat info file.",
   "infoImportNothing": "Nothing new in this file.",
   "infoPrivacy": "Only on your devices, encrypted. Never stored on the server.",
-  "infoPrivacyWeb": "In the browser this protection is weaker than in the app."
+  "infoPrivacyWeb": "In the browser this protection is weaker than in the app.",
+  "vaultAskButton": "Get the flat info from flatmates",
+  "vaultAskTitle": "Get the flat info",
+  "vaultAskBody": "Type the flat's address. A flatmate checks it and sends you the flat info.",
+  "vaultAskNobody": "None of your flatmates has the app yet. Once one has, ask again.",
+  "vaultWaitingTitle": "Waiting for a flatmate",
+  "vaultWaitingBody": "A flatmate needs to confirm. If they ask, your device code is {fingerprint}.",
+  "@vaultWaitingBody": {
+    "placeholders": {
+      "fingerprint": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultDeclinedTitle": "A flatmate declined",
+  "vaultDeclinedBody": "Check the address with your flatmates and try again.",
+  "vaultTryAgain": "Try again",
+  "vaultRequestTitle": "{name} asks for the flat info",
+  "@vaultRequestTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultRequestTyped": "Address typed: {address}",
+  "@vaultRequestTyped": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultRequestOurs": "Our address: {address}",
+  "@vaultRequestOurs": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultRequestNoAddress": "Our address: not set",
+  "vaultRequestMatches": "The address matches.",
+  "vaultRequestDiffers": "The address differs. Only send if you know it's them.",
+  "vaultRequestDevice": "Device code: {fingerprint}. It should match the one on their screen.",
+  "@vaultRequestDevice": {
+    "placeholders": {
+      "fingerprint": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultSend": "Send",
+  "vaultDecline": "Decline",
+  "vaultSomeone": "A flatmate",
+  "vaultReceived": "Updated from flatmates. New: {added} · Changed: {changed} · Removed: {removed}",
+  "@vaultReceived": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "changed": {
+        "type": "int"
+      },
+      "removed": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultGetLatest": "Get latest",
+  "vaultGetLatestDone": "Asked your flatmates' devices. Changes arrive within a minute while one of them is open.",
+  "vaultStaleTitle": "New invitation code",
+  "vaultStaleBody": "A flatmate made a new invitation code. Type it here to keep the flat info in sync with everyone.",
+  "vaultStaleUse": "Use code",
+  "vaultStaleWrong": "That isn't this flat's current invitation code."
 }

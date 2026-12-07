@@ -5,6 +5,7 @@ import '../../../core/api/api_providers.dart';
 import '../../../core/api/generated/export.dart';
 import '../../cleaning/data/cleaning_repository.dart';
 import '../../flat/application/session_controller.dart';
+import '../../info/application/vault_controller.dart';
 import '../../money/data/money_repository.dart';
 import '../../todos/data/todo_repository.dart';
 
@@ -48,6 +49,8 @@ class SyncController {
           _ref.read(moneyRepositoryProvider).refresh(),
         if (changed.contains(ChangeScope.cleaning))
           _ref.read(cleaningRepositoryProvider).refresh(),
+        if (changed.contains(ChangeScope.vault))
+          _ref.read(vaultControllerProvider.notifier).refresh(),
       ]);
       // Only move on once everything is in: a failed fetch is retried next time.
       _cursor = changes.cursor;

@@ -5,6 +5,8 @@ import 'package:flatzhare/features/flat/application/session_controller.dart';
 import 'package:flatzhare/features/flat/data/flat_repository.dart';
 import 'package:flatzhare/features/flat/data/invite_key_deriver.dart';
 import 'package:flatzhare/features/flat/domain/invite_keys.dart';
+import 'package:flatzhare/features/info/application/vault_controller.dart';
+import 'package:flatzhare/features/info/application/vault_sync.dart';
 import 'package:flatzhare/features/money/data/money_repository.dart';
 import 'package:flatzhare/features/money/domain/cost_split.dart';
 import 'package:flatzhare/features/sync/application/sync_controller.dart';
@@ -35,6 +37,7 @@ List<Override> appOverrides(
   MoneyRepository? moneyRepo,
   CleaningOverview? cleaning,
   CleaningRepository? cleaningRepo,
+  FakeVaultController Function()? vault,
 }) {
   final sync = MockSyncController();
   when(sync.sync).thenAnswer((_) async {});
@@ -63,7 +66,70 @@ List<Override> appOverrides(
     ),
     if (cleaningRepo != null)
       cleaningRepositoryProvider.overrideWithValue(cleaningRepo),
+    vaultControllerProvider.overrideWith(vault ?? FakeVaultController.new),
   ];
+}
+
+/// The flat info transfer without a server: shows [initial] and records
+/// what was asked.
+class FakeVaultController extends VaultController {
+  FakeVaultController([
+    this.initial = const VaultView(),
+    this.askedDevices = 1,
+  ]);
+
+  final VaultView initial;
+
+  /// What [request] answers: how many devices were asked.
+  final int askedDevices;
+  final calls = <String>[];
+
+  @override
+  VaultView build() => initial;
+
+  @override
+  Future<void> refresh() async => calls.add('refresh');
+
+  @override
+  Future<int> request(String address) async {
+    calls.add('request $address');
+    return askedDevices;
+  }
+
+  @override
+  Future<void> getLatest() async => calls.add('getLatest');
+
+  @override
+  Future<void> approve(VaultAsk ask) async {
+    calls.add('approve ${ask.request.id}');
+    state = state.copyWith(asks: const []);
+  }
+
+  @override
+  Future<void> decline(VaultAsk ask) async {
+    calls.add('decline ${ask.request.id}');
+    state = state.copyWith(asks: const []);
+  }
+
+  @override
+  Future<void> cancelMine() async {
+    calls.add('cancel');
+    state = state.copyWith(mine: () => null);
+  }
+
+  @override
+  Future<void> changed() async => calls.add('changed');
+
+  @override
+  Future<StoredInvite?> currentInvite() async => null;
+
+  @override
+  Future<void> afterRotation(StoredInvite? old) async =>
+      calls.add('afterRotation');
+
+  @override
+  Future<void> memberRemoved(String memberId) async =>
+      calls.add('memberRemoved $memberId');
 }
 
 final _t = DateTime.utc(2026, 11, 27);

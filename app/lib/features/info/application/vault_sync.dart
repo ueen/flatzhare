@@ -1,0 +1,528 @@
+import 'dart:convert';
+
+import '../../../core/api/api_exception.dart';
+import '../../../core/api/generated/export.dart';
+import '../../../core/storage/session_storage.dart';
+import '../data/vault_repository.dart';
+import '../domain/flat_info.dart';
+import '../domain/vault_crypto.dart';
+
+/// This device's key for the transfer, and the id the server gave it.
+class VaultDeviceState {
+  const VaultDeviceState({required this.key, this.deviceId});
+
+  factory VaultDeviceState.fromJson(Map<String, Object?> json) =>
+      VaultDeviceState(
+        key: DeviceKey.fromJson(json),
+        deviceId: json['device_id'] as String?,
+      );
+
+  final DeviceKey key;
+  final String? deviceId;
+
+  Map<String, Object?> toJson() => {...key.toJson(), 'device_id': deviceId};
+}
+
+/// What the transfer needs to know about the session.
+class VaultContext {
+  const VaultContext({
+    required this.flatId,
+    required this.meId,
+    required this.codeRev,
+  });
+
+  final String flatId;
+  final String meId;
+
+  /// The flat's current code revision, as the server last said.
+  final int codeRev;
+}
+
+/// Where the transfer keeps its state on this device.
+abstract interface class VaultLocal {
+  Future<FlatInfo> read();
+
+  /// Applies [change] to the flat info at once (nothing else in between) and
+  /// returns the result. Doesn't push it: that's the caller's job.
+  Future<FlatInfo> update(FlatInfo Function(FlatInfo) change);
+
+  Future<VaultDeviceState?> readDevice();
+  Future<void> saveDevice(VaultDeviceState device);
+  Future<StoredInvite?> readInvite();
+  Future<void> saveInvite(StoredInvite invite);
+}
+
+/// A flatmate's device asks for the flat info, with an address that opened.
+class VaultAsk {
+  const VaultAsk({
+    required this.request,
+    required this.address,
+    required this.fingerprint,
+  });
+
+  final VaultRequest request;
+
+  /// The address as the requester typed it.
+  final String address;
+
+  /// Of the requester's key, to compare with their screen.
+  final String fingerprint;
+}
+
+/// What the tab shows about the transfer.
+class VaultView {
+  const VaultView({
+    this.asks = const [],
+    this.mine,
+    this.myFingerprint,
+    this.received,
+  });
+
+  /// Requests waiting for this member's OK.
+  final List<VaultAsk> asks;
+
+  /// This device's own request (open or declined), if any.
+  final VaultRequest? mine;
+
+  /// Of this device's key, shown while waiting.
+  final String? myFingerprint;
+
+  /// What the last refresh merged in from flatmates, if anything changed.
+  final InfoMerge? received;
+
+  VaultView copyWith({
+    List<VaultAsk>? asks,
+    VaultRequest? Function()? mine,
+    InfoMerge? Function()? received,
+  }) => VaultView(
+    asks: asks ?? this.asks,
+    mine: mine != null ? mine() : this.mine,
+    myFingerprint: myFingerprint,
+    received: received != null ? received() : this.received,
+  );
+}
+
+/// Moves the flat info between this device and the flatmates' devices
+/// (docs/PROTOCOL-vault.md): asking, approving, pushing changes and taking a
+/// new invitation code from a flatmate. One step at a time.
+class VaultSync {
+  VaultSync({
+    required VaultRepository repo,
+    required VaultLocal local,
+    required VaultContext? Function() context,
+    required Future<List<int>> Function(String code) flatKeyOf,
+  }) : _repo = repo,
+       _local = local,
+       _context = context,
+       _flatKeyOf = flatKeyOf;
+
+  final VaultRepository _repo;
+  final VaultLocal _local;
+  final VaultContext? Function() _context;
+  final Future<List<int>> Function(String code) _flatKeyOf;
+
+  Future<void> _queue = Future.value();
+  bool _registered = false;
+
+  /// A push that failed (offline …): tried again on the next refresh. With
+  /// the key it must be sealed with, after a rotation.
+  bool _pushPending = false;
+  List<int>? _pendingSealKey;
+  Future<void>? _queuedPush;
+
+  Future<T> _serial<T>(Future<T> Function() step) {
+    final next = _queue.then((_) => step());
+    _queue = next.then((_) {}, onError: (_) {});
+    return next;
+  }
+
+  /// Fetches what flatmates sent and asked. Merges incoming copies, takes a
+  /// newer invitation code from them, answers "Get latest" from trusted
+  /// devices on its own, and returns the rest for the tab.
+  Future<VaultView> refresh() => _serial(() async {
+    final ctx = _context();
+    if (ctx == null) return const VaultView();
+    final me = await _device();
+    final requests = await _repo.requests();
+    final envelopes = await _repo.envelopes();
+
+    // 1. Copies from flatmates.
+    InfoMerge? received;
+    var echo = false;
+    var invite = await _local.readInvite();
+    final keys = [?invite?.flatKey];
+    for (final env in envelopes) {
+      final opened = await _openInfo(ctx, me, env, keys);
+      if (opened == null) continue; // maybe a newer K; it expires on its own
+      final payload = opened;
+      final before = await _local.read();
+      final merge = before.mergeCopy(payload.info);
+      final after = await _local.update((i) => i.mergeCopy(payload.info).info);
+      if (!merge.isEmpty) {
+        received = InfoMerge(
+          after,
+          added: (received?.added ?? 0) + merge.added,
+          changed: (received?.changed ?? 0) + merge.changed,
+          removed: (received?.removed ?? 0) + merge.removed,
+        );
+      }
+      // The sender lacks something this copy has: send everyone the union.
+      if (!payload.info.covers(after)) echo = true;
+      if (invite == null || payload.codeRev > invite.codeRev) {
+        invite = StoredInvite(
+          code: payload.code,
+          codeRev: payload.codeRev,
+          flatKey: await _flatKeyOf(payload.code),
+        );
+        await _local.saveInvite(invite);
+        keys.insert(0, invite.flatKey);
+      }
+      await _ignoreGone(() => _repo.deleteEnvelope(env.id));
+    }
+
+    // 2. Requests.
+    var info = await _local.read();
+    final asks = <VaultAsk>[];
+    VaultRequest? mine;
+    for (final r in requests) {
+      if (r.deviceId == me.deviceId) {
+        mine = r;
+        continue;
+      }
+      if (r.status != VaultRequestStatus.open) continue;
+      if (info.trusts(r.pubkey)) {
+        // "Get latest" from a device a flatmate approved: no tap needed.
+        if (info.hasContent && _fresh(ctx, invite)) {
+          await _sendTo(ctx, info, invite!, [
+            VaultDevice(
+              deviceId: r.deviceId,
+              memberId: r.memberId,
+              pubkey: r.pubkey,
+            ),
+          ], requestId: r.id);
+        }
+        continue;
+      }
+      // A removed device stays out; nobody can approve it again.
+      if (info.devices.any((d) => d.pubkey == r.pubkey)) continue;
+      final ask = await _openAsk(ctx, me, r, keys);
+      if (ask != null) asks.add(ask);
+    }
+
+    // Answered: the copy came with the envelopes above.
+    if (mine != null && mine.status == VaultRequestStatus.answered) {
+      final id = mine.id;
+      await _ignoreGone(() => _repo.cancelRequest(id));
+      mine = null;
+    }
+
+    if (echo || _pushPending) {
+      info = await _ensureMe(ctx, me);
+      await _push(ctx, sealKey: _pendingSealKey);
+    }
+
+    return VaultView(
+      asks: asks,
+      mine: mine,
+      myFingerprint: await fingerprint(me.key.publicKey),
+      received: received,
+    );
+  });
+
+  /// A new flatmate (or a new device) asks for the flat info with the
+  /// address they typed. Returns how many devices were asked; 0 means no
+  /// flatmate has the app yet, and nothing was sent.
+  Future<int> request(String address) => _serial(() async {
+    final ctx = _context();
+    final invite = await _local.readInvite();
+    if (ctx == null || !_fresh(ctx, invite)) {
+      throw const VaultCodeMissing();
+    }
+    final me = await _device();
+    final devices = await _repo.devices();
+    if (devices.isEmpty) return 0;
+    final boxes = [
+      for (final d in devices)
+        _box(
+          d.deviceId,
+          await seal(
+            flatKey: invite!.flatKey,
+            to: b64uDecode(d.pubkey),
+            info: SealFor.address(
+              flatId: ctx.flatId,
+              requesterId: ctx.meId,
+              holderDeviceId: d.deviceId,
+            ),
+            plaintext: utf8.encode(address.trim()),
+          ),
+        ),
+    ];
+    await _withDevice(me, () => _repo.createRequest(boxes));
+    return boxes.length;
+  });
+
+  /// "Get latest from flatmates": a request without an address. Devices
+  /// that already trust this one answer on their own.
+  Future<void> getLatest() => _serial(() async {
+    final me = await _device();
+    await _withDevice(me, () => _repo.createRequest(const []));
+  });
+
+  /// Sends the flat info to the device that asks in [ask] (after a person
+  /// compared the address and the fingerprint), and trusts it from now on.
+  Future<void> approve(VaultAsk ask) => _serial(() async {
+    final ctx = _context();
+    if (ctx == null) return;
+    final me = await _device();
+    await _local.update(
+      (i) => i.withDevice(
+        TrustedDevice(
+          pubkey: ask.request.pubkey,
+          memberId: ask.request.memberId,
+        ),
+      ),
+    );
+    await _ensureMe(ctx, me);
+    await _push(ctx, requestId: ask.request.id, rethrowErrors: true);
+  });
+
+  Future<void> decline(VaultAsk ask) =>
+      _serial(() => _ignoreGone(() => _repo.declineRequest(ask.request.id)));
+
+  /// Withdraws this device's request, or dismisses a declined one.
+  Future<void> cancelMine(String requestId) =>
+      _serial(() => _ignoreGone(() => _repo.cancelRequest(requestId)));
+
+  /// The flat info changed on this device: send it to every trusted device.
+  /// Pushes asked for while one is waiting share it.
+  Future<void> changed() => _queuedPush ??= _serial(() async {
+    _queuedPush = null;
+    _pushPending = true; // until it went out
+    final ctx = _context();
+    if (ctx == null) return;
+    final me = await _device();
+    await _ensureMe(ctx, me);
+    await _push(ctx);
+  });
+
+  /// Right after this device made a new invitation code: sends the info with
+  /// the new code once more, sealed with the [old] K the others still have.
+  Future<void> afterRotation(StoredInvite? old) => _serial(() async {
+    final ctx = _context();
+    if (ctx == null || old == null) return;
+    _pushPending = true;
+    _pendingSealKey = old.flatKey;
+    final me = await _device();
+    await _ensureMe(ctx, me);
+    await _push(ctx, sealKey: old.flatKey);
+  });
+
+  /// [memberId] left the flat: their devices get no more updates.
+  Future<void> memberRemoved(String memberId) => _serial(() async {
+    final ctx = _context();
+    if (ctx == null) return;
+    _pushPending = true;
+    await _local.update((i) => i.withoutMember(memberId));
+    await _push(ctx);
+  });
+
+  /// The invitation code this device knows, before it makes a new one.
+  Future<StoredInvite?> currentInvite() => _local.readInvite();
+
+  // ------------------------------------------------------------------ steps
+
+  /// Seals the info to every trusted device (except this one) and sends it.
+  /// Without [rethrowErrors], a failure is remembered and retried on the
+  /// next refresh.
+  Future<void> _push(
+    VaultContext ctx, {
+    List<int>? sealKey,
+    String? requestId,
+    bool rethrowErrors = false,
+  }) async {
+    final invite = await _local.readInvite();
+    // A stale code: K is no longer the flat's. Wait for the new one.
+    if (invite == null || (sealKey == null && !_fresh(ctx, invite))) return;
+    try {
+      final info = await _local.read();
+      final targets = [
+        for (final d in await _repo.devices())
+          if (info.trusts(d.pubkey)) d,
+      ];
+      _pushPending = false;
+      _pendingSealKey = null;
+      // An answer to a request goes out even empty, so the request closes.
+      if (targets.isEmpty || (!info.hasContent && requestId == null)) return;
+      await _sendTo(
+        ctx,
+        info,
+        invite,
+        targets,
+        sealKey: sealKey,
+        requestId: requestId,
+      );
+    } on ApiException catch (e) {
+      if (e.kind == ApiErrorKind.unauthorized || rethrowErrors) rethrow;
+      _pushPending = true;
+      _pendingSealKey = sealKey ?? _pendingSealKey;
+    }
+  }
+
+  Future<void> _sendTo(
+    VaultContext ctx,
+    FlatInfo info,
+    StoredInvite invite,
+    List<VaultDevice> targets, {
+    List<int>? sealKey,
+    String? requestId,
+  }) async {
+    final payload = InfoPayload.encode(
+      info,
+      code: invite.code,
+      codeRev: invite.codeRev,
+    );
+    final envelopes = [
+      for (final d in targets)
+        _box(
+          d.deviceId,
+          await seal(
+            flatKey: sealKey ?? invite.flatKey,
+            to: b64uDecode(d.pubkey),
+            info: SealFor.info(flatId: ctx.flatId, deviceId: d.deviceId),
+            plaintext: payload,
+          ),
+        ),
+    ];
+    await _repo.send(envelopes, requestId: requestId);
+  }
+
+  Future<({FlatInfo info, String code, int codeRev})?> _openInfo(
+    VaultContext ctx,
+    VaultDeviceState me,
+    VaultEnvelope env,
+    List<List<int>> keys,
+  ) async {
+    for (final k in keys) {
+      final bytes = await open(
+        flatKey: k,
+        me: me.key,
+        ephemeral: b64uDecode(env.ephemeral),
+        box: b64uDecode(env.box),
+        info: SealFor.info(flatId: ctx.flatId, deviceId: me.deviceId!),
+      );
+      if (bytes == null) continue;
+      try {
+        return InfoPayload.decode(bytes, ctx.flatId);
+      } on Object {
+        return null; // sealed with K, but not a payload: ignore it
+      }
+    }
+    return null;
+  }
+
+  Future<VaultAsk?> _openAsk(
+    VaultContext ctx,
+    VaultDeviceState me,
+    VaultRequest r,
+    List<List<int>> keys,
+  ) async {
+    final ephemeral = r.ephemeral, box = r.box;
+    if (ephemeral == null || box == null) return null;
+    for (final k in keys) {
+      final bytes = await open(
+        flatKey: k,
+        me: me.key,
+        ephemeral: b64uDecode(ephemeral),
+        box: b64uDecode(box),
+        info: SealFor.address(
+          flatId: ctx.flatId,
+          requesterId: r.memberId,
+          holderDeviceId: me.deviceId!,
+        ),
+      );
+      if (bytes == null) continue;
+      return VaultAsk(
+        request: r,
+        address: utf8.decode(bytes, allowMalformed: true),
+        fingerprint: await fingerprint(b64uDecode(r.pubkey)),
+      );
+    }
+    return null;
+  }
+
+  /// Adds this device to the trusted ones, so flatmates send it changes.
+  Future<FlatInfo> _ensureMe(VaultContext ctx, VaultDeviceState me) {
+    final pubkey = me.key.pubkey;
+    return _local.update(
+      (i) => i.devices.any((d) => d.pubkey == pubkey)
+          ? i
+          : i.withDevice(TrustedDevice(pubkey: pubkey, memberId: ctx.meId)),
+    );
+  }
+
+  /// This device's key, made and registered on first use. Registering again
+  /// once per run is cheap and notices a server that forgot the device.
+  Future<VaultDeviceState> _device() async {
+    var device = await _local.readDevice();
+    if (device == null) {
+      device = VaultDeviceState(key: await DeviceKey.generate());
+      await _local.saveDevice(device);
+    }
+    if (device.deviceId == null || !_registered) {
+      String id;
+      try {
+        id = await _repo.register(device.key.pubkey);
+      } on ApiException catch (e) {
+        // Another device has this key (a copied backup?): make a new one.
+        if (e.code != 'key_taken') rethrow;
+        device = VaultDeviceState(key: await DeviceKey.generate());
+        id = await _repo.register(device.key.pubkey);
+      }
+      device = VaultDeviceState(key: device.key, deviceId: id);
+      await _local.saveDevice(device);
+      _registered = true;
+    }
+    return device;
+  }
+
+  /// Runs [call]; if the server forgot this device, registers it and tries
+  /// once more.
+  Future<void> _withDevice(
+    VaultDeviceState me,
+    Future<void> Function() call,
+  ) async {
+    try {
+      await call();
+    } on ApiException catch (e) {
+      if (e.code != 'no_device') rethrow;
+      _registered = false;
+      await _device();
+      await call();
+    }
+  }
+
+  static bool _fresh(VaultContext ctx, StoredInvite? invite) =>
+      invite != null && invite.codeRev >= ctx.codeRev;
+
+  static SealedBox _box(String deviceId, Sealed s) => SealedBox(
+    deviceId: deviceId,
+    ephemeral: b64u(s.ephemeral),
+    box: b64u(s.box),
+  );
+
+  static Future<void> _ignoreGone(Future<void> Function() call) async {
+    try {
+      await call();
+    } on ApiException catch (e) {
+      if (e.kind != ApiErrorKind.notFound && e.kind != ApiErrorKind.conflict) {
+        rethrow;
+      }
+    }
+  }
+}
+
+/// This device doesn't know the flat's current invitation code, so it can't
+/// seal or open anything yet.
+class VaultCodeMissing implements Exception {
+  const VaultCodeMissing();
+}

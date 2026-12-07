@@ -1,4 +1,6 @@
 import 'package:flatzhare/app.dart';
+import 'package:flatzhare/core/api/generated/export.dart';
+import 'package:flatzhare/features/info/application/vault_sync.dart';
 import 'package:flatzhare/features/info/data/info_store.dart';
 import 'package:flatzhare/features/info/domain/flat_info.dart';
 import 'package:flutter/material.dart';
@@ -35,14 +37,18 @@ void main() {
     store = MemoryInfoStore();
   });
 
-  Future<void> openInfo(WidgetTester tester) async {
+  Future<void> openInfo(
+    WidgetTester tester, {
+    FakeVaultController Function()? vault,
+    String? inviteCode = 'tulip-otter-mango-crane',
+  }) async {
     tester.view.physicalSize = const Size(800, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          ...appOverrides(repo),
+          ...appOverrides(repo, vault: vault, inviteCode: inviteCode),
           infoStoreProvider.overrideWithValue(store),
         ],
         child: const FlatzhareApp(),
@@ -181,5 +187,127 @@ void main() {
     expect(e.deleted, isTrue);
     expect(e.text, isEmpty);
     expect(find.text('Door code'), findsNothing);
+  });
+
+  group('flat info transfer', () {
+    testWidgets('a flatmate on an empty tab can ask for the flat info', (
+      tester,
+    ) async {
+      final vault = FakeVaultController();
+      await openInfo(tester, vault: () => vault);
+
+      await tester.tap(find.text('Get the flat info from flatmates'));
+      await tester.pumpAndSettle();
+      expect(find.text('Get the flat info'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Bahnhofstr. 12');
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+
+      expect(vault.calls, contains('request Bahnhofstr. 12'));
+    });
+
+    testWidgets('no flatmate has the app yet: says so', (tester) async {
+      final vault = FakeVaultController(const VaultView(), 0);
+      await openInfo(tester, vault: () => vault);
+
+      await tester.tap(find.text('Get the flat info from flatmates'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Bahnhofstr. 12');
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('None of your flatmates'), findsOneWidget);
+    });
+
+    testWidgets('a request shows the address check and can be sent', (
+      tester,
+    ) async {
+      store.info = const FlatInfo(flatId: 'flat', address: 'Bahnhofstr. 12');
+      final vault = FakeVaultController(
+        VaultView(
+          asks: [
+            VaultAsk(
+              request: VaultRequest(
+                id: 'r1',
+                memberId: 'jonas',
+                deviceId: 'd2',
+                pubkey: 'key',
+                status: VaultRequestStatus.open,
+                closedBy: null,
+                ephemeral: 'e',
+                box: 'b',
+                createdAt: DateTime.utc(2026, 12, 7),
+                expiresAt: DateTime.utc(2026, 12, 8),
+              ),
+              address: 'bahnhofstr 12',
+              fingerprint: 'K7QF-M2XD',
+            ),
+          ],
+        ),
+      );
+      await openInfo(tester, vault: () => vault);
+
+      expect(find.text('Jonas asks for the flat info'), findsOneWidget);
+      expect(find.text('The address matches.'), findsOneWidget);
+      expect(find.textContaining('K7QF-M2XD'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Send'));
+      await tester.pumpAndSettle();
+      expect(vault.calls, contains('approve r1'));
+      expect(find.text('Jonas asks for the flat info'), findsNothing);
+    });
+
+    testWidgets('a new invitation code from a flatmate can be typed in', (
+      tester,
+    ) async {
+      when(
+        () => repo.adoptCode(
+          any(),
+          flatName: any(named: 'flatName'),
+          codeRev: any(named: 'codeRev'),
+        ),
+      ).thenAnswer((_) async => true);
+      final vault = FakeVaultController();
+      await openInfo(tester, vault: () => vault, inviteCode: null);
+
+      expect(find.text('New invitation code'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'tulip-otter-maple-crane'),
+        'Otter Tulip Mango Crane',
+      );
+      await tester.tap(find.text('Use code'));
+      await tester.pumpAndSettle();
+
+      verify(
+        () => repo.adoptCode(
+          'otter-tulip-mango-crane',
+          flatName: 'Sunny Side',
+          codeRev: 1,
+        ),
+      ).called(1);
+      expect(vault.calls, contains('getLatest'));
+    });
+
+    testWidgets('a wrong code says so', (tester) async {
+      when(
+        () => repo.adoptCode(
+          any(),
+          flatName: any(named: 'flatName'),
+          codeRev: any(named: 'codeRev'),
+        ),
+      ).thenAnswer((_) async => false);
+      await openInfo(tester, inviteCode: null);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'tulip-otter-maple-crane'),
+        'otter-tulip-mango-crane',
+      );
+      await tester.tap(find.text('Use code'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text("That isn't this flat's current invitation code."),
+        findsOneWidget,
+      );
+    });
   });
 }

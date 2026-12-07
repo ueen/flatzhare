@@ -13,8 +13,10 @@ import '../../../core/widgets/content_width.dart';
 import '../../../core/widgets/copy_button.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/flat_info_controller.dart';
+import '../application/vault_controller.dart';
 import '../domain/flat_info.dart';
 import 'info_sheet.dart';
+import 'vault_cards.dart';
 
 /// Tab 4: the flat's shared notes (Wi-Fi, door codes, contacts, house
 /// rules), each one text whose first line is its title. Kept only on members' devices, encrypted by the OS keystore;
@@ -34,6 +36,7 @@ class InfoScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
           children: [
+            VaultCards(address: info.address),
             if (entries.isEmpty)
               const _Empty()
             else
@@ -44,7 +47,7 @@ class InfoScreen extends ConsumerWidget {
                 ),
             const SizedBox(height: 12),
             _AddressTile(address: info.address),
-            const _FileActions(),
+            _FileActions(hasContent: info.hasContent),
             const SizedBox(height: 16),
             const _PrivacyNote(),
           ],
@@ -127,6 +130,16 @@ class _Empty extends ConsumerWidget {
             label: Text(l.infoAddNote),
             onPressed: () => _edit(context, ref),
           ),
+          // A new flatmate: the others have it already.
+          if (hasJoinedFlatmates(ref) &&
+              ref.watch(vaultControllerProvider).mine == null) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.key_outlined),
+              label: Text(l.vaultAskButton),
+              onPressed: () => askFlatmates(context, ref),
+            ),
+          ],
         ],
       ),
     );
@@ -221,7 +234,15 @@ class _AddressTile extends ConsumerWidget {
   Future<void> _change(BuildContext context, WidgetRef ref) async {
     final next = await showDialog<String>(
       context: context,
-      builder: (_) => _AddressDialog(initial: address),
+      builder: (context) {
+        final l = AppLocalizations.of(context);
+        return AddressDialog(
+          initial: address,
+          title: l.infoAddressLabel,
+          helper: l.infoAddressHint,
+          action: l.save,
+        );
+      },
     );
     if (next == null || next == address) return;
     await ref.read(flatInfoProvider.notifier).setAddress(next);
@@ -246,56 +267,12 @@ class _AddressTile extends ConsumerWidget {
   }
 }
 
-class _AddressDialog extends StatefulWidget {
-  const _AddressDialog({required this.initial});
-
-  final String initial;
-
-  @override
-  State<_AddressDialog> createState() => _AddressDialogState();
-}
-
-class _AddressDialogState extends State<_AddressDialog> {
-  late final _controller = TextEditingController(text: widget.initial);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _submit() => Navigator.pop(context, _controller.text.trim());
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(l.infoAddressLabel),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        maxLength: 120,
-        textCapitalization: TextCapitalization.words,
-        decoration: InputDecoration(
-          helperText: l.infoAddressHint,
-          helperMaxLines: 4,
-        ),
-        onSubmitted: (_) => _submit(),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l.cancel),
-        ),
-        TextButton(onPressed: _submit, child: Text(l.save)),
-      ],
-    );
-  }
-}
-
 /// Export to and import from a JSON file (a backup, or moving to a new flat).
 class _FileActions extends ConsumerWidget {
-  const _FileActions();
+  const _FileActions({required this.hasContent});
+
+  /// Whether there is something here already, so "Get latest" makes sense.
+  final bool hasContent;
 
   Future<void> _export(BuildContext context, WidgetRef ref) async {
     final l = AppLocalizations.of(context);
@@ -327,14 +304,14 @@ class _FileActions extends ConsumerWidget {
     try {
       entries = InfoFile.decode(utf8.decode(await files.first.readAsBytes()));
     } on Object {
-      if (context.mounted) _tell(context, l.infoImportInvalid);
+      if (context.mounted) await tell(context, l.infoImportInvalid);
       return;
     }
     final controller = ref.read(flatInfoProvider.notifier);
     final merge = await controller.preview(entries);
     if (!context.mounted) return;
     if (merge.isEmpty) {
-      _tell(context, l.infoImportNothing);
+      await tell(context, l.infoImportNothing);
       return;
     }
     final ok = await confirm(
@@ -345,19 +322,6 @@ class _FileActions extends ConsumerWidget {
     );
     if (ok) await controller.apply(merge);
   }
-
-  void _tell(BuildContext context, String text) => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      content: Text(text),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(AppLocalizations.of(context).ok),
-        ),
-      ],
-    ),
-  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -372,14 +336,23 @@ class _FileActions extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
+      child: Wrap(
+        spacing: 8,
         children: [
+          if (hasContent && hasJoinedFlatmates(ref))
+            TextButton.icon(
+              icon: const Icon(Icons.sync),
+              label: Text(l.vaultGetLatest),
+              onPressed: () => guarded(() async {
+                await ref.read(vaultControllerProvider.notifier).getLatest();
+                if (context.mounted) await tell(context, l.vaultGetLatestDone);
+              }),
+            ),
           TextButton.icon(
             icon: const Icon(Icons.upload_outlined),
             label: Text(l.infoExport),
             onPressed: () => guarded(() => _export(context, ref)),
           ),
-          const SizedBox(width: 8),
           TextButton.icon(
             icon: const Icon(Icons.download_outlined),
             label: Text(l.infoImport),

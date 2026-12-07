@@ -52,6 +52,11 @@ _FlatInfo _$FlatInfoFromJson(Map<String, dynamic> json) => _FlatInfo(
           ?.map((e) => InfoEntry.fromJson(e as Map<String, dynamic>))
           .toList() ??
       const <InfoEntry>[],
+  devices:
+      (json['devices'] as List<dynamic>?)
+          ?.map((e) => TrustedDevice.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const <TrustedDevice>[],
 );
 
 Map<String, dynamic> _$FlatInfoToJson(_FlatInfo instance) => <String, dynamic>{
@@ -59,4 +64,19 @@ Map<String, dynamic> _$FlatInfoToJson(_FlatInfo instance) => <String, dynamic>{
   'address': instance.address,
   'addressUpdatedAt': instance.addressUpdatedAt,
   'entries': instance.entries.map((e) => e.toJson()).toList(),
+  'devices': instance.devices.map((e) => e.toJson()).toList(),
 };
+
+_TrustedDevice _$TrustedDeviceFromJson(Map<String, dynamic> json) =>
+    _TrustedDevice(
+      pubkey: json['pubkey'] as String,
+      memberId: json['memberId'] as String,
+      removed: json['removed'] as bool? ?? false,
+    );
+
+Map<String, dynamic> _$TrustedDeviceToJson(_TrustedDevice instance) =>
+    <String, dynamic>{
+      'pubkey': instance.pubkey,
+      'memberId': instance.memberId,
+      'removed': instance.removed,
+    };

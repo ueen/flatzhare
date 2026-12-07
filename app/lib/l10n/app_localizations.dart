@@ -2248,6 +2248,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'In the browser this protection is weaker than in the app.'**
   String get infoPrivacyWeb;
+
+  /// No description provided for @vaultAskButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Get the flat info from flatmates'**
+  String get vaultAskButton;
+
+  /// No description provided for @vaultAskTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get the flat info'**
+  String get vaultAskTitle;
+
+  /// No description provided for @vaultAskBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the flat\'s address. A flatmate checks it and sends you the flat info.'**
+  String get vaultAskBody;
+
+  /// No description provided for @vaultAskNobody.
+  ///
+  /// In en, this message translates to:
+  /// **'None of your flatmates has the app yet. Once one has, ask again.'**
+  String get vaultAskNobody;
+
+  /// No description provided for @vaultWaitingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for a flatmate'**
+  String get vaultWaitingTitle;
+
+  /// No description provided for @vaultWaitingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A flatmate needs to confirm. If they ask, your device code is {fingerprint}.'**
+  String vaultWaitingBody(String fingerprint);
+
+  /// No description provided for @vaultDeclinedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A flatmate declined'**
+  String get vaultDeclinedTitle;
+
+  /// No description provided for @vaultDeclinedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the address with your flatmates and try again.'**
+  String get vaultDeclinedBody;
+
+  /// No description provided for @vaultTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get vaultTryAgain;
+
+  /// No description provided for @vaultRequestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} asks for the flat info'**
+  String vaultRequestTitle(String name);
+
+  /// No description provided for @vaultRequestTyped.
+  ///
+  /// In en, this message translates to:
+  /// **'Address typed: {address}'**
+  String vaultRequestTyped(String address);
+
+  /// No description provided for @vaultRequestOurs.
+  ///
+  /// In en, this message translates to:
+  /// **'Our address: {address}'**
+  String vaultRequestOurs(String address);
+
+  /// No description provided for @vaultRequestNoAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Our address: not set'**
+  String get vaultRequestNoAddress;
+
+  /// No description provided for @vaultRequestMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'The address matches.'**
+  String get vaultRequestMatches;
+
+  /// No description provided for @vaultRequestDiffers.
+  ///
+  /// In en, this message translates to:
+  /// **'The address differs. Only send if you know it\'s them.'**
+  String get vaultRequestDiffers;
+
+  /// No description provided for @vaultRequestDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Device code: {fingerprint}. It should match the one on their screen.'**
+  String vaultRequestDevice(String fingerprint);
+
+  /// No description provided for @vaultSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get vaultSend;
+
+  /// No description provided for @vaultDecline.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get vaultDecline;
+
+  /// No description provided for @vaultSomeone.
+  ///
+  /// In en, this message translates to:
+  /// **'A flatmate'**
+  String get vaultSomeone;
+
+  /// No description provided for @vaultReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated from flatmates. New: {added} · Changed: {changed} · Removed: {removed}'**
+  String vaultReceived(int added, int changed, int removed);
+
+  /// No description provided for @vaultGetLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Get latest'**
+  String get vaultGetLatest;
+
+  /// No description provided for @vaultGetLatestDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked your flatmates\' devices. Changes arrive within a minute while one of them is open.'**
+  String get vaultGetLatestDone;
+
+  /// No description provided for @vaultStaleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New invitation code'**
+  String get vaultStaleTitle;
+
+  /// No description provided for @vaultStaleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A flatmate made a new invitation code. Type it here to keep the flat info in sync with everyone.'**
+  String get vaultStaleBody;
+
+  /// No description provided for @vaultStaleUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use code'**
+  String get vaultStaleUse;
+
+  /// No description provided for @vaultStaleWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'That isn\'t this flat\'s current invitation code.'**
+  String get vaultStaleWrong;
 }
 
 class _AppLocalizationsDelegate

@@ -1,0 +1,489 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/api/generated/export.dart';
+import '../../../core/ui/errors.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../flat/application/session_controller.dart';
+import '../../flat/domain/flat_code.dart';
+import '../application/vault_controller.dart';
+import '../application/vault_sync.dart';
+import '../domain/flat_info.dart';
+
+/// Whether the flat has someone else who opened the app: only they can send
+/// the flat info.
+bool hasJoinedFlatmates(WidgetRef ref) {
+  final s = ref.watch(sessionControllerProvider).value;
+  return s != null && s.members.any((m) => m.id != s.meId && m.joined);
+}
+
+/// Asks for the address and sends the request to the flatmates' devices.
+Future<void> askFlatmates(BuildContext context, WidgetRef ref) async {
+  final l = AppLocalizations.of(context);
+  final address = await showDialog<String>(
+    context: context,
+    builder: (_) => AddressDialog(
+      initial: '',
+      title: l.vaultAskTitle,
+      helper: l.vaultAskBody,
+      action: l.vaultSend,
+    ),
+  );
+  if (address == null || address.isEmpty || !context.mounted) return;
+  try {
+    final asked = await ref
+        .read(vaultControllerProvider.notifier)
+        .request(address);
+    if (asked == 0 && context.mounted) await tell(context, l.vaultAskNobody);
+  } on Object catch (e) {
+    if (context.mounted) showError(context, e);
+  }
+}
+
+/// A short message with an OK button.
+Future<void> tell(BuildContext context, String text) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    content: Text(text),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(AppLocalizations.of(context).ok),
+      ),
+    ],
+  ),
+);
+
+/// The transfer's cards at the top of the Flat info tab: a new invitation
+/// code to type, flatmates asking, this device's own request, and what just
+/// came in.
+class VaultCards extends ConsumerWidget {
+  const VaultCards({super.key, required this.address});
+
+  /// This copy's address, to compare with what a requester typed.
+  final String address;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final view = ref.watch(vaultControllerProvider);
+    final invite = ref.watch(currentInviteProvider);
+    final session = ref.watch(sessionControllerProvider).value;
+    final stale = session != null && invite.hasValue && invite.value == null;
+    final names = {
+      for (final m in session?.members ?? <Member>[]) m.id: m.name,
+    };
+    final mine = view.mine;
+
+    final cards = [
+      if (stale) const _StaleCodeCard(),
+      for (final ask in view.asks)
+        _AskCard(
+          key: ValueKey(ask.request.id),
+          ask: ask,
+          name: names[ask.request.memberId],
+          ours: address,
+        ),
+      if (mine != null && mine.status == VaultRequestStatus.open)
+        _WaitingCard(fingerprint: view.myFingerprint ?? ''),
+      if (mine != null && mine.status == VaultRequestStatus.declined)
+        const _DeclinedCard(),
+      if (view.received case final r?) _ReceivedCard(merge: r),
+    ];
+    if (cards.isEmpty) return const SizedBox.shrink();
+    return Column(
+      children: [
+        for (final c in cards)
+          Padding(padding: const EdgeInsets.only(bottom: 12), child: c),
+      ],
+    );
+  }
+}
+
+class _VaultCard extends StatelessWidget {
+  const _VaultCard({
+    required this.icon,
+    required this.title,
+    required this.body,
+    this.actions = const [],
+    this.tone,
+  });
+
+  final IconData icon;
+  final String title;
+  final List<Widget> body;
+  final List<Widget> actions;
+  final Color? tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      color: tone ?? theme.colorScheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ...body,
+            if (actions.isNotEmpty)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Wrap(spacing: 8, children: actions),
+              )
+            else
+              const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Runs [action] with a spinner in place of the buttons; errors show.
+class _Busy extends StatefulWidget {
+  const _Busy({required this.builder});
+
+  final Widget Function(void Function(Future<void> Function()) run) builder;
+
+  @override
+  State<_Busy> createState() => _BusyState();
+}
+
+class _BusyState extends State<_Busy> {
+  var _busy = false;
+
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+    } on Object catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _busy
+      ? const Padding(
+          padding: EdgeInsets.all(8),
+          child: SizedBox.square(
+            dimension: 24,
+            child: CircularProgressIndicator(strokeWidth: 3),
+          ),
+        )
+      : widget.builder(_run);
+}
+
+class _AskCard extends ConsumerWidget {
+  const _AskCard({
+    super.key,
+    required this.ask,
+    required this.name,
+    required this.ours,
+  });
+
+  final VaultAsk ask;
+  final String? name;
+  final String ours;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final matches =
+        ours.isNotEmpty &&
+        normaliseAddress(ours) == normaliseAddress(ask.address);
+    final vault = ref.read(vaultControllerProvider.notifier);
+    return _VaultCard(
+      icon: Icons.key_outlined,
+      title: l.vaultRequestTitle(name ?? l.vaultSomeone),
+      body: [
+        Text(l.vaultRequestTyped(ask.address)),
+        Text(ours.isEmpty ? l.vaultRequestNoAddress : l.vaultRequestOurs(ours)),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Icon(
+              matches ? Icons.check_circle : Icons.error_outline,
+              size: 18,
+              color: matches
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.error,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                matches ? l.vaultRequestMatches : l.vaultRequestDiffers,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          l.vaultRequestDevice(ask.fingerprint),
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
+      actions: [
+        _Busy(
+          builder: (run) => Wrap(
+            spacing: 8,
+            children: [
+              TextButton(
+                onPressed: () => run(() => vault.decline(ask)),
+                child: Text(l.vaultDecline),
+              ),
+              FilledButton(
+                onPressed: () => run(() => vault.approve(ask)),
+                child: Text(l.vaultSend),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _WaitingCard extends ConsumerWidget {
+  const _WaitingCard({required this.fingerprint});
+
+  final String fingerprint;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    return _VaultCard(
+      icon: Icons.hourglass_top,
+      title: l.vaultWaitingTitle,
+      body: [Text(l.vaultWaitingBody(fingerprint))],
+      actions: [
+        _Busy(
+          builder: (run) => TextButton(
+            onPressed: () => run(
+              () => ref.read(vaultControllerProvider.notifier).cancelMine(),
+            ),
+            child: Text(l.cancel),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DeclinedCard extends ConsumerWidget {
+  const _DeclinedCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final vault = ref.read(vaultControllerProvider.notifier);
+    return _VaultCard(
+      icon: Icons.block,
+      title: l.vaultDeclinedTitle,
+      tone: Theme.of(context).colorScheme.errorContainer,
+      body: [Text(l.vaultDeclinedBody)],
+      actions: [
+        _Busy(
+          builder: (run) => Wrap(
+            spacing: 8,
+            children: [
+              TextButton(
+                onPressed: () => run(vault.cancelMine),
+                child: Text(l.cancel),
+              ),
+              FilledButton(
+                onPressed: () => run(() async {
+                  await vault.cancelMine();
+                  if (context.mounted) await askFlatmates(context, ref);
+                }),
+                child: Text(l.vaultTryAgain),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReceivedCard extends ConsumerWidget {
+  const _ReceivedCard({required this.merge});
+
+  final InfoMerge merge;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      color: theme.colorScheme.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+        child: Row(
+          children: [
+            const Icon(Icons.sync, size: 20),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                l.vaultReceived(merge.added, merge.changed, merge.removed),
+              ),
+            ),
+            IconButton(
+              tooltip: l.ok,
+              icon: const Icon(Icons.close),
+              onPressed: () =>
+                  ref.read(vaultControllerProvider.notifier).dismissReceived(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A flatmate made a new invitation code: this device needs it to keep
+/// sealing and opening the flat info.
+class _StaleCodeCard extends ConsumerStatefulWidget {
+  const _StaleCodeCard();
+
+  @override
+  ConsumerState<_StaleCodeCard> createState() => _StaleCodeCardState();
+}
+
+class _StaleCodeCardState extends ConsumerState<_StaleCodeCard> {
+  final _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _use() async {
+    final l = AppLocalizations.of(context);
+    final code = FlatCodeFormat.tryNormalize(_controller.text);
+    if (code == null) {
+      setState(() => _error = l.vaultStaleWrong);
+      return;
+    }
+    final ok = await ref
+        .read(sessionControllerProvider.notifier)
+        .adoptCode(code);
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _error = l.vaultStaleWrong);
+      return;
+    }
+    await ref.read(vaultControllerProvider.notifier).getLatest();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return _VaultCard(
+      icon: Icons.vpn_key_outlined,
+      title: l.vaultStaleTitle,
+      body: [
+        Text(l.vaultStaleBody),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _controller,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: InputDecoration(
+            hintText: 'tulip-otter-maple-crane',
+            errorText: _error,
+          ),
+          onChanged: (_) {
+            if (_error != null) setState(() => _error = null);
+          },
+        ),
+      ],
+      actions: [
+        _Busy(
+          builder: (run) => FilledButton(
+            onPressed: () => run(_use),
+            child: Text(l.vaultStaleUse),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Asks for an address (the flat's own, or the one a new flatmate knows).
+class AddressDialog extends StatefulWidget {
+  const AddressDialog({
+    super.key,
+    required this.initial,
+    required this.title,
+    required this.helper,
+    required this.action,
+  });
+
+  final String initial;
+  final String title;
+  final String helper;
+  final String action;
+
+  @override
+  State<AddressDialog> createState() => _AddressDialogState();
+}
+
+class _AddressDialogState extends State<AddressDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() => Navigator.pop(context, _controller.text.trim());
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 120,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(
+          helperText: widget.helper,
+          helperMaxLines: 4,
+        ),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l.cancel),
+        ),
+        TextButton(onPressed: _submit, child: Text(widget.action)),
+      ],
+    );
+  }
+}

@@ -1348,4 +1348,101 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get infoPrivacyWeb =>
       'Im Browser ist dieser Schutz schwächer als in der App.';
+
+  @override
+  String get vaultAskButton => 'WG-Infos von Mitbewohnenden holen';
+
+  @override
+  String get vaultAskTitle => 'WG-Infos holen';
+
+  @override
+  String get vaultAskBody =>
+      'Tippe die Adresse der WG ein. Jemand aus der WG prüft sie und schickt dir die WG-Infos.';
+
+  @override
+  String get vaultAskNobody =>
+      'Noch niemand aus deiner WG hat die App. Sobald jemand sie hat, frag nochmals.';
+
+  @override
+  String get vaultWaitingTitle => 'Warten auf Mitbewohnende';
+
+  @override
+  String vaultWaitingBody(String fingerprint) {
+    return 'Jemand aus der WG muss bestätigen. Falls gefragt: Dein Gerätecode ist $fingerprint.';
+  }
+
+  @override
+  String get vaultDeclinedTitle => 'Jemand hat abgelehnt';
+
+  @override
+  String get vaultDeclinedBody =>
+      'Prüft die Adresse zusammen und versuch es nochmals.';
+
+  @override
+  String get vaultTryAgain => 'Nochmals versuchen';
+
+  @override
+  String vaultRequestTitle(String name) {
+    return '$name möchte die WG-Infos';
+  }
+
+  @override
+  String vaultRequestTyped(String address) {
+    return 'Eingetippte Adresse: $address';
+  }
+
+  @override
+  String vaultRequestOurs(String address) {
+    return 'Unsere Adresse: $address';
+  }
+
+  @override
+  String get vaultRequestNoAddress => 'Unsere Adresse: nicht eingetragen';
+
+  @override
+  String get vaultRequestMatches => 'Die Adresse stimmt.';
+
+  @override
+  String get vaultRequestDiffers =>
+      'Die Adresse ist anders. Schick nur, wenn du sicher bist, dass es die Person ist.';
+
+  @override
+  String vaultRequestDevice(String fingerprint) {
+    return 'Gerätecode: $fingerprint. Er sollte zu dem auf ihrem Bildschirm passen.';
+  }
+
+  @override
+  String get vaultSend => 'Schicken';
+
+  @override
+  String get vaultDecline => 'Ablehnen';
+
+  @override
+  String get vaultSomeone => 'Jemand aus der WG';
+
+  @override
+  String vaultReceived(int added, int changed, int removed) {
+    return 'Von Mitbewohnenden aktualisiert. Neu: $added · Geändert: $changed · Entfernt: $removed';
+  }
+
+  @override
+  String get vaultGetLatest => 'Neuste holen';
+
+  @override
+  String get vaultGetLatestDone =>
+      'Die Geräte deiner Mitbewohnenden sind gefragt. Änderungen kommen innert einer Minute, sobald eines davon offen ist.';
+
+  @override
+  String get vaultStaleTitle => 'Neuer Einladungscode';
+
+  @override
+  String get vaultStaleBody =>
+      'Jemand hat einen neuen Einladungscode gemacht. Tippe ihn hier ein, damit die WG-Infos mit allen synchron bleiben.';
+
+  @override
+  String get vaultStaleUse => 'Code verwenden';
+
+  @override
+  String get vaultStaleWrong =>
+      'Das ist nicht der aktuelle Einladungscode dieser WG.';
 }

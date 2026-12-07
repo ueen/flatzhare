@@ -1340,4 +1340,101 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get infoPrivacyWeb =>
       'In the browser this protection is weaker than in the app.';
+
+  @override
+  String get vaultAskButton => 'Get the flat info from flatmates';
+
+  @override
+  String get vaultAskTitle => 'Get the flat info';
+
+  @override
+  String get vaultAskBody =>
+      'Type the flat\'s address. A flatmate checks it and sends you the flat info.';
+
+  @override
+  String get vaultAskNobody =>
+      'None of your flatmates has the app yet. Once one has, ask again.';
+
+  @override
+  String get vaultWaitingTitle => 'Waiting for a flatmate';
+
+  @override
+  String vaultWaitingBody(String fingerprint) {
+    return 'A flatmate needs to confirm. If they ask, your device code is $fingerprint.';
+  }
+
+  @override
+  String get vaultDeclinedTitle => 'A flatmate declined';
+
+  @override
+  String get vaultDeclinedBody =>
+      'Check the address with your flatmates and try again.';
+
+  @override
+  String get vaultTryAgain => 'Try again';
+
+  @override
+  String vaultRequestTitle(String name) {
+    return '$name asks for the flat info';
+  }
+
+  @override
+  String vaultRequestTyped(String address) {
+    return 'Address typed: $address';
+  }
+
+  @override
+  String vaultRequestOurs(String address) {
+    return 'Our address: $address';
+  }
+
+  @override
+  String get vaultRequestNoAddress => 'Our address: not set';
+
+  @override
+  String get vaultRequestMatches => 'The address matches.';
+
+  @override
+  String get vaultRequestDiffers =>
+      'The address differs. Only send if you know it\'s them.';
+
+  @override
+  String vaultRequestDevice(String fingerprint) {
+    return 'Device code: $fingerprint. It should match the one on their screen.';
+  }
+
+  @override
+  String get vaultSend => 'Send';
+
+  @override
+  String get vaultDecline => 'Decline';
+
+  @override
+  String get vaultSomeone => 'A flatmate';
+
+  @override
+  String vaultReceived(int added, int changed, int removed) {
+    return 'Updated from flatmates. New: $added · Changed: $changed · Removed: $removed';
+  }
+
+  @override
+  String get vaultGetLatest => 'Get latest';
+
+  @override
+  String get vaultGetLatestDone =>
+      'Asked your flatmates\' devices. Changes arrive within a minute while one of them is open.';
+
+  @override
+  String get vaultStaleTitle => 'New invitation code';
+
+  @override
+  String get vaultStaleBody =>
+      'A flatmate made a new invitation code. Type it here to keep the flat info in sync with everyone.';
+
+  @override
+  String get vaultStaleUse => 'Use code';
+
+  @override
+  String get vaultStaleWrong =>
+      'That isn\'t this flat\'s current invitation code.';
 }

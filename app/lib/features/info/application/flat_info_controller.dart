@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../flat/application/session_controller.dart';
 import '../data/info_store.dart';
 import '../domain/flat_info.dart';
+import 'vault_controller.dart';
 
 /// The flat info of the current flat, as kept on this device.
 ///
@@ -64,6 +67,15 @@ class FlatInfoController extends AsyncNotifier<FlatInfo> {
 
   Future<void> apply(InfoMerge merge) => _write(merge.info);
 
+  /// Applies a change that came from the transfer (a flatmate's copy, a
+  /// trusted device). Not sent on again: the transfer decides that.
+  Future<FlatInfo> receive(FlatInfo Function(FlatInfo) change) async {
+    final info = await _current;
+    final next = change(info);
+    if (next != info) await _write(next, share: false);
+    return next;
+  }
+
   /// Newer than now and than the copy it replaces, by this member.
   InfoEntry _touch(FlatInfo info, InfoEntry entry) {
     final before = info.entries.where((e) => e.id == entry.id).firstOrNull;
@@ -74,9 +86,11 @@ class FlatInfoController extends AsyncNotifier<FlatInfo> {
     return entry.copyWith(updatedAt: at, updatedBy: _me);
   }
 
-  Future<void> _write(FlatInfo info) async {
+  /// Keeps [info] and, when [share], sends it to the flatmates' devices.
+  Future<void> _write(FlatInfo info, {bool share = true}) async {
     state = AsyncData(info);
     await ref.read(infoStoreProvider).write(info);
+    if (share) unawaited(ref.read(vaultControllerProvider.notifier).changed());
   }
 }
 
