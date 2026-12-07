@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 
 def normalise(code: str) -> str:
-    return '-'.join(w for w in re.split(r'[\s-]+', code.lower()) if w)
+    return '-'.join(w for w in re.split(r'[^a-z]+', code.lower()) if w)
 
 
 def hkdf(ikm: bytes, info: bytes, salt=None) -> bytes:

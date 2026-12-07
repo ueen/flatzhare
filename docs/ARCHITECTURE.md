@@ -21,13 +21,17 @@ Cross-cutting rules (all in the contract's description):
 
 ## Flat codes
 
-Four words from the EFF short word list (1,295 words after dropping `yo-yo`, about 41 bits), e.g. `tulip-otter-maple-crane`. Input is case-insensitive and tolerant of spaces, dashes and other separators. The code alone is enough to join; joining is rate-limited per IP and per flat. Any member can rotate the code (old links stop working, members stay) and remove members (their token is revoked). **The word list is frozen once launched.**
+Four words from the EFF short word list (1,295 words after dropping `yo-yo`, about 41 bits), e.g. `tulip-otter-mango-crane`. Input is case-insensitive and tolerant of spaces, dashes and other separators. The code alone is enough to join; joining is rate-limited per IP and per flat. Any member can rotate the code (old links stop working, members stay) and remove members (their token is revoked). **The word list is frozen once launched.**
 
 A flat also has a **display name** chosen by the members (e.g. "Sunny Side"), shown in the app bar of every screen and editable by anyone in Settings. The name is just a label; the 4-word code stays the only way in. The server stores the name in plain text, so the app asks people not to use the street address: the address is the flat secret that protects the Flat info tab and stays on devices.
 
-So the user sees the code before the flat exists, creating is two calls: `POST /v1/flats/code` reserves a fresh code for an hour (rate-limited per IP; a reserved code is never handed out twice), and `POST /v1/flats` with that code uses the reservation up. An expired or reused reservation answers 409 `code_expired`, and the app shows a new code. The code is read-only in the app ("Other words" asks for a new one).
+The app makes the code on the device (a secure random generator picks the 4 words) and the server never sees it, see [PROTOCOL-vault.md](PROTOCOL-vault.md). The app derives `seed = Argon2id(code)` and from it `join` (sent to the server) and the flat key K (kept on the device). The server stores only `join_lookup = HMAC-SHA256(code key, join)`, with the key outside the database (`code_key` in the config, or `data/code.key`), so a leaked database alone can't be brute-forced. `POST /v1/flats`, `POST /v1/flats/join/preview`, `POST /v1/flats/join` and `POST /v1/flat/code` all take `join`; a `join` that another flat already uses answers 409 `code_taken`, and the app picks new words. `code_rev` counts new codes, so a phone can tell whether the code it stored is still the current one; if not, the invite screen offers a new one.
 
-The server never stores a code in readable form. It keeps an HMAC-SHA256 of the code (for lookups on join) and an AES-256-GCM copy (so members can see and share it), both keyed with a server secret (`code_key` in the config, or `data/code.key`, created on first start). A plain hash would not be enough: 4 words are about 41 bits, so a leaked database could be brute-forced; with the key kept outside the database, a dump alone reveals no code. The cost is one HMAC per join and one decrypt per flat state, a few microseconds. If the key is lost, flats keep working, but the app shows no code until a member rotates it in Settings, so back the key up together with the database.
+Argon2id is slow on purpose (64 MiB, about 0.5 s on a phone, 1.5 s in a browser). Phones run it in an isolate; the web app runs it in a Web Worker (`web/derive_worker.js`, compiled from `web_worker/derive_worker.dart` by `tool/build_web_worker.sh`, not checked in; it falls back to the main thread if the worker is missing). The create screen starts deriving while the user types the other fields, and both create and join show a short progress text.
+
+Invite links are `<web base>/join#<code>`: the code is after the `#`, so it never reaches GitHub Pages or the API, not even on a reload. Older `/join/<code>` links still open.
+
+Flats from before this change have no `join_lookup` (PHP can't derive Argon2id from the old code), so a member makes a new code in Settings.
 
 ## API (`api/`)
 

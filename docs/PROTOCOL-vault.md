@@ -34,7 +34,8 @@ The *Flat info* tab (internally: the vault) holds the Wi-Fi details, door codes,
 ### From the code to K
 
 ```
-code   = normalise(typed)            lowercase, words split on "-" or spaces, joined with "-"
+code   = normalise(typed)            lowercase, split on anything that isn't a-z, exactly 4 words
+                                     from the list, joined with "-"
 seed   = Argon2id(code, salt = "flatzhare/v1/invite", m = 64 MiB, t = 3, p = 1, 32 bytes)
 join   = HKDF(seed, info = "flatzhare/v1/join")       → sent to the server (base64url)
 K      = HKDF(seed, info = "flatzhare/v1/flat-key")   → stays on the phone
