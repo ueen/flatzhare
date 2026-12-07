@@ -2,6 +2,7 @@ import 'package:flatzhare/app.dart';
 import 'package:flatzhare/features/info/data/info_store.dart';
 import 'package:flatzhare/features/info/domain/flat_info.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -83,6 +84,50 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a one-line note is plain text, and both kinds copy', (
+    tester,
+  ) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    store.info = const FlatInfo(
+      flatId: 'flat',
+      entries: [
+        InfoEntry(id: 'a', text: 'Door code 4711', updatedAt: 1),
+        InfoEntry(id: 'b', text: 'Wi-Fi\nFlatNet / hunter22', updatedAt: 1),
+      ],
+    );
+    await openInfo(tester);
+
+    final line = tester.widget<Linkify>(
+      find.widgetWithText(Linkify, 'Door code 4711'),
+    );
+    expect(line.style?.fontWeight, isNot(FontWeight.w700));
+    final title = tester.widget<Linkify>(find.widgetWithText(Linkify, 'Wi-Fi'));
+    expect(title.style?.fontWeight, FontWeight.w700);
+
+    final copy = find.byTooltip('Copy');
+    expect(copy, findsNWidgets(2));
+    // Sorted by title: "Door code 4711" first.
+    await tester.tap(copy.at(0));
+    await tester.tap(copy.at(1));
+    await tester.pump(const Duration(seconds: 3));
+    expect(copied, ['Door code 4711', 'FlatNet / hunter22']);
   });
 
   testWidgets('an older note with a title opens as one text', (tester) async {

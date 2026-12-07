@@ -63,7 +63,7 @@ abstract class InfoEntry with _$InfoEntry {
     ].where((s) => s.isNotEmpty).join('\n'),
   }.trim();
 
-  /// The first line of [content], shown bold in the list.
+  /// The first line of [content]: the bold title when there are more lines.
   String get headline => content.split('\n').first.trim();
 
   /// Everything after the first line.

@@ -133,8 +133,9 @@ class _Empty extends ConsumerWidget {
   }
 }
 
-/// One note: the first line bold, the rest below with tappable links.
-/// Tapping the card edits it.
+/// One note. With several lines the first is the bold title and the rest is
+/// shown below; a single line is just text. Links are tappable, the copy
+/// button copies the text (without the title). Tapping the card edits it.
 class _NoteCard extends ConsumerWidget {
   const _NoteCard({super.key, required this.entry});
 
@@ -145,6 +146,9 @@ class _NoteCard extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final details = entry.details;
+    // One line: no title, just the text.
+    final single = details.isEmpty;
+    final copyText = single ? entry.headline : details;
     final linkStyle = TextStyle(
       color: theme.colorScheme.primary,
       decoration: TextDecoration.underline,
@@ -170,17 +174,19 @@ class _NoteCard extends ConsumerWidget {
                       text: _titleOf(entry),
                       onOpen: _open,
                       options: _linkOptions,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: single
+                          ? theme.textTheme.bodyLarge
+                          : theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                       linkStyle: linkStyle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: single ? null : 2,
+                      overflow: single ? null : TextOverflow.ellipsis,
                     ),
                   ),
-                  if (details.isNotEmpty)
+                  if (copyText.isNotEmpty)
                     CopyButton(
-                      text: details,
+                      text: copyText,
                       tooltip: l.infoCopy,
                       tonal: false,
                     ),
