@@ -5,13 +5,17 @@ import '../../../core/api/api_providers.dart';
 import '../../../core/api/generated/export.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/storage/session_storage.dart';
+import '../domain/flat_code.dart';
+import '../domain/invite_keys.dart';
+import 'invite_key_deriver.dart';
 
 /// Flat, members and the device's membership. The only place that talks to the
 /// flat/members API; every error comes out as an [ApiException].
 class FlatRepository {
-  FlatRepository(this._api, this._storage, this._db);
+  FlatRepository(this._api, this._storage, this._db, this._deriver);
 
   final FlatzhareApi _api;
+  final InviteKeyDeriver _deriver;
   final SessionStorage _storage;
   final AppDatabase _db;
 
@@ -19,36 +23,42 @@ class FlatRepository {
 
   Future<FlatState?> cachedState() => _storage.readState();
 
-  /// Asks the server for a fresh 4-word code, held for this device for a while.
-  /// The code is the invite; the user sees it before creating the flat.
-  Future<CodeReservation> reserveCode() =>
-      _guard(() => _api.flat.reserveFlatCode());
+  /// The invitation code this device knows, if any. It is stale when its
+  /// `codeRev` differs from the flat's (someone made a new code since).
+  Future<StoredInvite?> readInvite() => _storage.readInvite();
 
-  /// Creates a flat with a [code] from [reserveCode] and a display [name].
-  /// [flatmates] are added by name; they pick themselves when they join.
-  /// An expired reservation throws a conflict with code `code_expired`.
+  /// Creates a flat whose invitation is [code] (made on this device with
+  /// FlatCodeFormat.generate) and display [name]. [flatmates] are added by
+  /// name; they pick themselves when they join. If another flat has the same
+  /// code, this throws a conflict with code `code_taken`: pick new words.
   Future<FlatState> create({
     required String code,
     required String name,
     required String memberName,
     List<String> flatmates = const [],
   }) async {
+    final keys = await _deriver.derive(code);
     final session = await _guard(
       () => _api.flat.createFlat(
         body: CreateFlatRequest(
-          code: code,
+          join: keys.join,
           name: name,
           memberName: memberName,
           flatmates: flatmates.isEmpty ? null : flatmates,
         ),
       ),
     );
-    return _start(session);
+    return _start(session, code, keys);
   }
 
-  /// The flat's name and the flatmates who haven't joined yet.
-  Future<JoinPreview> previewJoin(String code) =>
-      _guard(() => _api.flat.previewJoin(body: JoinPreviewRequest(code: code)));
+  /// The flat's name and the flatmates who haven't joined yet. [code] must be
+  /// normalised; the slow part (deriving) is remembered for [join].
+  Future<JoinPreview> previewJoin(String code) async {
+    final keys = await _deriver.derive(code);
+    return _guard(
+      () => _api.flat.previewJoin(body: JoinPreviewRequest(join: keys.join)),
+    );
+  }
 
   /// Joins as the flatmate [memberId] (from [previewJoin]) or, without it, as
   /// someone new called [memberName].
@@ -57,16 +67,17 @@ class FlatRepository {
     String? memberName,
     String? memberId,
   }) async {
+    final keys = await _deriver.derive(code);
     final session = await _guard(
       () => _api.flat.joinFlat(
         body: JoinFlatRequest(
-          code: code,
+          join: keys.join,
           memberName: memberName,
           memberId: memberId,
         ),
       ),
     );
-    return _start(session);
+    return _start(session, code, keys);
   }
 
   Future<FlatState> fetch() async {
@@ -83,7 +94,27 @@ class FlatRepository {
     ),
   );
 
-  Future<FlatCode> rotateCode() => _guard(() => _api.flat.rotateFlatCode());
+  /// Makes a new invitation code on this device and gives the server only its
+  /// `join` value. Old codes and links stop working; members stay. Returns
+  /// the new code.
+  Future<String> rotateCode() async {
+    for (var attempt = 1; ; attempt++) {
+      final code = FlatCodeFormat.generate();
+      final keys = await _deriver.derive(code);
+      try {
+        final rev = await _guard(
+          () => _api.flat.rotateFlatCode(body: JoinValue(join: keys.join)),
+        );
+        await _storage.saveInvite(
+          StoredInvite(code: code, codeRev: rev.codeRev, flatKey: keys.flatKey),
+        );
+        return code;
+      } on ApiException catch (e) {
+        // Another flat has these words (rare): try others.
+        if (!e.isCodeTaken || attempt == 3) rethrow;
+      }
+    }
+  }
 
   Future<Member> updateMember(
     String memberId,
@@ -113,11 +144,23 @@ class FlatRepository {
     await _db.clearAll();
   }
 
-  Future<FlatState> _start(Session session) async {
+  Future<FlatState> _start(
+    Session session,
+    String code,
+    InviteKeys keys,
+  ) async {
     // Nothing from an earlier flat may leak into this one.
     await _db.clearAll();
+    await _storage.clear();
     await _storage.saveToken(session.token);
     await _storage.saveState(session.state);
+    await _storage.saveInvite(
+      StoredInvite(
+        code: code,
+        codeRev: session.state.flat.codeRev,
+        flatKey: keys.flatKey,
+      ),
+    );
     return session.state;
   }
 
@@ -129,5 +172,6 @@ final flatRepositoryProvider = Provider<FlatRepository>(
     ref.watch(apiProvider),
     ref.watch(sessionStorageProvider),
     ref.watch(appDatabaseProvider),
+    ref.watch(inviteKeyDeriverProvider),
   ),
 );

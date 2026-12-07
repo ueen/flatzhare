@@ -14,6 +14,7 @@ class OnboardingForm extends StatelessWidget {
     required this.busy,
     required this.onSubmit,
     this.enabled = true,
+    this.busyText,
   });
 
   final GlobalKey<FormState> formKey;
@@ -26,6 +27,9 @@ class OnboardingForm extends StatelessWidget {
 
   /// False keeps the button disabled (without a spinner), e.g. while data loads.
   final bool enabled;
+
+  /// Shown under the button while [busy], for waits longer than a moment.
+  final String? busyText;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +60,16 @@ class OnboardingForm extends StatelessWidget {
                         )
                       : Text(action),
                 ),
+                if (busy && busyText != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    busyText!,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

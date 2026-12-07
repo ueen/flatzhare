@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ErrorDetail {
 
-/// Machine-readable code, e.g. unauthorized, not_found, validation_failed, conflict, code_expired, rate_limited, app_update_required, server_error.
+/// Machine-readable code, e.g. unauthorized, not_found, validation_failed, conflict, code_taken, rate_limited, app_update_required, server_error.
  String get code;/// Human-readable message (English).
  String get message;/// For validation_failed, the offending field.
  String? get field;/// For app_update_required, the minimum supported app version.
@@ -219,7 +219,7 @@ class _ErrorDetail implements ErrorDetail {
   const _ErrorDetail({required this.code, required this.message, this.field, @JsonKey(name: 'min_app_version') this.minAppVersion});
   factory _ErrorDetail.fromJson(Map<String, dynamic> json) => _$ErrorDetailFromJson(json);
 
-/// Machine-readable code, e.g. unauthorized, not_found, validation_failed, conflict, code_expired, rate_limited, app_update_required, server_error.
+/// Machine-readable code, e.g. unauthorized, not_found, validation_failed, conflict, code_taken, rate_limited, app_update_required, server_error.
 @override final  String code;
 /// Human-readable message (English).
 @override final  String message;

@@ -21,33 +21,6 @@ class _FlatClient implements FlatClient {
   final ParseErrorLogger? errorLogger;
 
   @override
-  Future<CodeReservation> reserveFlatCode() async {
-    final _extra = <String, dynamic>{};
-    final queryParameters = <String, dynamic>{};
-    final _headers = <String, dynamic>{};
-    const Map<String, dynamic>? _data = null;
-    final _options = _setStreamType<CodeReservation>(
-      Options(method: 'POST', headers: _headers, extra: _extra)
-          .compose(
-            _dio.options,
-            '/flats/code',
-            queryParameters: queryParameters,
-            data: _data,
-          )
-          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
-    );
-    final _result = await _dio.fetch<Map<String, Object?>>(_options);
-    late CodeReservation _value;
-    try {
-      _value = CodeReservation.fromJson(_result.data!);
-    } on Object catch (e, s) {
-      errorLogger?.logError(e, s, _options, response: _result);
-      rethrow;
-    }
-    return _value;
-  }
-
-  @override
   Future<Session> createFlat({required CreateFlatRequest body}) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
@@ -192,13 +165,14 @@ class _FlatClient implements FlatClient {
   }
 
   @override
-  Future<FlatCode> rotateFlatCode() async {
+  Future<CodeRevision> rotateFlatCode({required JoinValue body}) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
     final _headers = <String, dynamic>{};
-    const Map<String, dynamic>? _data = null;
-    final _options = _setStreamType<FlatCode>(
-      Options(method: 'POST', headers: _headers, extra: _extra)
+    final _data = <String, dynamic>{};
+    _data.addAll(body.toJson());
+    final _options = _setStreamType<CodeRevision>(
+      Options(method: 'PUT', headers: _headers, extra: _extra)
           .compose(
             _dio.options,
             '/flat/code',
@@ -208,9 +182,9 @@ class _FlatClient implements FlatClient {
           .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
     );
     final _result = await _dio.fetch<Map<String, Object?>>(_options);
-    late FlatCode _value;
+    late CodeRevision _value;
     try {
-      _value = FlatCode.fromJson(_result.data!);
+      _value = CodeRevision.fromJson(_result.data!);
     } on Object catch (e, s) {
       errorLogger?.logError(e, s, _options, response: _result);
       rethrow;

@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$JoinPreviewRequest {
 
- String get code;
+ JoinString get join;
 /// Create a copy of JoinPreviewRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +28,16 @@ $JoinPreviewRequestCopyWith<JoinPreviewRequest> get copyWith => _$JoinPreviewReq
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is JoinPreviewRequest&&(identical(other.code, code) || other.code == code));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is JoinPreviewRequest&&(identical(other.join, join) || other.join == join));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,code);
+int get hashCode => Object.hash(runtimeType,join);
 
 @override
 String toString() {
-  return 'JoinPreviewRequest(code: $code)';
+  return 'JoinPreviewRequest(join: $join)';
 }
 
 
@@ -48,7 +48,7 @@ abstract mixin class $JoinPreviewRequestCopyWith<$Res>  {
   factory $JoinPreviewRequestCopyWith(JoinPreviewRequest value, $Res Function(JoinPreviewRequest) _then) = _$JoinPreviewRequestCopyWithImpl;
 @useResult
 $Res call({
- String code
+ JoinString join
 });
 
 
@@ -65,10 +65,10 @@ class _$JoinPreviewRequestCopyWithImpl<$Res>
 
 /// Create a copy of JoinPreviewRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? code = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? join = null,}) {
   return _then(_self.copyWith(
-code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
-as String,
+join: null == join ? _self.join : join // ignore: cast_nullable_to_non_nullable
+as JoinString,
   ));
 }
 
@@ -153,10 +153,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String code)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( JoinString join)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _JoinPreviewRequest() when $default != null:
-return $default(_that.code);case _:
+return $default(_that.join);case _:
   return orElse();
 
 }
@@ -174,10 +174,10 @@ return $default(_that.code);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String code)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( JoinString join)  $default,) {final _that = this;
 switch (_that) {
 case _JoinPreviewRequest():
-return $default(_that.code);case _:
+return $default(_that.join);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -194,10 +194,10 @@ return $default(_that.code);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String code)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( JoinString join)?  $default,) {final _that = this;
 switch (_that) {
 case _JoinPreviewRequest() when $default != null:
-return $default(_that.code);case _:
+return $default(_that.join);case _:
   return null;
 
 }
@@ -209,10 +209,10 @@ return $default(_that.code);case _:
 @JsonSerializable()
 
 class _JoinPreviewRequest implements JoinPreviewRequest {
-  const _JoinPreviewRequest({required this.code});
+  const _JoinPreviewRequest({required this.join});
   factory _JoinPreviewRequest.fromJson(Map<String, dynamic> json) => _$JoinPreviewRequestFromJson(json);
 
-@override final  String code;
+@override final  JoinString join;
 
 /// Create a copy of JoinPreviewRequest
 /// with the given fields replaced by the non-null parameter values.
@@ -227,16 +227,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _JoinPreviewRequest&&(identical(other.code, code) || other.code == code));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _JoinPreviewRequest&&(identical(other.join, join) || other.join == join));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,code);
+int get hashCode => Object.hash(runtimeType,join);
 
 @override
 String toString() {
-  return 'JoinPreviewRequest(code: $code)';
+  return 'JoinPreviewRequest(join: $join)';
 }
 
 
@@ -247,7 +247,7 @@ abstract mixin class _$JoinPreviewRequestCopyWith<$Res> implements $JoinPreviewR
   factory _$JoinPreviewRequestCopyWith(_JoinPreviewRequest value, $Res Function(_JoinPreviewRequest) _then) = __$JoinPreviewRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String code
+ JoinString join
 });
 
 
@@ -264,10 +264,10 @@ class __$JoinPreviewRequestCopyWithImpl<$Res>
 
 /// Create a copy of JoinPreviewRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? code = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? join = null,}) {
   return _then(_JoinPreviewRequest(
-code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
-as String,
+join: null == join ? _self.join : join // ignore: cast_nullable_to_non_nullable
+as JoinString,
   ));
 }
 

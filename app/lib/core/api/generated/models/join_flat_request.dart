@@ -4,14 +4,15 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'join_string.dart';
+
 part 'join_flat_request.freezed.dart';
 part 'join_flat_request.g.dart';
 
 @Freezed()
 abstract class JoinFlatRequest with _$JoinFlatRequest {
   const factory JoinFlatRequest({
-    /// 4 words; case and separators (space, hyphen, dot) don't matter.
-    required String code,
+    required JoinString join,
 
     /// Join as this flatmate (one of JoinPreview.open_members).
     @JsonKey(name: 'member_id') String? memberId,

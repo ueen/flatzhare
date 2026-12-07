@@ -1,6 +1,10 @@
 import 'package:flatzhare/core/api/generated/export.dart';
+import 'package:flatzhare/core/storage/session_storage.dart';
 import 'package:flatzhare/features/cleaning/data/cleaning_repository.dart';
+import 'package:flatzhare/features/flat/application/session_controller.dart';
 import 'package:flatzhare/features/flat/data/flat_repository.dart';
+import 'package:flatzhare/features/flat/data/invite_key_deriver.dart';
+import 'package:flatzhare/features/flat/domain/invite_keys.dart';
 import 'package:flatzhare/features/money/data/money_repository.dart';
 import 'package:flatzhare/features/money/domain/cost_split.dart';
 import 'package:flatzhare/features/sync/application/sync_controller.dart';
@@ -19,9 +23,12 @@ class MockCleaningRepository extends Mock implements CleaningRepository {}
 class MockSyncController extends Mock implements SyncController {}
 
 /// Overrides for pumping the whole app: [repo] for the flat, no network sync,
-/// and an empty to-do list (or [todos]).
+/// and an empty to-do list (or [todos]). New invitation codes come from
+/// [codes] in order; this device knows [inviteCode] (null: it doesn't).
 List<Override> appOverrides(
   FlatRepository repo, {
+  List<String> codes = const ['tulip-otter-mango-crane'],
+  String? inviteCode = 'tulip-otter-mango-crane',
   List<Todo> todos = const [],
   TodoRepository? todoRepo,
   MoneyOverview? money,
@@ -32,8 +39,18 @@ List<Override> appOverrides(
   final sync = MockSyncController();
   when(sync.sync).thenAnswer((_) async {});
   when(sync.syncAll).thenAnswer((_) async {});
+  final queue = [...codes];
   return [
     flatRepositoryProvider.overrideWithValue(repo),
+    inviteKeyDeriverProvider.overrideWithValue(fastDeriver()),
+    newInviteCodeProvider.overrideWithValue(
+      () => queue.length > 1 ? queue.removeAt(0) : queue.single,
+    ),
+    currentInviteProvider.overrideWith(
+      (ref) async => inviteCode == null
+          ? null
+          : StoredInvite(code: inviteCode, codeRev: 1, flatKey: const [1]),
+    ),
     syncControllerProvider.overrideWithValue(sync),
     todoListProvider.overrideWith(
       (ref) => Stream.value(TodoList(items: todos, doneRetentionDays: 7)),
@@ -64,8 +81,13 @@ Member member(String id, String name, {int version = 1, bool joined = true}) =>
       version: version,
     );
 
+/// Skips Argon2id: `join` is just `join:<code>`.
+InviteKeyDeriver fastDeriver() => InviteKeyDeriver(
+  (code) async => InviteKeys(join: 'join:$code', flatKey: const [1, 2, 3]),
+);
+
 FlatState flatState({
-  String code = 'tulip-otter-maple-crane',
+  int codeRev = 1,
   String name = 'Sunny Side',
   int version = 1,
 }) => FlatState(
@@ -73,8 +95,7 @@ FlatState flatState({
   flat: Flat(
     id: 'flat',
     name: name,
-    code: code,
-    joinUrl: 'https://flatzhare.test/join/$code',
+    codeRev: codeRev,
     createdAt: _t,
     updatedAt: _t,
     version: version,
@@ -84,9 +105,6 @@ FlatState flatState({
 
 JoinPreview joinPreview(String flatName, [List<OpenMember> open = const []]) =>
     JoinPreview(flatName: flatName, openMembers: open);
-
-CodeReservation reservation(String code) =>
-    CodeReservation(code: code, expiresAt: _t.add(const Duration(hours: 1)));
 
 Todo todo(
   String id,

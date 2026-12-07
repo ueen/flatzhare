@@ -7,7 +7,7 @@ part of 'join_preview_request.dart';
 // **************************************************************************
 
 _JoinPreviewRequest _$JoinPreviewRequestFromJson(Map<String, dynamic> json) =>
-    _JoinPreviewRequest(code: json['code'] as String);
+    _JoinPreviewRequest(join: json['join'] as String);
 
 Map<String, dynamic> _$JoinPreviewRequestToJson(_JoinPreviewRequest instance) =>
-    <String, dynamic>{'code': instance.code};
+    <String, dynamic>{'join': instance.join};

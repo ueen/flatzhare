@@ -52,24 +52,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get createCodeNew => 'Other words';
 
   @override
-  String get createCodeExpired =>
-      'That code ran out. Here is a new one, tap Create flat again.';
+  String get createCodeTaken =>
+      'Another flat already has these words. Here are new ones, tap Create flat again.';
 
   @override
   String get joinTitle => 'Join a flat';
 
   @override
   String get joinBody =>
-      'Ask a flatmate for the invitation code. It\'s four words, like tulip-otter-maple-crane.';
+      'Ask a flatmate for the invitation code. It\'s four words, like tulip-otter-mango-crane.';
 
   @override
   String get flatCodeLabel => 'Invitation code';
 
   @override
-  String get flatCodeHint => 'tulip-otter-maple-crane';
+  String get flatCodeHint => 'tulip-otter-mango-crane';
 
   @override
   String get flatCodeInvalid => 'An invitation code is four words.';
+
+  @override
+  String flatCodeUnknownWords(String words) {
+    return 'Not in the word list: $words. Check the spelling.';
+  }
+
+  @override
+  String get inviteSecuring => 'Securing the invitation code…';
+
+  @override
+  String get inviteChecking => 'Checking the invitation code…';
 
   @override
   String get joinAction => 'Join flat';
@@ -102,6 +113,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String inviteShareTextNoLink(String code) {
     return 'Join our flat on Flatzhare with the code $code';
   }
+
+  @override
+  String get inviteUnknownTitle => 'This device doesn\'t know the code';
+
+  @override
+  String get inviteUnknownBody =>
+      'The invitation code is only kept on your devices, never on the server. Ask a flatmate for it, or make a new one. The old code then stops working.';
+
+  @override
+  String get inviteUnknownShort => 'Invitation code not on this device';
 
   @override
   String get done => 'Done';

@@ -19,11 +19,11 @@ abstract class Flat with _$Flat {
     ///
     required String name,
 
-    /// The 4-word flat code (the invite), lowercase and hyphen-separated.
-    required String code,
-
-    /// Invite link, if the server knows its public web URL.
-    @JsonKey(name: 'join_url') required String? joinUrl,
+    /// Counts invitation code changes. The server never knows the code itself; members' devices.
+    /// remember it with this number, and a different number means the remembered code is out.
+    /// of date. 0 means the flat has no code yet (flats from before codes were made on the device).
+    ///
+    @JsonKey(name: 'code_rev') required int codeRev,
     @JsonKey(name: 'created_at') required DateTime createdAt,
     @JsonKey(name: 'updated_at') required DateTime updatedAt,
     required int version,

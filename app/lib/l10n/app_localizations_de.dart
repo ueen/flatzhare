@@ -52,24 +52,35 @@ class AppLocalizationsDe extends AppLocalizations {
   String get createCodeNew => 'Andere Wörter';
 
   @override
-  String get createCodeExpired =>
-      'Der Code ist abgelaufen. Hier ist ein neuer, tippe nochmal auf «WG erstellen».';
+  String get createCodeTaken =>
+      'Diese Wörter hat schon eine andere WG. Hier sind neue, tippe nochmals auf WG erstellen.';
 
   @override
   String get joinTitle => 'WG beitreten';
 
   @override
   String get joinBody =>
-      'Frag eine Mitbewohnerin nach dem Einladungscode. Er besteht aus vier Wörtern, z. B. tulip-otter-maple-crane.';
+      'Frag eine Mitbewohnerin nach dem Einladungscode. Er besteht aus vier Wörtern, z. B. tulip-otter-mango-crane.';
 
   @override
   String get flatCodeLabel => 'Einladungscode';
 
   @override
-  String get flatCodeHint => 'tulip-otter-maple-crane';
+  String get flatCodeHint => 'tulip-otter-mango-crane';
 
   @override
   String get flatCodeInvalid => 'Ein Einladungscode besteht aus vier Wörtern.';
+
+  @override
+  String flatCodeUnknownWords(String words) {
+    return 'Nicht in der Wortliste: $words. Prüfe die Schreibweise.';
+  }
+
+  @override
+  String get inviteSecuring => 'Einladungscode wird gesichert…';
+
+  @override
+  String get inviteChecking => 'Einladungscode wird geprüft…';
 
   @override
   String get joinAction => 'Beitreten';
@@ -102,6 +113,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String inviteShareTextNoLink(String code) {
     return 'Tritt unserer WG auf Flatzhare bei, mit dem Code $code';
   }
+
+  @override
+  String get inviteUnknownTitle => 'Dieses Gerät kennt den Code nicht';
+
+  @override
+  String get inviteUnknownBody =>
+      'Der Einladungscode ist nur auf euren Geräten gespeichert, nie auf dem Server. Frag deine Mitbewohner danach oder erstelle einen neuen. Der alte Code funktioniert dann nicht mehr.';
+
+  @override
+  String get inviteUnknownShort => 'Einladungscode nicht auf diesem Gerät';
 
   @override
   String get done => 'Fertig';

@@ -46,7 +46,7 @@ void main() {
     tester,
   ) async {
     when(
-      () => repo.join(code: 'tulip-otter-maple-crane', memberName: 'Jonas'),
+      () => repo.join(code: 'tulip-otter-mango-crane', memberName: 'Jonas'),
     ).thenAnswer((_) async => flatState());
 
     await pumpApp(tester);
@@ -55,14 +55,14 @@ void main() {
 
     await tester.enterText(
       find.byType(TextFormField).at(0),
-      'Tulip Otter MAPLE crane',
+      ' Tulip  Otter-MANGO_crane ',
     );
     await tester.enterText(find.byType(TextFormField).at(1), '  Jonas ');
     await tester.tap(find.text('Join flat'));
     await tester.pumpAndSettle();
 
     verify(
-      () => repo.join(code: 'tulip-otter-maple-crane', memberName: 'Jonas'),
+      () => repo.join(code: 'tulip-otter-mango-crane', memberName: 'Jonas'),
     ).called(1);
     // The app bar shows the flat's display name.
     expect(find.text('Sunny Side'), findsOneWidget);
@@ -84,11 +84,23 @@ void main() {
     await tester.tap(find.text('Join with an invitation code'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'one two');
+    await tester.enterText(find.byType(TextFormField).at(0), 'tulip otter');
     await tester.enterText(find.byType(TextFormField).at(1), 'Jonas');
     await tester.tap(find.text('Join flat'));
     await tester.pumpAndSettle();
     expect(find.text('An invitation code is four words.'), findsOneWidget);
+
+    // A typo: the word that isn't in the list is named.
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'tulip otter maple crane',
+    );
+    await tester.tap(find.text('Join flat'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Not in the word list: maple. Check the spelling.'),
+      findsOneWidget,
+    );
     verifyNever(
       () => repo.join(
         code: any(named: 'code'),
@@ -98,7 +110,7 @@ void main() {
 
     await tester.enterText(
       find.byType(TextFormField).at(0),
-      'one two three four',
+      'tulip otter mango crane',
     );
     await tester.tap(find.text('Join flat'));
     await tester.pumpAndSettle();
@@ -111,20 +123,20 @@ void main() {
   testWidgets(
     'the invite shows who hasn\'t joined yet; picking a name claims it',
     (tester) async {
-      when(() => repo.previewJoin('tulip-otter-maple-crane')).thenAnswer(
+      when(() => repo.previewJoin('tulip-otter-mango-crane')).thenAnswer(
         (_) async => joinPreview('Sunny Side', [
           const OpenMember(id: 'm2', name: 'Jonas'),
           const OpenMember(id: 'm3', name: 'Mia'),
         ]),
       );
       when(
-        () => repo.join(code: 'tulip-otter-maple-crane', memberId: 'm3'),
+        () => repo.join(code: 'tulip-otter-mango-crane', memberId: 'm3'),
       ).thenAnswer((_) async => flatState());
 
       await openJoin(tester);
       await tester.enterText(
         find.byType(TextFormField).at(0),
-        'tulip otter maple crane',
+        'tulip otter mango crane',
       );
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
@@ -149,7 +161,7 @@ void main() {
       await tester.pumpAndSettle();
 
       verify(
-        () => repo.join(code: 'tulip-otter-maple-crane', memberId: 'm3'),
+        () => repo.join(code: 'tulip-otter-mango-crane', memberId: 'm3'),
       ).called(1);
       expect(find.byType(NavigationBar), findsOneWidget);
     },
@@ -176,7 +188,7 @@ void main() {
     await openJoin(tester);
     await tester.enterText(
       find.byType(TextFormField).at(0),
-      'tulip-otter-maple-crane',
+      'tulip-otter-mango-crane',
     );
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();

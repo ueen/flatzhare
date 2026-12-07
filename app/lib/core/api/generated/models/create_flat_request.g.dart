@@ -8,7 +8,7 @@ part of 'create_flat_request.dart';
 
 _CreateFlatRequest _$CreateFlatRequestFromJson(Map<String, dynamic> json) =>
     _CreateFlatRequest(
-      code: json['code'] as String,
+      join: json['join'] as String,
       name: json['name'] as String,
       memberName: json['member_name'] as String,
       flatmates: (json['flatmates'] as List<dynamic>?)
@@ -18,7 +18,7 @@ _CreateFlatRequest _$CreateFlatRequestFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$CreateFlatRequestToJson(_CreateFlatRequest instance) =>
     <String, dynamic>{
-      'code': instance.code,
+      'join': instance.join,
       'name': instance.name,
       'member_name': instance.memberName,
       'flatmates': instance.flatmates,

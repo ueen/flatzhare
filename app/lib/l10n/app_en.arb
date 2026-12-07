@@ -14,12 +14,22 @@
   "createAction": "Create flat",
   "createCodeLabel": "Your invitation code",
   "createCodeNew": "Other words",
-  "createCodeExpired": "That code ran out. Here is a new one, tap Create flat again.",
+  "createCodeTaken": "Another flat already has these words. Here are new ones, tap Create flat again.",
   "joinTitle": "Join a flat",
-  "joinBody": "Ask a flatmate for the invitation code. It's four words, like tulip-otter-maple-crane.",
+  "joinBody": "Ask a flatmate for the invitation code. It's four words, like tulip-otter-mango-crane.",
   "flatCodeLabel": "Invitation code",
-  "flatCodeHint": "tulip-otter-maple-crane",
+  "flatCodeHint": "tulip-otter-mango-crane",
   "flatCodeInvalid": "An invitation code is four words.",
+  "flatCodeUnknownWords": "Not in the word list: {words}. Check the spelling.",
+  "@flatCodeUnknownWords": {
+    "placeholders": {
+      "words": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteSecuring": "Securing the invitation code…",
+  "inviteChecking": "Checking the invitation code…",
   "joinAction": "Join flat",
   "fieldRequired": "Please fill this in.",
   "inviteTitle": "Invite flatmates",
@@ -39,6 +49,9 @@
     }
   },
   "inviteShareTextNoLink": "Join our flat on Flatzhare with the code {code}",
+  "inviteUnknownTitle": "This device doesn't know the code",
+  "inviteUnknownBody": "The invitation code is only kept on your devices, never on the server. Ask a flatmate for it, or make a new one. The old code then stops working.",
+  "inviteUnknownShort": "Invitation code not on this device",
   "@inviteShareTextNoLink": {
     "placeholders": {
       "code": {

@@ -9,6 +9,7 @@ import '../../../core/ui/errors.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
 import '../../flat/data/flat_repository.dart';
+import '../../flat/data/invite_key_deriver.dart';
 import '../../flat/domain/flat_code.dart';
 import 'onboarding_form.dart';
 
@@ -18,7 +19,7 @@ import 'onboarding_form.dart';
 class JoinFlatScreen extends ConsumerStatefulWidget {
   const JoinFlatScreen({super.key, this.initialCode});
 
-  /// From a `/join/<code>` invite link.
+  /// From an invite link (`/join#<code>`, or the older `/join/<code>`).
   final String? initialCode;
 
   @override
@@ -41,6 +42,12 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
   JoinPreview? _preview;
   String? _previewCode;
   Timer? _debounce;
+
+  /// The code being looked up (deriving takes a moment, on the web longer).
+  String? _looking;
+
+  /// Set while the submit waits for the derivation.
+  bool _checking = false;
 
   /// A member id from [_preview], [_newMember], or `null` before choosing.
   String? _choice;
@@ -92,6 +99,7 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
   /// errors leave the preview empty, so joining under a new name still works.
   Future<bool> _loadPreview(String code) async {
     _debounce?.cancel();
+    if (mounted) setState(() => _looking = code);
     try {
       final preview = await ref.read(flatRepositoryProvider).previewJoin(code);
       if (mounted && _normalizedCode == code) {
@@ -114,6 +122,8 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
         });
       }
       return false;
+    } finally {
+      if (mounted && _looking == code) setState(() => _looking = null);
     }
   }
 
@@ -125,7 +135,10 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
     if (!_form.currentState!.validate()) return;
     final code = _normalizedCode!;
     final l = AppLocalizations.of(context);
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _checking = !ref.read(inviteKeyDeriverProvider).isReady(code);
+    });
     try {
       if (_previewCode != code) {
         // Typed and submitted before the lookup ran: look first, so nobody
@@ -164,8 +177,23 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
         showError(context, e);
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _checking = false;
+        });
+      }
     }
+  }
+
+  /// "An invitation code is four words", or which words aren't in the list.
+  String? _validateCode(AppLocalizations l, String? value) {
+    final input = value ?? '';
+    if (FlatCodeFormat.tryNormalize(input) != null) return null;
+    final unknown = FlatCodeFormat.unknownWords(input);
+    return unknown.isEmpty
+        ? l.flatCodeInvalid
+        : l.flatCodeUnknownWords(unknown.join(', '));
   }
 
   @override
@@ -180,6 +208,7 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
       intro: preview == null ? l.joinBody : null,
       action: l.joinAction,
       busy: _busy,
+      busyText: _checking ? l.inviteChecking : null,
       onSubmit: _submit,
       fields: [
         TextFormField(
@@ -194,10 +223,26 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
             hintText: l.flatCodeHint,
             errorText: _codeError,
           ),
-          validator: (v) => FlatCodeFormat.tryNormalize(v ?? '') == null
-              ? l.flatCodeInvalid
-              : null,
+          validator: (v) => _validateCode(l, v),
         ),
+        if (_looking != null && !_busy && _looking == _normalizedCode)
+          Row(
+            children: [
+              const SizedBox.square(
+                dimension: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  l.inviteChecking,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
         if (preview != null)
           Text(
             l.joinFlatName(preview.flatName),

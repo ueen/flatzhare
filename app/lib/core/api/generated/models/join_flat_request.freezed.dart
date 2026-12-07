@@ -15,8 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$JoinFlatRequest {
 
-/// 4 words; case and separators (space, hyphen, dot) don't matter.
- String get code;/// Join as this flatmate (one of JoinPreview.open_members).
+ JoinString get join;/// Join as this flatmate (one of JoinPreview.open_members).
 @JsonKey(name: 'member_id') String? get memberId;/// Required without member_id.
 @JsonKey(name: 'member_name') String? get memberName;
 /// Create a copy of JoinFlatRequest
@@ -31,16 +30,16 @@ $JoinFlatRequestCopyWith<JoinFlatRequest> get copyWith => _$JoinFlatRequestCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is JoinFlatRequest&&(identical(other.code, code) || other.code == code)&&(identical(other.memberId, memberId) || other.memberId == memberId)&&(identical(other.memberName, memberName) || other.memberName == memberName));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is JoinFlatRequest&&(identical(other.join, join) || other.join == join)&&(identical(other.memberId, memberId) || other.memberId == memberId)&&(identical(other.memberName, memberName) || other.memberName == memberName));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,code,memberId,memberName);
+int get hashCode => Object.hash(runtimeType,join,memberId,memberName);
 
 @override
 String toString() {
-  return 'JoinFlatRequest(code: $code, memberId: $memberId, memberName: $memberName)';
+  return 'JoinFlatRequest(join: $join, memberId: $memberId, memberName: $memberName)';
 }
 
 
@@ -51,7 +50,7 @@ abstract mixin class $JoinFlatRequestCopyWith<$Res>  {
   factory $JoinFlatRequestCopyWith(JoinFlatRequest value, $Res Function(JoinFlatRequest) _then) = _$JoinFlatRequestCopyWithImpl;
 @useResult
 $Res call({
- String code,@JsonKey(name: 'member_id') String? memberId,@JsonKey(name: 'member_name') String? memberName
+ JoinString join,@JsonKey(name: 'member_id') String? memberId,@JsonKey(name: 'member_name') String? memberName
 });
 
 
@@ -68,10 +67,10 @@ class _$JoinFlatRequestCopyWithImpl<$Res>
 
 /// Create a copy of JoinFlatRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? code = null,Object? memberId = freezed,Object? memberName = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? join = null,Object? memberId = freezed,Object? memberName = freezed,}) {
   return _then(_self.copyWith(
-code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
-as String,memberId: freezed == memberId ? _self.memberId : memberId // ignore: cast_nullable_to_non_nullable
+join: null == join ? _self.join : join // ignore: cast_nullable_to_non_nullable
+as JoinString,memberId: freezed == memberId ? _self.memberId : memberId // ignore: cast_nullable_to_non_nullable
 as String?,memberName: freezed == memberName ? _self.memberName : memberName // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
@@ -158,10 +157,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String code, @JsonKey(name: 'member_id')  String? memberId, @JsonKey(name: 'member_name')  String? memberName)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( JoinString join, @JsonKey(name: 'member_id')  String? memberId, @JsonKey(name: 'member_name')  String? memberName)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _JoinFlatRequest() when $default != null:
-return $default(_that.code,_that.memberId,_that.memberName);case _:
+return $default(_that.join,_that.memberId,_that.memberName);case _:
   return orElse();
 
 }
@@ -179,10 +178,10 @@ return $default(_that.code,_that.memberId,_that.memberName);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String code, @JsonKey(name: 'member_id')  String? memberId, @JsonKey(name: 'member_name')  String? memberName)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( JoinString join, @JsonKey(name: 'member_id')  String? memberId, @JsonKey(name: 'member_name')  String? memberName)  $default,) {final _that = this;
 switch (_that) {
 case _JoinFlatRequest():
-return $default(_that.code,_that.memberId,_that.memberName);case _:
+return $default(_that.join,_that.memberId,_that.memberName);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -199,10 +198,10 @@ return $default(_that.code,_that.memberId,_that.memberName);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String code, @JsonKey(name: 'member_id')  String? memberId, @JsonKey(name: 'member_name')  String? memberName)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( JoinString join, @JsonKey(name: 'member_id')  String? memberId, @JsonKey(name: 'member_name')  String? memberName)?  $default,) {final _that = this;
 switch (_that) {
 case _JoinFlatRequest() when $default != null:
-return $default(_that.code,_that.memberId,_that.memberName);case _:
+return $default(_that.join,_that.memberId,_that.memberName);case _:
   return null;
 
 }
@@ -214,11 +213,10 @@ return $default(_that.code,_that.memberId,_that.memberName);case _:
 @JsonSerializable()
 
 class _JoinFlatRequest implements JoinFlatRequest {
-  const _JoinFlatRequest({required this.code, @JsonKey(name: 'member_id') this.memberId, @JsonKey(name: 'member_name') this.memberName});
+  const _JoinFlatRequest({required this.join, @JsonKey(name: 'member_id') this.memberId, @JsonKey(name: 'member_name') this.memberName});
   factory _JoinFlatRequest.fromJson(Map<String, dynamic> json) => _$JoinFlatRequestFromJson(json);
 
-/// 4 words; case and separators (space, hyphen, dot) don't matter.
-@override final  String code;
+@override final  JoinString join;
 /// Join as this flatmate (one of JoinPreview.open_members).
 @override@JsonKey(name: 'member_id') final  String? memberId;
 /// Required without member_id.
@@ -237,16 +235,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _JoinFlatRequest&&(identical(other.code, code) || other.code == code)&&(identical(other.memberId, memberId) || other.memberId == memberId)&&(identical(other.memberName, memberName) || other.memberName == memberName));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _JoinFlatRequest&&(identical(other.join, join) || other.join == join)&&(identical(other.memberId, memberId) || other.memberId == memberId)&&(identical(other.memberName, memberName) || other.memberName == memberName));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,code,memberId,memberName);
+int get hashCode => Object.hash(runtimeType,join,memberId,memberName);
 
 @override
 String toString() {
-  return 'JoinFlatRequest(code: $code, memberId: $memberId, memberName: $memberName)';
+  return 'JoinFlatRequest(join: $join, memberId: $memberId, memberName: $memberName)';
 }
 
 
@@ -257,7 +255,7 @@ abstract mixin class _$JoinFlatRequestCopyWith<$Res> implements $JoinFlatRequest
   factory _$JoinFlatRequestCopyWith(_JoinFlatRequest value, $Res Function(_JoinFlatRequest) _then) = __$JoinFlatRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String code,@JsonKey(name: 'member_id') String? memberId,@JsonKey(name: 'member_name') String? memberName
+ JoinString join,@JsonKey(name: 'member_id') String? memberId,@JsonKey(name: 'member_name') String? memberName
 });
 
 
@@ -274,10 +272,10 @@ class __$JoinFlatRequestCopyWithImpl<$Res>
 
 /// Create a copy of JoinFlatRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? code = null,Object? memberId = freezed,Object? memberName = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? join = null,Object? memberId = freezed,Object? memberName = freezed,}) {
   return _then(_JoinFlatRequest(
-code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
-as String,memberId: freezed == memberId ? _self.memberId : memberId // ignore: cast_nullable_to_non_nullable
+join: null == join ? _self.join : join // ignore: cast_nullable_to_non_nullable
+as JoinString,memberId: freezed == memberId ? _self.memberId : memberId // ignore: cast_nullable_to_non_nullable
 as String?,memberName: freezed == memberName ? _self.memberName : memberName // ignore: cast_nullable_to_non_nullable
 as String?,
   ));

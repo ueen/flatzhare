@@ -7,6 +7,9 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../fakes.dart';
 
+const _first = 'tulip-otter-mango-crane';
+const _second = 'acorn-bagel-cider-dodge';
+
 void main() {
   late MockFlatRepository repo;
 
@@ -15,10 +18,13 @@ void main() {
     when(() => repo.hasSession()).thenAnswer((_) async => false);
   });
 
-  Future<void> openCreate(WidgetTester tester) async {
+  Future<void> openCreate(
+    WidgetTester tester, {
+    List<String> codes = const [_first, _second],
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: appOverrides(repo),
+        overrides: appOverrides(repo, codes: codes),
         retry: (_, _) => null,
         child: const FlatzhareApp(),
       ),
@@ -43,22 +49,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('shows the reserved code read-only and creates with it', (
+  testWidgets('shows the code made on the device and creates with it', (
     tester,
   ) async {
     when(
-      () => repo.reserveCode(),
-    ).thenAnswer((_) async => reservation('tulip-otter-maple-crane'));
-    when(
-      () => repo.create(
-        code: 'tulip-otter-maple-crane',
-        name: 'Sunny Side',
-        memberName: 'Anna',
-      ),
+      () => repo.create(code: _first, name: 'Sunny Side', memberName: 'Anna'),
     ).thenAnswer((_) async => flatState());
 
     await openCreate(tester);
-    expect(find.text('tulip-otter-maple-crane'), findsOneWidget);
+    expect(find.text(_first), findsOneWidget);
     // The code can't be typed; only the flat's display name and the user's name.
     expect(find.byType(TextFormField), findsNWidgets(2));
 
@@ -71,58 +70,64 @@ void main() {
     await tapCreate(tester);
 
     verify(
-      () => repo.create(
-        code: 'tulip-otter-maple-crane',
-        name: 'Sunny Side',
-        memberName: 'Anna',
-      ),
+      () => repo.create(code: _first, name: 'Sunny Side', memberName: 'Anna'),
     ).called(1);
     expect(find.text('Your flat is ready'), findsOneWidget);
     expect(find.text('Invite to Sunny Side'), findsOneWidget);
+    expect(find.text(_first), findsOneWidget);
   });
 
-  testWidgets('"Other words" reserves a new code', (tester) async {
-    final codes = ['tulip-otter-maple-crane', 'acorn-bagel-cider-dodge'];
-    when(
-      () => repo.reserveCode(),
-    ).thenAnswer((_) async => reservation(codes.removeAt(0)));
-
+  testWidgets('"Other words" makes a new code', (tester) async {
     await openCreate(tester);
     await tester.tap(find.text('Other words'));
     await tester.pumpAndSettle();
-    expect(find.text('acorn-bagel-cider-dodge'), findsOneWidget);
+    expect(find.text(_second), findsOneWidget);
   });
 
-  testWidgets('an expired code is replaced and the user is told', (
+  testWidgets('a code another flat has is replaced and the user is told', (
     tester,
   ) async {
-    final codes = ['tulip-otter-maple-crane', 'acorn-bagel-cider-dodge'];
-    when(
-      () => repo.reserveCode(),
-    ).thenAnswer((_) async => reservation(codes.removeAt(0)));
     when(
       () => repo.create(
-        code: 'tulip-otter-maple-crane',
+        code: _first,
         name: any(named: 'name'),
         memberName: any(named: 'memberName'),
       ),
-    ).thenThrow(
-      const ApiException(ApiErrorKind.conflict, code: 'code_expired'),
-    );
+    ).thenThrow(const ApiException(ApiErrorKind.conflict, code: 'code_taken'));
 
     await openCreate(tester);
     await tester.enterText(find.byType(TextFormField).at(0), 'Home');
     await tester.enterText(find.byType(TextFormField).at(1), 'Anna');
     await tapCreate(tester);
 
-    expect(find.textContaining('That code ran out'), findsOneWidget);
-    expect(find.text('acorn-bagel-cider-dodge'), findsOneWidget);
+    expect(find.textContaining('Another flat already has'), findsOneWidget);
+    expect(find.text(_second), findsOneWidget);
+  });
+
+  testWidgets('no server: the error shows and the code stays', (tester) async {
+    when(
+      () => repo.create(
+        code: _first,
+        name: any(named: 'name'),
+        memberName: any(named: 'memberName'),
+      ),
+    ).thenThrow(const ApiException(ApiErrorKind.network));
+
+    await openCreate(tester);
+    await tester.enterText(find.byType(TextFormField).at(0), 'Home');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Anna');
+    await tapCreate(tester);
+
+    expect(
+      find.text("Can't reach the server. Check your connection."),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text(_first), findsOneWidget);
   });
 
   testWidgets('each tap on Add flatmate adds a name field', (tester) async {
-    when(
-      () => repo.reserveCode(),
-    ).thenAnswer((_) async => reservation('tulip-otter-maple-crane'));
     when(
       () => repo.create(
         code: any(named: 'code'),
@@ -158,40 +163,11 @@ void main() {
     // Repeats (any case) and empty fields are left out.
     verify(
       () => repo.create(
-        code: 'tulip-otter-maple-crane',
+        code: _first,
         name: 'Home',
         memberName: 'Anna',
         flatmates: ['Jonas', 'Mia'],
       ),
     ).called(1);
-  });
-
-  testWidgets('no server: the error shows and Create stays disabled', (
-    tester,
-  ) async {
-    var fail = true;
-    when(() => repo.reserveCode()).thenAnswer((_) async {
-      if (fail) throw const ApiException(ApiErrorKind.network);
-      return reservation('tulip-otter-maple-crane');
-    });
-
-    await openCreate(tester);
-    expect(
-      find.text("Can't reach the server. Check your connection."),
-      findsOneWidget,
-    );
-    final create = find.widgetWithText(FilledButton, 'Create flat');
-    await tester.scrollUntilVisible(
-      create,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    final button = tester.widget<FilledButton>(create);
-    expect(button.onPressed, isNull);
-
-    fail = false;
-    await tester.tap(find.text('Try again'));
-    await tester.pumpAndSettle();
-    expect(find.text('tulip-otter-maple-crane'), findsOneWidget);
   });
 }

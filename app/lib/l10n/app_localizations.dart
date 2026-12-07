@@ -182,11 +182,11 @@ abstract class AppLocalizations {
   /// **'Other words'**
   String get createCodeNew;
 
-  /// No description provided for @createCodeExpired.
+  /// No description provided for @createCodeTaken.
   ///
   /// In en, this message translates to:
-  /// **'That code ran out. Here is a new one, tap Create flat again.'**
-  String get createCodeExpired;
+  /// **'Another flat already has these words. Here are new ones, tap Create flat again.'**
+  String get createCodeTaken;
 
   /// No description provided for @joinTitle.
   ///
@@ -197,7 +197,7 @@ abstract class AppLocalizations {
   /// No description provided for @joinBody.
   ///
   /// In en, this message translates to:
-  /// **'Ask a flatmate for the invitation code. It\'s four words, like tulip-otter-maple-crane.'**
+  /// **'Ask a flatmate for the invitation code. It\'s four words, like tulip-otter-mango-crane.'**
   String get joinBody;
 
   /// No description provided for @flatCodeLabel.
@@ -209,7 +209,7 @@ abstract class AppLocalizations {
   /// No description provided for @flatCodeHint.
   ///
   /// In en, this message translates to:
-  /// **'tulip-otter-maple-crane'**
+  /// **'tulip-otter-mango-crane'**
   String get flatCodeHint;
 
   /// No description provided for @flatCodeInvalid.
@@ -217,6 +217,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'An invitation code is four words.'**
   String get flatCodeInvalid;
+
+  /// No description provided for @flatCodeUnknownWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in the word list: {words}. Check the spelling.'**
+  String flatCodeUnknownWords(String words);
+
+  /// No description provided for @inviteSecuring.
+  ///
+  /// In en, this message translates to:
+  /// **'Securing the invitation code…'**
+  String get inviteSecuring;
+
+  /// No description provided for @inviteChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the invitation code…'**
+  String get inviteChecking;
 
   /// No description provided for @joinAction.
   ///
@@ -271,6 +289,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Join our flat on Flatzhare with the code {code}'**
   String inviteShareTextNoLink(String code);
+
+  /// No description provided for @inviteUnknownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This device doesn\'t know the code'**
+  String get inviteUnknownTitle;
+
+  /// No description provided for @inviteUnknownBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The invitation code is only kept on your devices, never on the server. Ask a flatmate for it, or make a new one. The old code then stops working.'**
+  String get inviteUnknownBody;
+
+  /// No description provided for @inviteUnknownShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation code not on this device'**
+  String get inviteUnknownShort;
 
   /// No description provided for @done.
   ///

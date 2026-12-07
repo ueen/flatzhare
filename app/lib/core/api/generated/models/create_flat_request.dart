@@ -4,14 +4,15 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'join_string.dart';
+
 part 'create_flat_request.freezed.dart';
 part 'create_flat_request.g.dart';
 
 @Freezed()
 abstract class CreateFlatRequest with _$CreateFlatRequest {
   const factory CreateFlatRequest({
-    /// A code from reserveFlatCode.
-    required String code,
+    required JoinString join,
 
     /// The flat's display name.
     required String name,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -66,7 +68,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       action: l.rotateConfirm,
     );
     if (!ok) return;
-    await _do(_session.rotateCode);
+    var done = false;
+    await _do(() async {
+      await _session.rotateCode();
+      done = true;
+    });
+    // Show the new code right away.
+    if (done && mounted) unawaited(context.push(Routes.invite));
   }
 
   Future<void> _remove(Member member) async {
@@ -138,7 +146,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 ListTile(
                   leading: const Icon(Icons.key_outlined),
-                  title: Text(FlatCodeFormat.pretty(state.flat.code)),
+                  title: Text(switch (ref.watch(currentInviteProvider).value) {
+                    final invite? => FlatCodeFormat.pretty(invite.code),
+                    null => l.inviteUnknownShort,
+                  }),
                   subtitle: Text(l.inviteAction),
                   trailing: const Icon(Icons.person_add_alt_outlined),
                   onTap: () => context.push(Routes.invite),

@@ -15,8 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CreateFlatRequest {
 
-/// A code from reserveFlatCode.
- String get code;/// The flat's display name.
+ JoinString get join;/// The flat's display name.
  String get name;@JsonKey(name: 'member_name') String get memberName;/// Names of the other flatmates; they join later by picking their name.
  List<String>? get flatmates;
 /// Create a copy of CreateFlatRequest
@@ -31,16 +30,16 @@ $CreateFlatRequestCopyWith<CreateFlatRequest> get copyWith => _$CreateFlatReques
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreateFlatRequest&&(identical(other.code, code) || other.code == code)&&(identical(other.name, name) || other.name == name)&&(identical(other.memberName, memberName) || other.memberName == memberName)&&const DeepCollectionEquality().equals(other.flatmates, flatmates));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreateFlatRequest&&(identical(other.join, join) || other.join == join)&&(identical(other.name, name) || other.name == name)&&(identical(other.memberName, memberName) || other.memberName == memberName)&&const DeepCollectionEquality().equals(other.flatmates, flatmates));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,code,name,memberName,const DeepCollectionEquality().hash(flatmates));
+int get hashCode => Object.hash(runtimeType,join,name,memberName,const DeepCollectionEquality().hash(flatmates));
 
 @override
 String toString() {
-  return 'CreateFlatRequest(code: $code, name: $name, memberName: $memberName, flatmates: $flatmates)';
+  return 'CreateFlatRequest(join: $join, name: $name, memberName: $memberName, flatmates: $flatmates)';
 }
 
 
@@ -51,7 +50,7 @@ abstract mixin class $CreateFlatRequestCopyWith<$Res>  {
   factory $CreateFlatRequestCopyWith(CreateFlatRequest value, $Res Function(CreateFlatRequest) _then) = _$CreateFlatRequestCopyWithImpl;
 @useResult
 $Res call({
- String code, String name,@JsonKey(name: 'member_name') String memberName, List<String>? flatmates
+ JoinString join, String name,@JsonKey(name: 'member_name') String memberName, List<String>? flatmates
 });
 
 
@@ -68,10 +67,10 @@ class _$CreateFlatRequestCopyWithImpl<$Res>
 
 /// Create a copy of CreateFlatRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? code = null,Object? name = null,Object? memberName = null,Object? flatmates = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? join = null,Object? name = null,Object? memberName = null,Object? flatmates = freezed,}) {
   return _then(_self.copyWith(
-code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
-as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+join: null == join ? _self.join : join // ignore: cast_nullable_to_non_nullable
+as JoinString,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,memberName: null == memberName ? _self.memberName : memberName // ignore: cast_nullable_to_non_nullable
 as String,flatmates: freezed == flatmates ? _self.flatmates : flatmates // ignore: cast_nullable_to_non_nullable
 as List<String>?,
@@ -159,10 +158,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String code,  String name, @JsonKey(name: 'member_name')  String memberName,  List<String>? flatmates)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( JoinString join,  String name, @JsonKey(name: 'member_name')  String memberName,  List<String>? flatmates)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CreateFlatRequest() when $default != null:
-return $default(_that.code,_that.name,_that.memberName,_that.flatmates);case _:
+return $default(_that.join,_that.name,_that.memberName,_that.flatmates);case _:
   return orElse();
 
 }
@@ -180,10 +179,10 @@ return $default(_that.code,_that.name,_that.memberName,_that.flatmates);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String code,  String name, @JsonKey(name: 'member_name')  String memberName,  List<String>? flatmates)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( JoinString join,  String name, @JsonKey(name: 'member_name')  String memberName,  List<String>? flatmates)  $default,) {final _that = this;
 switch (_that) {
 case _CreateFlatRequest():
-return $default(_that.code,_that.name,_that.memberName,_that.flatmates);case _:
+return $default(_that.join,_that.name,_that.memberName,_that.flatmates);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -200,10 +199,10 @@ return $default(_that.code,_that.name,_that.memberName,_that.flatmates);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String code,  String name, @JsonKey(name: 'member_name')  String memberName,  List<String>? flatmates)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( JoinString join,  String name, @JsonKey(name: 'member_name')  String memberName,  List<String>? flatmates)?  $default,) {final _that = this;
 switch (_that) {
 case _CreateFlatRequest() when $default != null:
-return $default(_that.code,_that.name,_that.memberName,_that.flatmates);case _:
+return $default(_that.join,_that.name,_that.memberName,_that.flatmates);case _:
   return null;
 
 }
@@ -215,11 +214,10 @@ return $default(_that.code,_that.name,_that.memberName,_that.flatmates);case _:
 @JsonSerializable()
 
 class _CreateFlatRequest implements CreateFlatRequest {
-  const _CreateFlatRequest({required this.code, required this.name, @JsonKey(name: 'member_name') required this.memberName, final  List<String>? flatmates}): _flatmates = flatmates;
+  const _CreateFlatRequest({required this.join, required this.name, @JsonKey(name: 'member_name') required this.memberName, final  List<String>? flatmates}): _flatmates = flatmates;
   factory _CreateFlatRequest.fromJson(Map<String, dynamic> json) => _$CreateFlatRequestFromJson(json);
 
-/// A code from reserveFlatCode.
-@override final  String code;
+@override final  JoinString join;
 /// The flat's display name.
 @override final  String name;
 @override@JsonKey(name: 'member_name') final  String memberName;
@@ -248,16 +246,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CreateFlatRequest&&(identical(other.code, code) || other.code == code)&&(identical(other.name, name) || other.name == name)&&(identical(other.memberName, memberName) || other.memberName == memberName)&&const DeepCollectionEquality().equals(other._flatmates, _flatmates));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CreateFlatRequest&&(identical(other.join, join) || other.join == join)&&(identical(other.name, name) || other.name == name)&&(identical(other.memberName, memberName) || other.memberName == memberName)&&const DeepCollectionEquality().equals(other._flatmates, _flatmates));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,code,name,memberName,const DeepCollectionEquality().hash(_flatmates));
+int get hashCode => Object.hash(runtimeType,join,name,memberName,const DeepCollectionEquality().hash(_flatmates));
 
 @override
 String toString() {
-  return 'CreateFlatRequest(code: $code, name: $name, memberName: $memberName, flatmates: $flatmates)';
+  return 'CreateFlatRequest(join: $join, name: $name, memberName: $memberName, flatmates: $flatmates)';
 }
 
 
@@ -268,7 +266,7 @@ abstract mixin class _$CreateFlatRequestCopyWith<$Res> implements $CreateFlatReq
   factory _$CreateFlatRequestCopyWith(_CreateFlatRequest value, $Res Function(_CreateFlatRequest) _then) = __$CreateFlatRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String code, String name,@JsonKey(name: 'member_name') String memberName, List<String>? flatmates
+ JoinString join, String name,@JsonKey(name: 'member_name') String memberName, List<String>? flatmates
 });
 
 
@@ -285,10 +283,10 @@ class __$CreateFlatRequestCopyWithImpl<$Res>
 
 /// Create a copy of CreateFlatRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? code = null,Object? name = null,Object? memberName = null,Object? flatmates = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? join = null,Object? name = null,Object? memberName = null,Object? flatmates = freezed,}) {
   return _then(_CreateFlatRequest(
-code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
-as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+join: null == join ? _self.join : join // ignore: cast_nullable_to_non_nullable
+as JoinString,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,memberName: null == memberName ? _self.memberName : memberName // ignore: cast_nullable_to_non_nullable
 as String,flatmates: freezed == flatmates ? _self._flatmates : flatmates // ignore: cast_nullable_to_non_nullable
 as List<String>?,

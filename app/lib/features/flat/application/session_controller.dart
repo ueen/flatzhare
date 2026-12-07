@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/api/generated/export.dart';
+import '../../../core/storage/session_storage.dart';
 import '../data/flat_repository.dart';
 
 /// The flat this device belongs to: `null` = not in a flat yet.
@@ -73,8 +74,10 @@ class SessionController extends AsyncNotifier<FlatState?> {
     state = AsyncData(await _repo.fetch());
   });
 
-  Future<FlatCode> rotateCode() async {
-    late FlatCode code;
+  /// Makes a new invitation code on this device (old links stop working) and
+  /// returns it.
+  Future<String> rotateCode() async {
+    late String code;
     await _run(() async {
       code = await _repo.rotateCode();
       state = AsyncData(await _repo.fetch());
@@ -190,3 +193,16 @@ class SessionController extends AsyncNotifier<FlatState?> {
 
 final sessionControllerProvider =
     AsyncNotifierProvider<SessionController, FlatState?>(SessionController.new);
+
+/// The invitation code this device knows, re-read whenever the flat or its
+/// code revision changes. `null`: not known here (stale codes count as such).
+final currentInviteProvider = FutureProvider<StoredInvite?>((ref) async {
+  final key = ref.watch(
+    sessionControllerProvider.select(
+      (s) => (s.value?.flat.id, s.value?.flat.codeRev),
+    ),
+  );
+  if (key.$1 == null) return null;
+  final invite = await ref.watch(flatRepositoryProvider).readInvite();
+  return invite?.codeRev == key.$2 ? invite : null;
+});

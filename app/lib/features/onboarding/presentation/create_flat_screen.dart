@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,11 +7,11 @@ import '../../../core/api/api_exception.dart';
 import '../../../core/ui/errors.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
-import '../../flat/data/flat_repository.dart';
+import '../../flat/data/invite_key_deriver.dart';
 import '../../flat/domain/flat_code.dart';
 import 'onboarding_form.dart';
 
-/// Shows the 4-word code the server picked (read-only, it is the invite) and
+/// Shows the 4-word code made on this device (read-only, it is the invite) and
 /// asks for a display name for the flat, the user's name and, optionally, the
 /// other flatmates' names (they pick their name when they join).
 class CreateFlatScreen extends ConsumerStatefulWidget {
@@ -28,18 +30,24 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
   final _flatmates = <TextEditingController>[];
   bool _busy = false;
 
-  /// The reserved code, `null` while loading or after an error.
-  String? _code;
-  Object? _codeError;
+  /// The invitation code; the server only ever sees a value derived from it.
+  late String _code = ref.read(newInviteCodeProvider)();
+
+  /// Deriving takes a moment, so it starts once the words stop changing.
+  Timer? _warmUp;
+
+  /// Set while the submit waits for the derivation, to say why it takes long.
+  bool _securing = false;
 
   @override
   void initState() {
     super.initState();
-    _reserve();
+    _scheduleWarmUp();
   }
 
   @override
   void dispose() {
+    _warmUp?.cancel();
     _name.dispose();
     _memberName.dispose();
     for (final c in _flatmates) {
@@ -66,23 +74,27 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
     ];
   }
 
-  Future<void> _reserve() async {
-    setState(() {
-      _code = null;
-      _codeError = null;
+  void _newWords() {
+    setState(() => _code = ref.read(newInviteCodeProvider)());
+    _scheduleWarmUp();
+  }
+
+  void _scheduleWarmUp() {
+    _warmUp?.cancel();
+    final code = _code;
+    _warmUp = Timer(const Duration(milliseconds: 600), () {
+      // Errors show up again on submit.
+      ref.read(inviteKeyDeriverProvider).derive(code).ignore();
     });
-    try {
-      final reservation = await ref.read(flatRepositoryProvider).reserveCode();
-      if (mounted) setState(() => _code = reservation.code);
-    } on Object catch (e) {
-      if (mounted) setState(() => _codeError = e);
-    }
   }
 
   Future<void> _submit() async {
+    if (!_form.currentState!.validate()) return;
     final code = _code;
-    if (code == null || !_form.currentState!.validate()) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _securing = !ref.read(inviteKeyDeriverProvider).isReady(code);
+    });
     try {
       // On success the router moves on to the invite screen.
       await ref
@@ -96,9 +108,15 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
     } on Object catch (e) {
       if (!mounted) return;
       showError(context, e);
-      if (ApiException.from(e).isCodeExpired) await _reserve();
+      // Another flat has these words: offer different ones.
+      if (ApiException.from(e).isCodeTaken) _newWords();
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _securing = false;
+        });
+      }
     }
   }
 
@@ -110,14 +128,10 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
       title: l.createTitle,
       action: l.createAction,
       busy: _busy,
-      enabled: _code != null,
+      busyText: _securing ? l.inviteSecuring : null,
       onSubmit: _submit,
       fields: [
-        _CodeCard(
-          code: _code,
-          error: _codeError,
-          onNew: _busy ? null : _reserve,
-        ),
+        _CodeCard(code: _code, onNew: _busy ? null : _newWords),
         TextFormField(
           controller: _name,
           autofocus: true,
@@ -152,67 +166,17 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
   }
 }
 
-/// The server-picked code: shown, never typed.
+/// The code made on this device: shown, never typed.
 class _CodeCard extends StatelessWidget {
-  const _CodeCard({required this.code, required this.error, this.onNew});
+  const _CodeCard({required this.code, this.onNew});
 
-  final String? code;
-  final Object? error;
+  final String code;
   final VoidCallback? onNew;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final code = this.code;
-    final error = this.error;
-
-    final Widget body;
-    if (error != null) {
-      body = Column(
-        children: [
-          Text(
-            errorText(l, error),
-            textAlign: TextAlign.center,
-            style: TextStyle(color: theme.colorScheme.error),
-          ),
-          const SizedBox(height: 8),
-          TextButton.icon(
-            onPressed: onNew,
-            icon: const Icon(Icons.refresh),
-            label: Text(l.retry),
-          ),
-        ],
-      );
-    } else if (code == null) {
-      body = const Padding(
-        padding: EdgeInsets.all(12),
-        child: SizedBox.square(
-          dimension: 28,
-          child: CircularProgressIndicator(strokeWidth: 2.5),
-        ),
-      );
-    } else {
-      body = Column(
-        children: [
-          Text(
-            FlatCodeFormat.pretty(code),
-            textAlign: TextAlign.center,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: 4),
-          TextButton.icon(
-            onPressed: onNew,
-            icon: const Icon(Icons.casino_outlined),
-            label: Text(l.createCodeNew),
-          ),
-        ],
-      );
-    }
-
     return Card.filled(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -225,7 +189,20 @@ class _CodeCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            body,
+            SelectableText(
+              FlatCodeFormat.pretty(code),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.5,
+              ),
+            ),
+            const SizedBox(height: 4),
+            TextButton.icon(
+              onPressed: onNew,
+              icon: const Icon(Icons.casino_outlined),
+              label: Text(l.createCodeNew),
+            ),
           ],
         ),
       ),

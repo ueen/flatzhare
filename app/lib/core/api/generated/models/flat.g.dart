@@ -9,8 +9,7 @@ part of 'flat.dart';
 _Flat _$FlatFromJson(Map<String, dynamic> json) => _Flat(
   id: json['id'] as String,
   name: json['name'] as String,
-  code: json['code'] as String,
-  joinUrl: json['join_url'] as String?,
+  codeRev: (json['code_rev'] as num).toInt(),
   createdAt: DateTime.parse(json['created_at'] as String),
   updatedAt: DateTime.parse(json['updated_at'] as String),
   version: (json['version'] as num).toInt(),
@@ -19,8 +18,7 @@ _Flat _$FlatFromJson(Map<String, dynamic> json) => _Flat(
 Map<String, dynamic> _$FlatToJson(_Flat instance) => <String, dynamic>{
   'id': instance.id,
   'name': instance.name,
-  'code': instance.code,
-  'join_url': instance.joinUrl,
+  'code_rev': instance.codeRev,
   'created_at': instance.createdAt.toIso8601String(),
   'updated_at': instance.updatedAt.toIso8601String(),
   'version': instance.version,

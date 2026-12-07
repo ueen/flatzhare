@@ -51,17 +51,21 @@ String? redirectFor(AsyncValue<Object?> session, Uri uri) {
     if (path == Routes.splash) return null;
     final from = path == '/'
         ? ''
-        : '?from=${Uri.encodeComponent(uri.toString())}';
-    return '${Routes.splash}$from';
+        : '?from=${Uri.encodeComponent(uri.removeFragment().toString())}';
+    // An invite code after the # stays there: never in a query string, which
+    // the browser would send to the server on a reload.
+    final fragment = uri.hasFragment ? '#${uri.fragment}' : '';
+    return '${Routes.splash}$from$fragment';
   }
 
   final inFlat = session.value != null;
   if (path == Routes.splash) {
-    // Loaded: continue to where the user was heading (e.g. a /join/<code> link).
-    final from = Uri.tryParse(uri.queryParameters['from'] ?? '');
+    // Loaded: continue to where the user was heading (e.g. a /join#<code> link).
+    var from = Uri.tryParse(uri.queryParameters['from'] ?? '');
     if (from == null || from.path.isEmpty || from.path == Routes.splash) {
       return inFlat ? Routes.todos : Routes.welcome;
     }
+    if (uri.hasFragment) from = from.replace(fragment: uri.fragment);
     return redirectFor(session, from) ?? from.toString();
   }
   if (!inFlat) {
@@ -100,8 +104,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.join,
-        builder: (_, _) => const JoinFlatScreen(),
+        // The code comes after the #, so it never reaches a server.
+        builder: (_, state) => JoinFlatScreen(
+          initialCode: state.uri.fragment.isEmpty ? null : state.uri.fragment,
+        ),
         routes: [
+          // Older links: /join/<code>.
           GoRoute(
             path: ':code',
             builder: (_, state) =>

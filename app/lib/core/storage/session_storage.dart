@@ -15,6 +15,7 @@ class SessionStorage {
 
   static const _tokenKey = 'member_token';
   static const _stateKey = 'flat_state';
+  static const _inviteKey = 'invite';
 
   /// The flat info (Wi-Fi, codes …); written by the info feature, but it goes
   /// with the session: leaving the flat deletes it.
@@ -51,13 +52,54 @@ class SessionStorage {
   Future<void> saveState(FlatState state) =>
       _storage.write(key: _stateKey, value: jsonEncode(state.toJson()));
 
+  /// The invitation code this device knows, with K derived from it. The
+  /// server never sees either; only this device can show the code again.
+  Future<StoredInvite?> readInvite() async {
+    final raw = await _storage.read(key: _inviteKey);
+    if (raw == null) return null;
+    try {
+      return StoredInvite.fromJson(jsonDecode(raw) as Map<String, Object?>);
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> saveInvite(StoredInvite invite) =>
+      _storage.write(key: _inviteKey, value: jsonEncode(invite.toJson()));
+
   Future<void> clear() async {
     await _storage.delete(key: _tokenKey);
     await _storage.delete(key: _stateKey);
+    await _storage.delete(key: _inviteKey);
     await _storage.delete(key: infoKey);
     _token = null;
     _tokenLoaded = true;
   }
+}
+
+/// The invitation code as of revision [codeRev] of the flat, and its K.
+class StoredInvite {
+  const StoredInvite({
+    required this.code,
+    required this.codeRev,
+    required this.flatKey,
+  });
+
+  factory StoredInvite.fromJson(Map<String, Object?> json) => StoredInvite(
+    code: json['code']! as String,
+    codeRev: json['code_rev']! as int,
+    flatKey: base64Url.decode(json['k']! as String),
+  );
+
+  final String code;
+  final int codeRev;
+  final List<int> flatKey;
+
+  Map<String, Object?> toJson() => {
+    'code': code,
+    'code_rev': codeRev,
+    'k': base64Url.encode(flatKey),
+  };
 }
 
 final sessionStorageProvider = Provider<SessionStorage>(

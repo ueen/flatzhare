@@ -17,6 +17,13 @@ void main() {
       expect(go(loading, '/splash'), isNull);
     });
 
+    test('an invite code after the # stays out of the query', () {
+      final splash = go(loading, '/join#tulip-otter-mango-crane')!;
+      expect(splash, '/splash?from=%2Fjoin#tulip-otter-mango-crane');
+      expect(go(outside, splash), '/join#tulip-otter-mango-crane');
+      expect(go(inside, splash), '/todos');
+    });
+
     test('a failed load with nothing cached stays on the splash', () {
       final failed = AsyncError<Object?>(
         Exception('offline'),
@@ -32,15 +39,15 @@ void main() {
       expect(go(outside, '/welcome'), isNull);
       expect(go(outside, '/welcome/create'), isNull);
       expect(go(outside, '/join'), isNull);
-      expect(go(outside, '/join/tulip-otter-maple-crane'), isNull);
+      expect(go(outside, '/join/tulip-otter-mango-crane'), isNull);
       expect(go(outside, '/todos'), '/welcome');
       expect(go(outside, '/settings'), '/welcome');
     });
 
     test('an invite link survives the splash', () {
       expect(
-        go(outside, '/splash?from=%2Fjoin%2Ftulip-otter-maple-crane'),
-        '/join/tulip-otter-maple-crane',
+        go(outside, '/splash?from=%2Fjoin%2Ftulip-otter-mango-crane'),
+        '/join/tulip-otter-mango-crane',
       );
       expect(go(outside, '/splash'), '/welcome');
       expect(go(outside, '/splash?from=%2Finfo'), '/welcome');
@@ -50,7 +57,7 @@ void main() {
   group('in a flat', () {
     test('onboarding routes lead into the app', () {
       expect(go(inside, '/welcome'), '/todos');
-      expect(go(inside, '/join/tulip-otter-maple-crane'), '/todos');
+      expect(go(inside, '/join/tulip-otter-mango-crane'), '/todos');
       expect(go(inside, '/splash'), '/todos');
       expect(go(inside, '/splash?from=%2Fmoney'), '/money');
     });

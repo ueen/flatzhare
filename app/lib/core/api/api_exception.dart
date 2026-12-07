@@ -67,8 +67,8 @@ class ApiException implements Exception {
 
   final int? status;
 
-  /// The reserved flat code ran out before the flat was created.
-  bool get isCodeExpired => code == 'code_expired';
+  /// Another flat already has this invitation code: make new words.
+  bool get isCodeTaken => code == 'code_taken';
 
   @override
   String toString() => 'ApiException($kind, $status, $code: $message)';

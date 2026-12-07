@@ -5,14 +5,14 @@
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
-import '../models/code_reservation.dart';
+import '../models/code_revision.dart';
 import '../models/create_flat_request.dart';
 import '../models/flat.dart';
-import '../models/flat_code.dart';
 import '../models/flat_state.dart';
 import '../models/join_flat_request.dart';
 import '../models/join_preview.dart';
 import '../models/join_preview_request.dart';
+import '../models/join_value.dart';
 import '../models/session.dart';
 import '../models/update_flat_request.dart';
 
@@ -22,21 +22,14 @@ part 'flat_client.g.dart';
 abstract class FlatClient {
   factory FlatClient(Dio dio, {String? baseUrl}) = _FlatClient;
 
-  /// Reserve a flat code for a new flat.
-  ///
-  /// The server picks a free 4-word code and holds it for one hour, so the app can show it.
-  /// before the flat exists. Codes are never chosen by the client: createFlat only accepts a.
-  /// code reserved here. Rate-limited per IP.
-  @POST('/flats/code')
-  Future<CodeReservation> reserveFlatCode();
-
   /// Create a flat.
   ///
-  /// Creates a flat with a code from reserveFlatCode and makes the caller its first member.
+  /// Creates a flat and makes the caller its first member. The app picks the 4-word invitation.
+  /// code on the device and sends only `join`, a value derived from it (docs/PROTOCOL-vault.md),.
+  /// so the server never sees the code. If another flat already has this code, the answer is.
+  /// 409 `code_taken`: pick new words and retry.
   /// `flatmates` adds the other flatmates by name; they count as members right away and can.
   /// pick themselves when they open the invite (see previewJoin).
-  /// The reservation is used up. An expired or unknown reservation answers 409 `code_expired`;.
-  /// reserve a new code and show it before retrying.
   @POST('/flats')
   Future<Session> createFlat({@Body() required CreateFlatRequest body});
 
@@ -47,9 +40,9 @@ abstract class FlatClient {
   @POST('/flats/join/preview')
   Future<JoinPreview> previewJoin({@Body() required JoinPreviewRequest body});
 
-  /// Join a flat with its flat code.
+  /// Join a flat with its invitation code.
   ///
-  /// Joins the flat that owns `code` (4 words, case-insensitive, any separator), either as a new.
+  /// Joins the flat whose invitation code gives `join` (derived on the device), either as a new.
   /// member (`member_name`) or as a flatmate who was added by name and hasn't joined yet.
   /// (`member_id` from previewJoin; `member_name` then optionally renames them). Claiming a.
   /// member that already joined answers 409 `already_joined`. Rate-limited per IP and per flat.
@@ -73,9 +66,11 @@ abstract class FlatClient {
     @Header('If-Match') String? ifMatch,
   });
 
-  /// Rotate the flat code.
+  /// Set a new invitation code.
   ///
-  /// Replaces the flat code. Old invite links stop working; existing members are not affected.
-  @POST('/flat/code')
-  Future<FlatCode> rotateFlatCode();
+  /// Replaces the invitation code with one the app picked (only `join` is sent). Old invites stop.
+  /// working; existing members are not affected. `code_rev` counts up, so other devices can tell.
+  /// that the code they remember is out of date.
+  @PUT('/flat/code')
+  Future<CodeRevision> rotateFlatCode({@Body() required JoinValue body});
 }

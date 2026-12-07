@@ -8,8 +8,8 @@ import 'core/api/api_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Clean URLs on web, so invite links like /join/<code> open the join screen.
-  usePathUrlStrategy();
+  // Clean URLs on web, keeping the #code of invite links (/join#<code>).
+  setUrlStrategy(PathUrlStrategy(BrowserPlatformLocation(), true));
   final info = await PackageInfo.fromPlatform();
   runApp(
     ProviderScope(

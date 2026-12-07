@@ -45,20 +45,20 @@ void main() {
       when(() => repo.fetch()).thenAnswer((_) async => flatState());
       final c = container();
       final state = await c.read(sessionControllerProvider.future);
-      expect(state?.flat.code, 'tulip-otter-maple-crane');
+      expect(state?.flat.name, 'Sunny Side');
     });
 
     test('offline: falls back to the cached state', () async {
       when(() => repo.hasSession()).thenAnswer((_) async => true);
       when(
         () => repo.cachedState(),
-      ).thenAnswer((_) async => flatState(code: 'cached-otter-maple-crane'));
+      ).thenAnswer((_) async => flatState(name: 'Cached'));
       when(
         () => repo.fetch(),
       ).thenThrow(const ApiException(ApiErrorKind.network));
       final c = container();
       final state = await c.read(sessionControllerProvider.future);
-      expect(state?.flat.code, 'cached-otter-maple-crane');
+      expect(state?.flat.name, 'Cached');
     });
 
     test('revoked token: forgets the flat', () async {
