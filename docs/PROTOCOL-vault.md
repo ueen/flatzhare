@@ -1,6 +1,6 @@
 # Flat info transfer protocol (vault v1)
 
-Status: **revised proposal (2026-12-07), waiting for the owner's OK.** Nothing here is built yet beyond the local store (PR #12).
+Status: **approved by the owner (2026-12-07).** Nothing here is built yet beyond the local store (PR #12).
 
 The *Flat info* tab (internally: the vault) holds the Wi-Fi details, door codes, contacts and the flat's address. It lives only on members' devices. This document covers the one job the server has: **passing a copy to another flatmate without being able to read it.**
 
@@ -41,7 +41,7 @@ K      = HKDF(seed, info = "flatzhare/v1/flat-key")   → stays on the phone
 lookup = HMAC-SHA256(server secret, join)              → what the server stores to find the flat
 ```
 
-The salt is fixed because a joining phone doesn't know the flat yet. Argon2id runs once per create, join or rotation. Phones need well under a second. On the web the pure-Dart version may be slow, so if it takes more than about 3 s there we use a WebAssembly Argon2 build with the same output.
+The salt is fixed because a joining phone doesn't know the flat yet. Argon2id runs once per create, join or rotation. Phones need well under a second. On the web the pure-Dart version may be slow, so if it takes more than about 3 s there we use a WebAssembly Argon2 build with the same output. While it runs, the app shows a progress indicator with a short text ("Securing the invitation code…"). On the web the work runs in a Web Worker, because a busy main thread would freeze the indicator.
 
 ### Sealing
 
@@ -63,7 +63,7 @@ send     {ephemeral: E, box}
 
 ## Joining and the invitation code
 
-- **Create:** the phone picks the 4 words from the EFF short list (bundled in the app), computes `join` and K, and sends `join` with the flat name. The server answers 409 in the very unlikely case that the lookup is taken, and the phone picks new words.
+- **Create:** the phone (or the web app in the browser) picks the 4 words from the EFF short list (bundled in the app) with a secure random generator, computes `join` and K, and sends `join` with the flat name. The server answers 409 in the very unlikely case that the lookup is taken, and the phone picks new words. **The server never sees the code**, so the current server-side reservation (`POST /flats/code`) goes away.
 - **Join:** the phone sends `join` and the display name. Rate limits stay as they are (per IP and per flat).
 - **Phones keep the code** in secure storage (on the web: browser storage) to show it on the invite screen. The server no longer stores a sealed copy. This replaces part of PR #13.
 - **The link puts the code after `#`:** `https://<host>/join#tulip-otter-maple-crane`. Browsers never send the part after `#` to the server, so the code stays out of its logs. The apps read it the same way.
