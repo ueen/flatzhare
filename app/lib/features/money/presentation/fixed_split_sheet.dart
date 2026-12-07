@@ -5,6 +5,8 @@ import '../../../core/api/generated/export.dart';
 import '../../../core/ui/errors.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
+import '../../flat/presentation/add_flatmate_link.dart';
+import '../../sync/application/sync_controller.dart';
 import '../data/money_repository.dart';
 import '../domain/cents.dart';
 import '../domain/cost_split.dart';
@@ -150,7 +152,12 @@ class _FixedSplitSheetState extends ConsumerState<FixedSplitSheet> {
                       style: theme.textTheme.bodyMedium,
                     ),
             ),
-            const SizedBox(height: 24),
+            // Someone missing from the list: add them here and fill in their
+            // room, percent or income right away.
+            AddFlatmateLink(
+              onAdded: () => ref.read(syncControllerProvider).syncAll(),
+            ),
+            const SizedBox(height: 16),
             TextField(
               controller: _buffer,
               keyboardType: const TextInputType.numberWithOptions(

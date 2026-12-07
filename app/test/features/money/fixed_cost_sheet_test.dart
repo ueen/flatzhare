@@ -13,6 +13,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(fixedCost('x', 'x', 1));
+    registerFallbackValue(flatState());
     registerFallbackValue(
       const FixedCostRequest(title: 'x', amountCents: 1, paidBy: 'me'),
     );
@@ -186,6 +187,47 @@ void main() {
     expect(
       {for (final m in split.members) m.memberId: m.percent},
       {'me': 60, 'jonas': 40},
+    );
+  });
+
+  testWidgets('a flatmate added in the split sheet gets their own row', (
+    tester,
+  ) async {
+    when(
+      () => repo.addMember('Mia'),
+    ).thenAnswer((_) async => member('mia', 'Mia'));
+    when(() => repo.saveState(any())).thenAnswer((_) async {});
+    await openSplit(tester);
+    await tapIn(tester, find.widgetWithText(ChoiceChip, 'By room size'));
+    expect(rowField('Room', 1), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Room'), findsNWidgets(2));
+
+    // The screen behind the sheet has one too.
+    await tapIn(
+      tester,
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Add flatmate'),
+      ),
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, "A flatmate's name"),
+      'Mia',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    verify(() => repo.addMember('Mia')).called(1);
+    expect(find.widgetWithText(TextField, 'Room'), findsNWidgets(3));
+
+    await tester.enterText(rowField('Room', 0), '20');
+    await tester.enterText(rowField('Room', 1), '10');
+    await tester.enterText(rowField('Room', 2), '10');
+    await tester.pumpAndSettle();
+    await tapIn(tester, find.widgetWithText(FilledButton, 'Save'));
+    final (split, _) = savedSplit();
+    expect(
+      {for (final m in split.members) m.memberId: m.roomM2},
+      {'me': 20, 'jonas': 10, 'mia': 10},
     );
   });
 
