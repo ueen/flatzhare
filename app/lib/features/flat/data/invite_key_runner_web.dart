@@ -35,5 +35,5 @@ Future<InviteKeys> _inWorker(String code) {
       }
     }.toJS
     ..postMessage(code.toJS);
-  return done.future.whenComplete(worker.terminate);
+  return done.future.whenComplete(() => worker.terminate());
 }
