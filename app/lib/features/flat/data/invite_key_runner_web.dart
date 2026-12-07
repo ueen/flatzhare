@@ -35,5 +35,7 @@ Future<InviteKeys> _inWorker(String code) {
       }
     }.toJS
     ..postMessage(code.toJS);
+  // dart2js disallows tear-offs of JS interop members.
+  // ignore: unnecessary_lambdas
   return done.future.whenComplete(() => worker.terminate());
 }
