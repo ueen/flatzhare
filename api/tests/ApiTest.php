@@ -814,7 +814,7 @@ final class ApiTest extends TestCase
         $token = $owner['token'];
 
         $all = self::changes($token, null);
-        self::assertSame(['flat', 'todos', 'money', 'cleaning'], $all['changed']);
+        self::assertSame(['flat', 'todos', 'money', 'cleaning', 'vault'], $all['changed']);
         $cursor = $all['cursor'];
         self::assertSame([], self::changes($token, $cursor)['changed']);
 
@@ -834,7 +834,7 @@ final class ApiTest extends TestCase
         self::assertSame(['flat'], self::changes($token, $cursor)['changed']);
 
         // A cursor from the future (e.g. after a restore) gets everything.
-        self::assertSame(['flat', 'todos', 'money', 'cleaning'], self::changes($token, $cursor + 1000)['changed']);
+        self::assertSame(['flat', 'todos', 'money', 'cleaning', 'vault'], self::changes($token, $cursor + 1000)['changed']);
         self::assertError(self::call('GET', '/v1/flat/changes?since=abc', null, $token), 422, 'validation_failed');
     }
 
@@ -1672,5 +1672,288 @@ final class ApiTest extends TestCase
         $next = self::changes($token, $cursor);
         self::assertSame(['cleaning'], $next['changed']);
         self::assertSame([], self::changes($token, $next['cursor'])['changed']);
+    }
+
+    // ------------------------------------------------------------------ flat info transfer (vault)
+
+    private static function b64(string $bytes): string
+    {
+        return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
+    }
+
+    private static function key(): string
+    {
+        return self::b64(random_bytes(32));
+    }
+
+    /** Registers a key for the token's device (a new one by default); returns the device id. */
+    private static function device(string $token, ?string $pubkey = null): string
+    {
+        $res = self::call('PUT', '/v1/vault/device', ['pubkey' => $pubkey ?? self::key()], $token);
+        self::assertMatches('VaultDeviceId', $res, 200);
+
+        return (string) $res['body']['device_id'];
+    }
+
+    /**
+     * @param int<1, max> $bytes
+     * @return array{device_id: string, ephemeral: string, box: string}
+     */
+    private static function box(string $deviceId, int $bytes = 64): array
+    {
+        return ['device_id' => $deviceId, 'ephemeral' => self::key(), 'box' => self::b64(random_bytes($bytes))];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function requests(string $token): array
+    {
+        $res = self::call('GET', '/v1/vault/requests', null, $token);
+        self::assertMatches('VaultRequests', $res, 200);
+
+        return $res['body']['requests'];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function envelopes(string $token): array
+    {
+        $res = self::call('GET', '/v1/vault/envelopes', null, $token);
+        self::assertMatches('VaultEnvelopes', $res, 200);
+
+        return $res['body']['envelopes'];
+    }
+
+    public function testVaultDeviceRegistration(): void
+    {
+        $anna = self::createFlat();
+        $jonas = self::join($anna['join'], 'Jonas');
+        $annaKey = self::key();
+        $jonasKey = self::key();
+        $annaDevice = self::device($anna['token'], $annaKey);
+        // The same key again is the same device.
+        self::assertSame($annaDevice, self::device($anna['token'], $annaKey));
+        // Another device can't take that key.
+        self::assertError(self::call('PUT', '/v1/vault/device', ['pubkey' => $annaKey], $jonas['token']), 409, 'key_taken');
+        $jonasDevice = self::device($jonas['token'], $jonasKey);
+
+        // Each device sees the others, not itself.
+        $res = self::call('GET', '/v1/vault/devices', null, $anna['token']);
+        self::assertMatches('VaultDevices', $res, 200);
+        self::assertSame([['device_id' => $jonasDevice, 'member_id' => $jonas['state']['me_id'], 'pubkey' => $jonasKey]], $res['body']['devices']);
+        self::assertSame([$annaDevice], array_column(self::call('GET', '/v1/vault/devices', null, $jonas['token'])['body']['devices'], 'device_id'));
+
+        // A new key is a new device; the old one is gone.
+        $newDevice = self::device($anna['token']);
+        self::assertNotSame($annaDevice, $newDevice);
+        self::assertSame([$newDevice], array_column(self::call('GET', '/v1/vault/devices', null, $jonas['token'])['body']['devices'], 'device_id'));
+
+        foreach (['', 'abc', self::b64(random_bytes(31)), self::b64(random_bytes(33)), $jonasKey . '=', str_repeat('+', 43), 42] as $bad) {
+            self::assertError(self::call('PUT', '/v1/vault/device', ['pubkey' => $bad], $anna['token']), 422, 'validation_failed');
+        }
+        self::assertSame(401, self::call('GET', '/v1/vault/devices')['status']);
+        // Another flat's devices are not visible.
+        self::assertSame([], self::call('GET', '/v1/vault/devices', null, self::createFlat()['token'])['body']['devices']);
+    }
+
+    public function testVaultRequestDeclineAndCancel(): void
+    {
+        $anna = self::createFlat();
+        $jonas = self::join($anna['join'], 'Jonas');
+        $mia = self::join($anna['join'], 'Mia');
+        self::assertError(self::call('POST', '/v1/vault/requests', ['boxes' => []], $mia['token']), 409, 'no_device');
+
+        $annaDevice = self::device($anna['token']);
+        $jonasDevice = self::device($jonas['token']);
+        $miaDevice = self::device($mia['token']);
+        $toAnna = self::box($annaDevice);
+        $toJonas = self::box($jonasDevice);
+        $res = self::call('POST', '/v1/vault/requests', ['boxes' => [$toAnna, $toJonas]], $mia['token']);
+        self::assertMatches('VaultRequestCreated', $res, 201);
+        $requestId = $res['body']['id'];
+
+        // Each device sees only the box sealed to it.
+        [$seen] = self::requests($anna['token']);
+        self::assertSame($requestId, $seen['id']);
+        self::assertSame($mia['state']['me_id'], $seen['member_id']);
+        self::assertSame($miaDevice, $seen['device_id']);
+        self::assertSame('open', $seen['status']);
+        self::assertSame([$toAnna['ephemeral'], $toAnna['box']], [$seen['ephemeral'], $seen['box']]);
+        [$seen] = self::requests($jonas['token']);
+        self::assertSame([$toJonas['ephemeral'], $toJonas['box']], [$seen['ephemeral'], $seen['box']]);
+        // The requester sees its own request, without boxes.
+        [$own] = self::requests($mia['token']);
+        self::assertSame([$requestId, null, null], [$own['id'], $own['ephemeral'], $own['box']]);
+
+        self::assertError(self::call('POST', "/v1/vault/requests/$requestId/decline", null, $mia['token']), 409, 'own_request');
+        self::assertSame(204, self::call('POST', "/v1/vault/requests/$requestId/decline", null, $jonas['token'])['status']);
+        self::assertError(self::call('POST', "/v1/vault/requests/$requestId/decline", null, $anna['token']), 409, 'request_closed');
+        // Closed requests leave the flatmates' lists; the requester sees who declined.
+        self::assertSame([], self::requests($anna['token']));
+        [$own] = self::requests($mia['token']);
+        self::assertSame(['declined', $jonas['state']['me_id']], [$own['status'], $own['closed_by']]);
+        $boxes = self::pdo()->prepare('SELECT COUNT(*) FROM vault_request_boxes WHERE request_id = ?');
+        $boxes->execute([$requestId]);
+        self::assertSame(0, (int) $boxes->fetchColumn());
+
+        // Only the requester can clear it.
+        self::assertError(self::call('DELETE', "/v1/vault/requests/$requestId", null, $anna['token']), 404, 'not_found');
+        self::assertSame(204, self::call('DELETE', "/v1/vault/requests/$requestId", null, $mia['token'])['status']);
+        self::assertSame([], self::requests($mia['token']));
+        self::assertError(self::call('DELETE', "/v1/vault/requests/$requestId", null, $mia['token']), 404, 'not_found');
+
+        // A new request replaces the last; "Get latest" has no boxes.
+        $first = self::call('POST', '/v1/vault/requests', ['boxes' => [self::box($annaDevice)]], $mia['token'])['body']['id'];
+        $second = self::call('POST', '/v1/vault/requests', null, $mia['token']);
+        self::assertMatches('VaultRequestCreated', $second, 201);
+        [$seen] = self::requests($anna['token']);
+        self::assertSame([$second['body']['id'], null, null], [$seen['id'], $seen['ephemeral'], $seen['box']]);
+        self::assertError(self::call('POST', "/v1/vault/requests/$first/decline", null, $anna['token']), 404, 'not_found');
+
+        // Another flat can't see or touch it.
+        $other = self::createFlat();
+        self::device($other['token']);
+        self::assertSame([], self::requests($other['token']));
+        self::assertError(self::call('POST', '/v1/vault/requests/' . $second['body']['id'] . '/decline', null, $other['token']), 404, 'not_found');
+    }
+
+    public function testVaultBoxesAreValidated(): void
+    {
+        $anna = self::createFlat();
+        $jonas = self::join($anna['join'], 'Jonas');
+        $annaDevice = self::device($anna['token']);
+        $jonasDevice = self::device($jonas['token']);
+        $other = self::createFlat();
+        $otherDevice = self::device($other['token']);
+
+        $bad = [
+            'not a list' => ['x' => self::box($annaDevice)],
+            'own device' => [self::box($jonasDevice)],
+            'twice' => [self::box($annaDevice), self::box($annaDevice)],
+            'other flat' => [self::box($otherDevice)],
+            'unknown device' => [self::box('nope')],
+            'too big' => [self::box($annaDevice, 1025)],
+            'too small' => [self::box($annaDevice, 28)],
+            'bad ephemeral' => [['ephemeral' => 'abc'] + self::box($annaDevice)],
+            'bad box' => [['box' => 'not base64!'] + self::box($annaDevice)],
+            'too many' => array_fill(0, 51, self::box($annaDevice)),
+        ];
+        foreach ($bad as $why => $boxes) {
+            $res = self::call('POST', '/v1/vault/requests', ['boxes' => $boxes], $jonas['token']);
+            self::assertSame(422, $res['status'], $why . ': ' . $res['raw']);
+        }
+        self::assertSame(201, self::call('POST', '/v1/vault/requests', ['boxes' => [self::box($annaDevice, 1024)]], $jonas['token'])['status']);
+
+        // Envelopes may be larger, but not empty.
+        self::assertError(self::call('POST', '/v1/vault/envelopes', ['envelopes' => []], $anna['token']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/vault/envelopes', [], $anna['token']), 422, 'validation_failed');
+        self::assertSame(204, self::call('POST', '/v1/vault/envelopes', ['envelopes' => [self::box($jonasDevice, 4096)]], $anna['token'])['status']);
+        self::assertError(self::call('POST', '/v1/vault/envelopes', ['envelopes' => [self::box($jonasDevice)], 'request_id' => 7], $anna['token']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/vault/envelopes', ['envelopes' => [self::box($jonasDevice)], 'request_id' => 'nope'], $anna['token']), 404, 'not_found');
+    }
+
+    public function testVaultRequestsAreRateLimited(): void
+    {
+        $anna = self::createFlat();
+        self::device($anna['token']);
+        for ($i = 0; $i < 10; $i++) {
+            self::assertSame(201, self::call('POST', '/v1/vault/requests', null, $anna['token'])['status']);
+        }
+        self::assertError(self::call('POST', '/v1/vault/requests', null, $anna['token']), 429, 'rate_limited');
+    }
+
+    public function testVaultEnvelopesAnswerAndAreDeleted(): void
+    {
+        $anna = self::createFlat();
+        $jonas = self::join($anna['join'], 'Jonas');
+        $mia = self::join($anna['join'], 'Mia');
+        self::device($anna['token']);
+        $jonasDevice = self::device($jonas['token']);
+        $miaDevice = self::device($mia['token']);
+        // Without a device there is nothing to fetch.
+        self::assertSame([], self::envelopes(self::join($anna['join'], 'Lea')['token']));
+
+        $requestId = self::call('POST', '/v1/vault/requests', null, $mia['token'])['body']['id'];
+        $cursor = self::changes($anna['token'], null)['cursor'];
+        $toMia = self::box($miaDevice, 2048);
+        $toJonas = self::box($jonasDevice);
+        $res = self::call('POST', '/v1/vault/envelopes', ['request_id' => $requestId, 'envelopes' => [$toMia, $toJonas]], $anna['token']);
+        self::assertSame(204, $res['status'], $res['raw']);
+        self::assertSame(['vault'], self::changes($anna['token'], $cursor)['changed']);
+
+        // The request is answered; a second answer still delivers but doesn't reopen it.
+        [$own] = self::requests($mia['token']);
+        self::assertSame(['answered', $anna['state']['me_id']], [$own['status'], $own['closed_by']]);
+        self::assertSame([], self::requests($jonas['token']));
+        self::assertSame(204, self::call('POST', '/v1/vault/envelopes', ['request_id' => $requestId, 'envelopes' => [self::box($miaDevice)]], $jonas['token'])['status']);
+        self::assertSame($anna['state']['me_id'], self::requests($mia['token'])[0]['closed_by']);
+
+        $got = self::envelopes($mia['token']);
+        self::assertCount(2, $got);
+        self::assertSame([$anna['state']['me_id'], $toMia['ephemeral'], $toMia['box']], [$got[0]['from_member_id'], $got[0]['ephemeral'], $got[0]['box']]);
+        self::assertSame($jonas['state']['me_id'], $got[1]['from_member_id']);
+        self::assertSame([$toJonas['box']], array_column(self::envelopes($jonas['token']), 'box'));
+
+        // Only the recipient can delete one.
+        self::assertError(self::call('DELETE', '/v1/vault/envelopes/' . $got[0]['id'], null, $jonas['token']), 404, 'not_found');
+        self::assertSame(204, self::call('DELETE', '/v1/vault/envelopes/' . $got[0]['id'], null, $mia['token'])['status']);
+        self::assertError(self::call('DELETE', '/v1/vault/envelopes/' . $got[0]['id'], null, $mia['token']), 404, 'not_found');
+        self::assertCount(1, self::envelopes($mia['token']));
+
+        // A new key drops what was sealed to the old one.
+        self::device($mia['token']);
+        self::assertSame([], self::envelopes($mia['token']));
+    }
+
+    public function testVaultDataExpiresAfterADay(): void
+    {
+        $anna = self::createFlat();
+        $jonas = self::join($anna['join'], 'Jonas');
+        $annaDevice = self::device($anna['token']);
+        $jonasDevice = self::device($jonas['token']);
+        $requestId = self::call('POST', '/v1/vault/requests', ['boxes' => [self::box($annaDevice)]], $jonas['token'])['body']['id'];
+        self::call('POST', '/v1/vault/envelopes', ['envelopes' => [self::box($jonasDevice)]], $anna['token']);
+        self::assertCount(1, self::requests($anna['token']));
+        self::assertCount(1, self::envelopes($jonas['token']));
+
+        $past = gmdate('Y-m-d\TH:i:s\Z', time() - 1);
+        $pdo = self::pdo();
+        $pdo->prepare('UPDATE vault_requests SET expires_at = ? WHERE id = ?')->execute([$past, $requestId]);
+        $pdo->prepare('UPDATE vault_envelopes SET expires_at = ? WHERE device_id = ?')->execute([$past, $jonasDevice]);
+        self::assertError(self::call('POST', "/v1/vault/requests/$requestId/decline", null, $anna['token']), 404, 'not_found');
+
+        // The changes poll purges, too.
+        self::changes($anna['token'], null);
+        foreach (['vault_requests WHERE id = ?' => $requestId, 'vault_request_boxes WHERE request_id = ?' => $requestId, 'vault_envelopes WHERE device_id = ?' => $jonasDevice] as $where => $id) {
+            $count = $pdo->prepare("SELECT COUNT(*) FROM $where");
+            $count->execute([$id]);
+            self::assertSame(0, (int) $count->fetchColumn(), $where);
+        }
+    }
+
+    public function testRemovingAMemberDropsTheirDevices(): void
+    {
+        $anna = self::createFlat();
+        $jonas = self::join($anna['join'], 'Jonas');
+        $annaDevice = self::device($anna['token']);
+        $jonasDevice = self::device($jonas['token']);
+        self::call('POST', '/v1/vault/requests', ['boxes' => [self::box($annaDevice)]], $jonas['token']);
+        self::call('POST', '/v1/vault/envelopes', ['envelopes' => [self::box($jonasDevice)]], $anna['token']);
+        // Anna's envelope to Jonas, and Jonas's own request, go with his device.
+        self::call('POST', '/v1/vault/requests', ['boxes' => [self::box($jonasDevice)]], $anna['token']);
+
+        $cursor = self::changes($anna['token'], null)['cursor'];
+        self::assertSame(204, self::call('DELETE', '/v1/members/' . $jonas['state']['me_id'], null, $anna['token'])['status']);
+        self::assertContains('vault', self::changes($anna['token'], $cursor)['changed']);
+        self::assertSame([], self::call('GET', '/v1/vault/devices', null, $anna['token'])['body']['devices']);
+        // Anna's own request stays, without the box for Jonas.
+        $requests = self::requests($anna['token']);
+        self::assertCount(1, $requests);
+        self::assertSame($annaDevice, $requests[0]['device_id']);
+        $pdo = self::pdo();
+        $count = $pdo->prepare('SELECT COUNT(*) FROM vault_devices WHERE id = ?');
+        $count->execute([$jonasDevice]);
+        self::assertSame(0, (int) $count->fetchColumn());
+        $count = $pdo->prepare('SELECT COUNT(*) FROM vault_envelopes WHERE device_id = ?');
+        $count->execute([$jonasDevice]);
+        self::assertSame(0, (int) $count->fetchColumn());
     }
 }

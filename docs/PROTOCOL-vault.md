@@ -107,7 +107,7 @@ DELETE /vault/envelopes/{id} ────────▶ deletes it
 - **The flat info JSON** is the export format from PR #12, plus the address, the current code and the trusted devices:
   `{"format":"flatzhare-info","version":1,"address":"…","code":"…","devices":[{"pubkey":"…","member_id":"…","removed":false}],"entries":[…]}`.
   Entries merge one by one (newest wins); tombstones are included, so deletions spread too. Devices merge by public key; `removed: true` wins.
-- **Limits:** one open request per device (a new one replaces it), 10 requests per member per hour, a box ≤ 1 KB for `address` and ≤ 256 KB for `info`. Ciphertext is deleted once fetched, when a request is declined or cancelled, or after 24 h.
+- **Limits:** one open request per device (a new one replaces it), 10 requests per member per hour, a box ≤ 1 KB for `address` and ≤ 256 KB for `info`. Ciphertext is deleted once the recipient has opened it, when a request is declined or cancelled, when the device gets a new key, or after 24 h.
 
 ## Keeping copies up to date (owner: automatic for known members)
 
@@ -127,26 +127,28 @@ Any member can rotate (for example after someone moves out, or if the link ended
 
 Removing a member marks their devices `removed` in the info and suggests rotating the code. Only a rotation shuts them out completely, because until then they still know K.
 
-## API sketch (`/v1`, all with the member token)
+## API (`/v1`, all with the member token)
+
+`contract/openapi.yaml` (tag `vault`) is the source of truth; this is the overview.
 
 | Call | Body / answer | Notes |
 |---|---|---|
 | `POST /flats` | `{name, join, member_name}` → `201` | `409` if the lookup is taken |
 | `POST /join` | `{join, name}` → member token | The code itself is never sent |
 | `PUT /flat/code` | `{join}` → `{code_rev}` | Rotation |
-| `PUT /vault/device` | `{pubkey}` → `{device_id}` | Registers or replaces this token's device key |
+| `PUT /vault/device` | `{pubkey}` → `{device_id}` | Registers or replaces this token's device key. The same key returns the same id; a new key drops everything sealed to the old one. `409 key_taken` if another device has it. |
 | `GET /vault/devices` | → `{devices: [{device_id, member_id, pubkey}]}` | Leaves out your own device |
-| `POST /vault/requests` | `{boxes: [{device_id, ephemeral, box}]}` → `201 {id, expires_at}` | From your registered device. `boxes` is empty for *Get latest*. |
-| `GET /vault/requests` | → `{requests: [{id, member_id, device_id, pubkey, box?, created_at}]}` | Each device gets only the box sealed to its own key |
-| `POST /vault/requests/{id}/decline` | → `204` | |
-| `DELETE /vault/requests/{id}` | → `204` | The requester cancels |
-| `POST /vault/envelopes` | `{request_id?, envelopes: [{device_id, ephemeral, box}]}` → `204` | Push or answer. With `request_id`, the request closes. |
+| `POST /vault/requests` | `{boxes: [{device_id, ephemeral, box}]}` → `201 {id, expires_at}` | From your registered device (`409 no_device` otherwise). `boxes` is empty for *Get latest*. `429` after 10 per hour. |
+| `GET /vault/requests` | → `{requests: [{id, member_id, device_id, pubkey, status, closed_by, ephemeral, box, created_at, expires_at}]}` | Open requests of other devices, each with only the box sealed to your key (or null), plus your own request in any status (`open`, `answered`, `declined`) so the requester sees the outcome |
+| `POST /vault/requests/{id}/decline` | → `204` | `409 own_request` / `request_closed` |
+| `DELETE /vault/requests/{id}` | → `204` | The requester cancels, or clears it after the outcome |
+| `POST /vault/envelopes` | `{request_id?, envelopes: [{device_id, ephemeral, box}]}` → `204` | Push or answer. With `request_id`, an open request closes as `answered`; later answers still deliver. |
 | `GET /vault/envelopes` | → `{envelopes: [{id, from_member_id, ephemeral, box, created_at}]}` | Only those for your device |
 | `DELETE /vault/envelopes/{id}` | → `204` | After opening |
 
 Polling uses the existing `GET /flat/changes` with a new scope `vault`. `code_rev` is part of the flat state. Removing a member or leaving the flat deletes their device keys on the server.
 
-Tables: `flats.join_lookup` and `flats.code_rev` (replacing `code_hash` and `code_sealed`) · `vault_devices(id, member_id, token_id, pubkey, created_at)` · `vault_requests(id, flat_id, device_id, status, created_at, expires_at)` · `vault_request_boxes(request_id, device_id, ephemeral, box)` · `vault_envelopes(id, device_id, from_member_id, ephemeral, box, created_at, expires_at)`.
+Tables: `flats.join_lookup` and `flats.code_rev` (replacing `code_hash` and `code_sealed`) · `vault_devices(id, flat_id, member_id, token_hash, pubkey, created_at)` (one per member token) · `vault_requests(id, flat_id, device_id, status, closed_by, created_at, expires_at)` · `vault_request_boxes(request_id, device_id, ephemeral, box)` · `vault_envelopes(id, device_id, from_member_id, ephemeral, box, created_at, expires_at)`.
 
 ## Test vectors
 

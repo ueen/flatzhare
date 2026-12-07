@@ -1,0 +1,283 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// coverage:ignore-file
+// ignore_for_file: type=lint
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'vault_requests.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+// dart format off
+T _$identity<T>(T value) => value;
+
+/// @nodoc
+mixin _$VaultRequests {
+
+ List<VaultRequest> get requests;
+/// Create a copy of VaultRequests
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$VaultRequestsCopyWith<VaultRequests> get copyWith => _$VaultRequestsCopyWithImpl<VaultRequests>(this as VaultRequests, _$identity);
+
+  /// Serializes this VaultRequests to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is VaultRequests&&const DeepCollectionEquality().equals(other.requests, requests));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(requests));
+
+@override
+String toString() {
+  return 'VaultRequests(requests: $requests)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $VaultRequestsCopyWith<$Res>  {
+  factory $VaultRequestsCopyWith(VaultRequests value, $Res Function(VaultRequests) _then) = _$VaultRequestsCopyWithImpl;
+@useResult
+$Res call({
+ List<VaultRequest> requests
+});
+
+
+
+
+}
+/// @nodoc
+class _$VaultRequestsCopyWithImpl<$Res>
+    implements $VaultRequestsCopyWith<$Res> {
+  _$VaultRequestsCopyWithImpl(this._self, this._then);
+
+  final VaultRequests _self;
+  final $Res Function(VaultRequests) _then;
+
+/// Create a copy of VaultRequests
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? requests = null,}) {
+  return _then(_self.copyWith(
+requests: null == requests ? _self.requests : requests // ignore: cast_nullable_to_non_nullable
+as List<VaultRequest>,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [VaultRequests].
+extension VaultRequestsPatterns on VaultRequests {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _VaultRequests value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _VaultRequests() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _VaultRequests value)  $default,){
+final _that = this;
+switch (_that) {
+case _VaultRequests():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _VaultRequests value)?  $default,){
+final _that = this;
+switch (_that) {
+case _VaultRequests() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<VaultRequest> requests)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _VaultRequests() when $default != null:
+return $default(_that.requests);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<VaultRequest> requests)  $default,) {final _that = this;
+switch (_that) {
+case _VaultRequests():
+return $default(_that.requests);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<VaultRequest> requests)?  $default,) {final _that = this;
+switch (_that) {
+case _VaultRequests() when $default != null:
+return $default(_that.requests);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _VaultRequests implements VaultRequests {
+  const _VaultRequests({required final  List<VaultRequest> requests}): _requests = requests;
+  factory _VaultRequests.fromJson(Map<String, dynamic> json) => _$VaultRequestsFromJson(json);
+
+ final  List<VaultRequest> _requests;
+@override List<VaultRequest> get requests {
+  if (_requests is EqualUnmodifiableListView) return _requests;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_requests);
+}
+
+
+/// Create a copy of VaultRequests
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$VaultRequestsCopyWith<_VaultRequests> get copyWith => __$VaultRequestsCopyWithImpl<_VaultRequests>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$VaultRequestsToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _VaultRequests&&const DeepCollectionEquality().equals(other._requests, _requests));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_requests));
+
+@override
+String toString() {
+  return 'VaultRequests(requests: $requests)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$VaultRequestsCopyWith<$Res> implements $VaultRequestsCopyWith<$Res> {
+  factory _$VaultRequestsCopyWith(_VaultRequests value, $Res Function(_VaultRequests) _then) = __$VaultRequestsCopyWithImpl;
+@override @useResult
+$Res call({
+ List<VaultRequest> requests
+});
+
+
+
+
+}
+/// @nodoc
+class __$VaultRequestsCopyWithImpl<$Res>
+    implements _$VaultRequestsCopyWith<$Res> {
+  __$VaultRequestsCopyWithImpl(this._self, this._then);
+
+  final _VaultRequests _self;
+  final $Res Function(_VaultRequests) _then;
+
+/// Create a copy of VaultRequests
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? requests = null,}) {
+  return _then(_VaultRequests(
+requests: null == requests ? _self._requests : requests // ignore: cast_nullable_to_non_nullable
+as List<VaultRequest>,
+  ));
+}
+
+
+}
+
+// dart format on

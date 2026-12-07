@@ -681,6 +681,61 @@ function migrations(Config $config): array
             'CREATE UNIQUE INDEX flats_join_lookup ON flats (join_lookup)',
             'DROP TABLE code_reservations',
         ],
+        14 => [
+            // Flat info transfer (docs/PROTOCOL-vault.md). The server only relays ciphertext: a
+            // device's public key, address boxes of a request, and info envelopes. Requests and
+            // envelopes last 24 h at most; boxes go as soon as a request is answered or declined.
+            // Keys, boxes and envelopes are base64url without padding.
+            'CREATE TABLE vault_devices (
+                id VARCHAR(26) NOT NULL PRIMARY KEY,
+                flat_id VARCHAR(26) NOT NULL,
+                member_id VARCHAR(26) NOT NULL,
+                token_hash CHAR(64) NOT NULL,
+                pubkey VARCHAR(43) NOT NULL,
+                created_at VARCHAR(20) NOT NULL,
+                FOREIGN KEY (flat_id) REFERENCES flats (id),
+                FOREIGN KEY (member_id) REFERENCES members (id)
+            ) {opts}',
+            'CREATE UNIQUE INDEX vault_devices_token ON vault_devices (token_hash)',
+            'CREATE INDEX vault_devices_flat ON vault_devices (flat_id)',
+            'CREATE TABLE vault_requests (
+                id VARCHAR(26) NOT NULL PRIMARY KEY,
+                flat_id VARCHAR(26) NOT NULL,
+                device_id VARCHAR(26) NOT NULL,
+                status VARCHAR(10) NOT NULL,
+                closed_by VARCHAR(26) NULL,
+                created_at VARCHAR(20) NOT NULL,
+                expires_at VARCHAR(20) NOT NULL,
+                FOREIGN KEY (flat_id) REFERENCES flats (id),
+                FOREIGN KEY (device_id) REFERENCES vault_devices (id)
+            ) {opts}',
+            'CREATE INDEX vault_requests_flat ON vault_requests (flat_id, status)',
+            'CREATE TABLE vault_request_boxes (
+                request_id VARCHAR(26) NOT NULL,
+                device_id VARCHAR(26) NOT NULL,
+                ephemeral VARCHAR(43) NOT NULL,
+                box TEXT NOT NULL,
+                PRIMARY KEY (request_id, device_id),
+                FOREIGN KEY (request_id) REFERENCES vault_requests (id),
+                FOREIGN KEY (device_id) REFERENCES vault_devices (id)
+            ) {opts}',
+            // MEDIUMTEXT on MySQL: an info box may be up to 256 KB (about 350 KB as base64).
+            static function (Db $db): void {
+                $opts = $db->driver === 'mysql' ? 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci' : '';
+                $db->pdo->exec('CREATE TABLE vault_envelopes (
+                    id VARCHAR(26) NOT NULL PRIMARY KEY,
+                    device_id VARCHAR(26) NOT NULL,
+                    from_member_id VARCHAR(26) NOT NULL,
+                    ephemeral VARCHAR(43) NOT NULL,
+                    box ' . ($db->driver === 'mysql' ? 'MEDIUMTEXT' : 'TEXT') . ' NOT NULL,
+                    created_at VARCHAR(20) NOT NULL,
+                    expires_at VARCHAR(20) NOT NULL,
+                    FOREIGN KEY (device_id) REFERENCES vault_devices (id),
+                    FOREIGN KEY (from_member_id) REFERENCES members (id)
+                ) ' . $opts);
+            },
+            'CREATE INDEX vault_envelopes_device ON vault_envelopes (device_id)',
+        ],
     ];
 }
 
@@ -811,7 +866,7 @@ function away_expired(?string $awayUntil, string $today): bool
 // ============================================================================ sync
 
 /** The parts of a flat's data that GET /v1/flat/changes reports (ChangeScope in the contract). */
-const SCOPES = ['flat', 'todos', 'money', 'cleaning'];
+const SCOPES = ['flat', 'todos', 'money', 'cleaning', 'vault'];
 
 /** Records a write to $scope, so other devices see it in GET /v1/flat/changes. */
 function touch(Db $db, string $flatId, string $scope): void
@@ -1480,6 +1535,10 @@ function remove_member(Ctx $ctx, array $params): Response
         }
         // Their expenses and open balance stay (see MoneyOverview.people).
         touch($db, $flatId, 'money');
+        // Their device keys go; flatmates' apps mark them removed in the flat info.
+        if (delete_member_devices($db, $targetId)) {
+            touch($db, $flatId, 'vault');
+        }
     });
     // Their rotation tasks go to someone else; what they did stays in the history.
     refresh_cleaning($ctx, $flatId);
@@ -1497,6 +1556,7 @@ function get_changes(Ctx $ctx): Response
     expire_away($ctx, $flatId);
     purge_done_todos($ctx, $flatId);
     refresh_cleaning($ctx, $flatId);
+    purge_vault($ctx->db, $flatId);
 
     $cursor = as_int($ctx->db->one('SELECT rev FROM flats WHERE id = ?', [$flatId])['rev'] ?? 0);
     // No cursor, or one from the future (e.g. the server was restored from a backup): everything.
@@ -3943,6 +4003,401 @@ function remove_tally_mark(Ctx $ctx, array $params): Response
     return new Response(200, tally_json($ctx, $row));
 }
 
+// ============================================================================ flat info transfer (vault)
+
+// The server relays ciphertext between members' devices and never sees the flat info
+// (docs/PROTOCOL-vault.md). Keys and boxes are base64url without padding.
+
+const VAULT_TTL_SECONDS = 86400;
+const VAULT_ADDRESS_BOX_MAX = 1024;
+const VAULT_INFO_BOX_MAX = 262144;
+/** AES-GCM: a 12-byte nonce and a 16-byte tag around at least one byte. */
+const VAULT_BOX_MIN = 29;
+const VAULT_MAX_RECIPIENTS = 50;
+const VAULT_REQUESTS_PER_HOUR = 10;
+
+/** Decodes canonical base64url without padding; null unless it is $min..$max bytes. */
+function b64url_bytes(mixed $raw, int $min, int $max): ?string
+{
+    if (!is_string($raw) || $raw === '' || strlen($raw) > intdiv($max * 4 + 2, 3) || preg_match('/^[A-Za-z0-9_-]+$/', $raw) !== 1) {
+        return null;
+    }
+    $bytes = base64_decode(strtr($raw, '-_', '+/'), true);
+    if ($bytes === false || strlen($bytes) < $min || strlen($bytes) > $max) {
+        return null;
+    }
+
+    // Only the canonical spelling, so one key has one string.
+    return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=') === $raw ? $bytes : null;
+}
+
+/** An X25519 public key: 32 bytes. */
+function body_key(mixed $raw, string $field): string
+{
+    if (b64url_bytes($raw, 32, 32) === null) {
+        throw invalid($field, "$field must be a 32-byte key as base64url.");
+    }
+
+    return as_string($raw);
+}
+
+/**
+ * Sealed boxes for other devices of the flat: [{device_id, ephemeral, box}], at most one per device.
+ *
+ * @return list<array{device_id: string, ephemeral: string, box: string}>
+ */
+function body_boxes(Ctx $ctx, mixed $raw, string $field, int $maxBytes, ?string $ownDeviceId): array
+{
+    if (!is_array($raw) || !array_is_list($raw) || count($raw) > VAULT_MAX_RECIPIENTS) {
+        throw invalid($field, "$field must be a list of at most " . VAULT_MAX_RECIPIENTS . ' items.');
+    }
+    $devices = [];
+    foreach ($ctx->db->all('SELECT id FROM vault_devices WHERE flat_id = ?', [$ctx->flatId()]) as $row) {
+        $devices[as_string($row['id'])] = true;
+    }
+    $out = [];
+    $seen = [];
+    foreach ($raw as $item) {
+        if (!is_array($item)) {
+            throw invalid($field, "Each of $field must be an object.");
+        }
+        $deviceId = as_string($item['device_id'] ?? null);
+        if (!isset($devices[$deviceId]) || $deviceId === $ownDeviceId || isset($seen[$deviceId])) {
+            throw invalid($field, "Each of $field must be for another device of this flat, once.");
+        }
+        $seen[$deviceId] = true;
+        $box = $item['box'] ?? null;
+        if (b64url_bytes($box, VAULT_BOX_MIN, $maxBytes) === null) {
+            throw invalid($field, "A box must be base64url, at most $maxBytes bytes.");
+        }
+        $out[] = [
+            'device_id' => $deviceId,
+            'ephemeral' => body_key($item['ephemeral'] ?? null, 'ephemeral'),
+            'box' => as_string($box),
+        ];
+    }
+
+    return $out;
+}
+
+/** The hash of the caller's member token (Ctx::member() has checked it). */
+function caller_token_hash(Ctx $ctx): string
+{
+    $ctx->member();
+    preg_match('/^Bearer\s+(\S+)$/i', $ctx->req->header('authorization') ?? '', $m);
+
+    return token_hash($m[1] ?? '');
+}
+
+/**
+ * The device registered with the caller's token, or null.
+ *
+ * @return array<string, mixed>|null
+ */
+function own_device(Ctx $ctx): ?array
+{
+    return $ctx->db->one('SELECT * FROM vault_devices WHERE token_hash = ?', [caller_token_hash($ctx)]);
+}
+
+function own_device_id(Ctx $ctx): ?string
+{
+    $own = own_device($ctx);
+
+    return $own === null ? null : as_string($own['id']);
+}
+
+/** Deletes a request with its boxes. */
+function delete_vault_request(Db $db, string $requestId): void
+{
+    $db->run('DELETE FROM vault_request_boxes WHERE request_id = ?', [$requestId]);
+    $db->run('DELETE FROM vault_requests WHERE id = ?', [$requestId]);
+}
+
+/** Deletes a device with everything addressed to it or asked from it. */
+function delete_vault_device(Db $db, string $deviceId): void
+{
+    foreach ($db->all('SELECT id FROM vault_requests WHERE device_id = ?', [$deviceId]) as $r) {
+        delete_vault_request($db, as_string($r['id']));
+    }
+    $db->run('DELETE FROM vault_request_boxes WHERE device_id = ?', [$deviceId]);
+    $db->run('DELETE FROM vault_envelopes WHERE device_id = ?', [$deviceId]);
+    $db->run('DELETE FROM vault_devices WHERE id = ?', [$deviceId]);
+}
+
+/** Removes a member's device keys (they left or were removed). Returns whether there were any. */
+function delete_member_devices(Db $db, string $memberId): bool
+{
+    $rows = $db->all('SELECT id FROM vault_devices WHERE member_id = ?', [$memberId]);
+    foreach ($rows as $row) {
+        delete_vault_device($db, as_string($row['id']));
+    }
+
+    return $rows !== [];
+}
+
+/** Drops the flat's expired requests (with their boxes) and envelopes. */
+function purge_vault(Db $db, string $flatId): void
+{
+    $now = now_iso();
+    $db->tx(static function () use ($db, $flatId, $now): void {
+        foreach ($db->all('SELECT id FROM vault_requests WHERE flat_id = ? AND expires_at <= ?', [$flatId, $now]) as $r) {
+            delete_vault_request($db, as_string($r['id']));
+        }
+        $db->run(
+            'DELETE FROM vault_envelopes WHERE expires_at <= ? AND device_id IN (SELECT id FROM vault_devices WHERE flat_id = ?)',
+            [$now, $flatId],
+        );
+    });
+}
+
+function vault_expiry(): string
+{
+    return gmdate('Y-m-d\TH:i:s\Z', time() + VAULT_TTL_SECONDS);
+}
+
+/** Registers or replaces the key of the caller's device (one per member token). */
+function put_vault_device(Ctx $ctx): Response
+{
+    $pubkey = body_key($ctx->req->json()['pubkey'] ?? null, 'pubkey');
+    $flatId = $ctx->flatId();
+    $id = $ctx->db->tx(static function () use ($ctx, $flatId, $pubkey): string {
+        $own = own_device($ctx);
+        if ($own !== null && $own['pubkey'] === $pubkey) {
+            return as_string($own['id']);
+        }
+        if ($ctx->db->one('SELECT id FROM vault_devices WHERE flat_id = ? AND pubkey = ?', [$flatId, $pubkey]) !== null) {
+            throw new ApiError(409, 'key_taken', 'Another device of this flat has this key. Make a new one.');
+        }
+        // A new key is a new device: what was sealed to the old key can't be opened any more.
+        if ($own !== null) {
+            delete_vault_device($ctx->db, as_string($own['id']));
+        }
+        $id = ulid();
+        $ctx->db->run(
+            'INSERT INTO vault_devices (id, flat_id, member_id, token_hash, pubkey, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+            [$id, $flatId, $ctx->memberId(), caller_token_hash($ctx), $pubkey, now_iso()],
+        );
+        touch($ctx->db, $flatId, 'vault');
+
+        return $id;
+    });
+
+    return new Response(200, ['device_id' => $id]);
+}
+
+/** The flatmates' other devices, to seal boxes to. */
+function list_vault_devices(Ctx $ctx): Response
+{
+    $rows = $ctx->db->all(
+        'SELECT d.id, d.member_id, d.pubkey FROM vault_devices d JOIN members m ON m.id = d.member_id
+         WHERE d.flat_id = ? AND m.removed_at IS NULL AND d.id <> ? ORDER BY d.created_at, d.id',
+        [$ctx->flatId(), own_device_id($ctx) ?? ''],
+    );
+
+    return new Response(200, ['devices' => array_map(static fn(array $r): array => [
+        'device_id' => as_string($r['id']),
+        'member_id' => as_string($r['member_id']),
+        'pubkey' => as_string($r['pubkey']),
+    ], $rows)]);
+}
+
+/**
+ * Asks the flatmates' devices for the flat info: with address boxes from a new device, or
+ * without any ("Get latest", answered by devices that already trust this one).
+ */
+function create_vault_request(Ctx $ctx): Response
+{
+    $deviceId = own_device_id($ctx)
+        ?? throw new ApiError(409, 'no_device', 'Register this device first (PUT /v1/vault/device).');
+    $boxes = body_boxes($ctx, $ctx->req->json()['boxes'] ?? [], 'boxes', VAULT_ADDRESS_BOX_MAX, $deviceId);
+    if (!rate_limit($ctx->db, 'vault-request:' . $ctx->memberId(), VAULT_REQUESTS_PER_HOUR, 3600)) {
+        throw too_many();
+    }
+    $flatId = $ctx->flatId();
+    $id = ulid();
+    $expires = vault_expiry();
+    $ctx->db->tx(static function () use ($ctx, $flatId, $deviceId, $boxes, $id, $expires): void {
+        // One request per device: a new one replaces the last.
+        foreach ($ctx->db->all('SELECT id FROM vault_requests WHERE device_id = ?', [$deviceId]) as $old) {
+            delete_vault_request($ctx->db, as_string($old['id']));
+        }
+        $ctx->db->run(
+            "INSERT INTO vault_requests (id, flat_id, device_id, status, created_at, expires_at) VALUES (?, ?, ?, 'open', ?, ?)",
+            [$id, $flatId, $deviceId, now_iso(), $expires],
+        );
+        foreach ($boxes as $b) {
+            $ctx->db->run(
+                'INSERT INTO vault_request_boxes (request_id, device_id, ephemeral, box) VALUES (?, ?, ?, ?)',
+                [$id, $b['device_id'], $b['ephemeral'], $b['box']],
+            );
+        }
+        touch($ctx->db, $flatId, 'vault');
+    });
+
+    return new Response(201, ['id' => $id, 'expires_at' => $expires]);
+}
+
+/**
+ * Open requests of the flatmates' devices (each with the box sealed to this device, if any),
+ * and this device's own request with its status.
+ */
+function list_vault_requests(Ctx $ctx): Response
+{
+    $flatId = $ctx->flatId();
+    purge_vault($ctx->db, $flatId);
+    $ownId = own_device_id($ctx) ?? '';
+    $rows = $ctx->db->all(
+        "SELECT r.*, d.member_id, d.pubkey, b.ephemeral, b.box FROM vault_requests r
+         JOIN vault_devices d ON d.id = r.device_id
+         LEFT JOIN vault_request_boxes b ON b.request_id = r.id AND b.device_id = ?
+         WHERE r.flat_id = ? AND (r.status = 'open' OR r.device_id = ?)
+         ORDER BY r.created_at, r.id",
+        [$ownId, $flatId, $ownId],
+    );
+
+    return new Response(200, ['requests' => array_map(static fn(array $r): array => [
+        'id' => as_string($r['id']),
+        'member_id' => as_string($r['member_id']),
+        'device_id' => as_string($r['device_id']),
+        'pubkey' => as_string($r['pubkey']),
+        'status' => as_string($r['status']),
+        'closed_by' => $r['closed_by'] === null ? null : as_string($r['closed_by']),
+        'ephemeral' => $r['ephemeral'] === null ? null : as_string($r['ephemeral']),
+        'box' => $r['box'] === null ? null : as_string($r['box']),
+        'created_at' => as_string($r['created_at']),
+        'expires_at' => as_string($r['expires_at']),
+    ], $rows)]);
+}
+
+/** @return array<string, mixed> a request of the flat that hasn't expired */
+function vault_request_row(Ctx $ctx, string $requestId): array
+{
+    $row = $ctx->db->one(
+        'SELECT * FROM vault_requests WHERE id = ? AND flat_id = ? AND expires_at > ?',
+        [$requestId, $ctx->flatId(), now_iso()],
+    );
+
+    return $row ?? throw new ApiError(404, 'not_found', 'Request not found.');
+}
+
+/** Closes an open request: its address boxes go, the requester sees the status. */
+function close_vault_request(Ctx $ctx, string $requestId, string $status): void
+{
+    $ctx->db->run('DELETE FROM vault_request_boxes WHERE request_id = ?', [$requestId]);
+    $ctx->db->run(
+        "UPDATE vault_requests SET status = ?, closed_by = ? WHERE id = ? AND status = 'open'",
+        [$status, $ctx->memberId(), $requestId],
+    );
+}
+
+/** @param array<string, string> $params */
+function decline_vault_request(Ctx $ctx, array $params): Response
+{
+    $row = vault_request_row($ctx, $params['requestId'] ?? '');
+    if ($row['device_id'] === own_device_id($ctx)) {
+        throw new ApiError(409, 'own_request', 'Cancel your own request instead.');
+    }
+    if ($row['status'] !== 'open') {
+        throw new ApiError(409, 'request_closed', 'This request was already answered or declined.');
+    }
+    $ctx->db->tx(static function () use ($ctx, $row): void {
+        close_vault_request($ctx, as_string($row['id']), 'declined');
+        touch($ctx->db, $ctx->flatId(), 'vault');
+    });
+
+    return new Response(204);
+}
+
+/**
+ * The requester cancels their request, or clears it once it was answered or declined.
+ *
+ * @param array<string, string> $params
+ */
+function cancel_vault_request(Ctx $ctx, array $params): Response
+{
+    $row = vault_request_row($ctx, $params['requestId'] ?? '');
+    if ($row['device_id'] !== own_device_id($ctx)) {
+        throw new ApiError(404, 'not_found', 'Request not found.');
+    }
+    $ctx->db->tx(static function () use ($ctx, $row): void {
+        delete_vault_request($ctx->db, as_string($row['id']));
+        touch($ctx->db, $ctx->flatId(), 'vault');
+    });
+
+    return new Response(204);
+}
+
+/** Sends the flat info to devices: a push after a change, or the answer to a request. */
+function send_vault_envelopes(Ctx $ctx): Response
+{
+    $body = $ctx->req->json();
+    $envelopes = body_boxes($ctx, $body['envelopes'] ?? null, 'envelopes', VAULT_INFO_BOX_MAX, own_device_id($ctx));
+    if ($envelopes === []) {
+        throw invalid('envelopes', 'envelopes must not be empty.');
+    }
+    $requestId = $body['request_id'] ?? null;
+    if ($requestId !== null && !is_string($requestId)) {
+        throw invalid('request_id', 'request_id must be a string.');
+    }
+    $request = $requestId === null ? null : vault_request_row($ctx, $requestId);
+    $flatId = $ctx->flatId();
+    $ctx->db->tx(static function () use ($ctx, $flatId, $envelopes, $request): void {
+        $now = now_iso();
+        $expires = vault_expiry();
+        foreach ($envelopes as $e) {
+            $ctx->db->run(
+                'INSERT INTO vault_envelopes (id, device_id, from_member_id, ephemeral, box, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                [ulid(), $e['device_id'], $ctx->memberId(), $e['ephemeral'], $e['box'], $now, $expires],
+            );
+        }
+        // Several flatmates may answer the same request; the first one closes it.
+        if ($request !== null) {
+            close_vault_request($ctx, as_string($request['id']), 'answered');
+        }
+        touch($ctx->db, $flatId, 'vault');
+    });
+
+    return new Response(204);
+}
+
+/** Envelopes for the caller's device, oldest first. */
+function list_vault_envelopes(Ctx $ctx): Response
+{
+    purge_vault($ctx->db, $ctx->flatId());
+    $ownId = own_device_id($ctx);
+    $rows = $ownId === null ? [] : $ctx->db->all(
+        'SELECT * FROM vault_envelopes WHERE device_id = ? ORDER BY created_at, id',
+        [$ownId],
+    );
+
+    return new Response(200, ['envelopes' => array_map(static fn(array $r): array => [
+        'id' => as_string($r['id']),
+        'from_member_id' => as_string($r['from_member_id']),
+        'ephemeral' => as_string($r['ephemeral']),
+        'box' => as_string($r['box']),
+        'created_at' => as_string($r['created_at']),
+    ], $rows)]);
+}
+
+/**
+ * Deletes an envelope once it was opened.
+ *
+ * @param array<string, string> $params
+ */
+function delete_vault_envelope(Ctx $ctx, array $params): Response
+{
+    $ownId = own_device_id($ctx);
+    $deleted = $ownId === null ? 0 : $ctx->db->run(
+        'DELETE FROM vault_envelopes WHERE id = ? AND device_id = ?',
+        [$params['envelopeId'] ?? '', $ownId],
+    );
+    if ($deleted === 0) {
+        throw new ApiError(404, 'not_found', 'Envelope not found.');
+    }
+
+    return new Response(204);
+}
+
 // ============================================================================ routing + main
 
 /**
@@ -3991,6 +4446,15 @@ function routes(): array
         ['DELETE', '#^/v1/cleaning/tallies/(?<tallyId>[0-9A-Za-z]{26})$#', delete_tally(...), true],
         ['POST', '#^/v1/cleaning/tallies/(?<tallyId>[0-9A-Za-z]{26})/marks$#', add_tally_mark(...), true],
         ['POST', '#^/v1/cleaning/tallies/(?<tallyId>[0-9A-Za-z]{26})/marks/remove$#', remove_tally_mark(...), true],
+        ['PUT', '#^/v1/vault/device$#', put_vault_device(...), true],
+        ['GET', '#^/v1/vault/devices$#', list_vault_devices(...), true],
+        ['POST', '#^/v1/vault/requests$#', create_vault_request(...), true],
+        ['GET', '#^/v1/vault/requests$#', list_vault_requests(...), true],
+        ['DELETE', '#^/v1/vault/requests/(?<requestId>[0-9A-Za-z]{26})$#', cancel_vault_request(...), true],
+        ['POST', '#^/v1/vault/requests/(?<requestId>[0-9A-Za-z]{26})/decline$#', decline_vault_request(...), true],
+        ['POST', '#^/v1/vault/envelopes$#', send_vault_envelopes(...), true],
+        ['GET', '#^/v1/vault/envelopes$#', list_vault_envelopes(...), true],
+        ['DELETE', '#^/v1/vault/envelopes/(?<envelopeId>[0-9A-Za-z]{26})$#', delete_vault_envelope(...), true],
     ];
 }
 

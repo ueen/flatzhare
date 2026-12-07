@@ -10,6 +10,7 @@ export 'clients/sync_client.dart';
 export 'clients/todos_client.dart';
 export 'clients/money_client.dart';
 export 'clients/cleaning_client.dart';
+export 'clients/vault_client.dart';
 // Data classes
 export 'models/error_body.dart';
 export 'models/error_detail.dart';
@@ -77,5 +78,20 @@ export 'models/tally.dart';
 export 'models/tally_request.dart';
 export 'models/tally_mark_request.dart';
 export 'models/tally_mark_result.dart';
+export 'models/vault_key.dart';
+export 'models/vault_box.dart';
+export 'models/vault_device_request.dart';
+export 'models/vault_device_id.dart';
+export 'models/vault_device.dart';
+export 'models/vault_devices.dart';
+export 'models/sealed_box.dart';
+export 'models/vault_request_create.dart';
+export 'models/vault_request_created.dart';
+export 'models/vault_request_status.dart';
+export 'models/vault_request.dart';
+export 'models/vault_requests.dart';
+export 'models/send_vault_envelopes.dart';
+export 'models/vault_envelope.dart';
+export 'models/vault_envelopes.dart';
 // Root client
 export 'flatzhare_api.dart';

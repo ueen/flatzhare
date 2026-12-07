@@ -51,6 +51,10 @@ tags:
     description: Shared expenses, fixed costs, balances and settling up.
   - name: cleaning
     description: Cleaning plans (rotation or pool), their tasks and who did what.
+  - name: vault
+    description: |
+      Relays the end-to-end encrypted flat info between members' devices
+      (docs/PROTOCOL-vault.md). The server only sees public keys and ciphertext.
 
 paths:
   /health:
@@ -1124,6 +1128,200 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/UpdateRequired'
+  /vault/device:
+    put:
+      tags: [vault]
+      operationId: putVaultDevice
+      summary: Register this device's key
+      description: |
+        Registers the X25519 public key of the caller's device (one per member token). The same key
+        again returns the same `device_id`. A new key is a new device: whatever was sealed to the
+        old one is dropped.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultDeviceRequest'
+      responses:
+        '200':
+          description: This device's id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultDeviceId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/VaultConflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /vault/devices:
+    get:
+      tags: [vault]
+      operationId: listVaultDevices
+      summary: The flatmates' devices
+      description: Registered devices of current members, without the caller's own.
+      responses:
+        '200':
+          description: Devices to seal boxes to.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultDevices'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /vault/requests:
+    get:
+      tags: [vault]
+      operationId: listVaultRequests
+      summary: Open requests for the flat info
+      description: |
+        Open requests of other devices, each with the address box sealed to the caller's device
+        (or null), plus the caller's own request in any status. Expired requests are gone.
+      responses:
+        '200':
+          description: The requests, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultRequests'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+    post:
+      tags: [vault]
+      operationId: createVaultRequest
+      summary: Ask for the flat info
+      description: |
+        A new device sends the typed address sealed to each flatmate's device (`boxes`); a device
+        that is already trusted sends no boxes ("Get latest"). A new request replaces the device's
+        last one. Lasts 1 day. Rate-limited per member.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultRequestCreate'
+      responses:
+        '201':
+          description: The new request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultRequestCreated'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/VaultConflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /vault/requests/{requestId}:
+    delete:
+      tags: [vault]
+      operationId: cancelVaultRequest
+      summary: Cancel or clear your own request
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '204':
+          description: Gone.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /vault/requests/{requestId}/decline:
+    post:
+      tags: [vault]
+      operationId: declineVaultRequest
+      summary: Decline a flatmate's request
+      description: The requester sees `declined` and who declined. 409 for your own or a closed request.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '204':
+          description: Declined.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/VaultConflict'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /vault/envelopes:
+    get:
+      tags: [vault]
+      operationId: listVaultEnvelopes
+      summary: Flat info sent to this device
+      description: Envelopes addressed to the caller's device, oldest first. Delete each once opened.
+      responses:
+        '200':
+          description: The envelopes (empty without a registered device).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultEnvelopes'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+    post:
+      tags: [vault]
+      operationId: sendVaultEnvelopes
+      summary: Send the flat info to devices
+      description: |
+        One sealed envelope per device: a push after a change, or the answer to `request_id`
+        (which closes it as `answered`). Envelopes last 1 day at most.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendVaultEnvelopes'
+      responses:
+        '204':
+          description: Sent.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /vault/envelopes/{envelopeId}:
+    delete:
+      tags: [vault]
+      operationId: deleteVaultEnvelope
+      summary: Delete an opened envelope
+      parameters:
+        - $ref: '#/components/parameters/EnvelopeId'
+      responses:
+        '204':
+          description: Gone.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
 
 components:
   securitySchemes:
@@ -1181,6 +1379,18 @@ components:
       required: true
       schema:
         type: string
+    RequestId:
+      name: requestId
+      in: path
+      required: true
+      schema:
+        type: string
+    EnvelopeId:
+      name: envelopeId
+      in: path
+      required: true
+      schema:
+        type: string
     IfMatch:
       name: If-Match
       in: header
@@ -1226,6 +1436,14 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorBody'
+    VaultConflict:
+      description: >-
+        `key_taken` (another device has this key), `no_device` (register first), `own_request`
+        or `request_closed`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
     UpdateRequired:
       description: The app is older than the server's minimum version (`error.min_app_version`).
       content:
@@ -1249,7 +1467,8 @@ components:
           type: string
           description: >-
             Machine-readable code, e.g. unauthorized, not_found, validation_failed, conflict,
-            code_taken, rate_limited, app_update_required, server_error.
+            code_taken, key_taken, no_device, own_request, request_closed, rate_limited,
+            app_update_required, server_error.
         message:
           type: string
           description: Human-readable message (English).
@@ -1496,7 +1715,7 @@ components:
     ChangeScope:
       type: string
       description: A part of the flat's data that can change. New scopes are added over time.
-      enum: [flat, todos, money, cleaning]
+      enum: [flat, todos, money, cleaning, vault]
 
     Changes:
       type: object
@@ -2270,3 +2489,164 @@ components:
           type: string
         tally:
           $ref: '#/components/schemas/Tally'
+
+    VaultKey:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{43}$'
+      description: An X25519 public key, 32 bytes as base64url without padding.
+
+    VaultBox:
+      type: string
+      pattern: '^[A-Za-z0-9_-]+$'
+      description: 'nonce(12) ‖ AES-256-GCM ciphertext + tag, base64url without padding (docs/PROTOCOL-vault.md).'
+
+    VaultDeviceRequest:
+      type: object
+      required: [pubkey]
+      properties:
+        pubkey:
+          $ref: '#/components/schemas/VaultKey'
+
+    VaultDeviceId:
+      type: object
+      required: [device_id]
+      properties:
+        device_id:
+          type: string
+
+    VaultDevice:
+      type: object
+      required: [device_id, member_id, pubkey]
+      properties:
+        device_id:
+          type: string
+        member_id:
+          type: string
+        pubkey:
+          $ref: '#/components/schemas/VaultKey'
+
+    VaultDevices:
+      type: object
+      required: [devices]
+      properties:
+        devices:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultDevice'
+
+    SealedBox:
+      type: object
+      required: [device_id, ephemeral, box]
+      properties:
+        device_id:
+          type: string
+          description: The recipient device.
+        ephemeral:
+          $ref: '#/components/schemas/VaultKey'
+        box:
+          $ref: '#/components/schemas/VaultBox'
+
+    VaultRequestCreate:
+      type: object
+      properties:
+        boxes:
+          type: array
+          maxItems: 50
+          description: The typed address sealed to each device (purpose `address`); at most 1 KB each.
+          items:
+            $ref: '#/components/schemas/SealedBox'
+
+    VaultRequestCreated:
+      type: object
+      required: [id, expires_at]
+      properties:
+        id:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+
+    VaultRequestStatus:
+      type: string
+      enum: [open, answered, declined]
+
+    VaultRequest:
+      type: object
+      required: [id, member_id, device_id, pubkey, status, closed_by, ephemeral, box, created_at, expires_at]
+      properties:
+        id:
+          type: string
+        member_id:
+          type: string
+          description: Who asks.
+        device_id:
+          type: string
+        pubkey:
+          $ref: '#/components/schemas/VaultKey'
+        status:
+          $ref: '#/components/schemas/VaultRequestStatus'
+        closed_by:
+          type: [string, 'null']
+          description: The member who answered or declined.
+        ephemeral:
+          oneOf:
+            - $ref: '#/components/schemas/VaultKey'
+            - type: 'null'
+        box:
+          type: [string, 'null']
+          description: The address box sealed to the caller's device, if any.
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+
+    VaultRequests:
+      type: object
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultRequest'
+
+    SendVaultEnvelopes:
+      type: object
+      required: [envelopes]
+      properties:
+        request_id:
+          type: [string, 'null']
+          description: The request this answers, if any.
+        envelopes:
+          type: array
+          minItems: 1
+          maxItems: 50
+          description: The flat info sealed to each device (purpose `info`); at most 256 KB each.
+          items:
+            $ref: '#/components/schemas/SealedBox'
+
+    VaultEnvelope:
+      type: object
+      required: [id, from_member_id, ephemeral, box, created_at]
+      properties:
+        id:
+          type: string
+        from_member_id:
+          type: string
+        ephemeral:
+          $ref: '#/components/schemas/VaultKey'
+        box:
+          $ref: '#/components/schemas/VaultBox'
+        created_at:
+          type: string
+          format: date-time
+
+    VaultEnvelopes:
+      type: object
+      required: [envelopes]
+      properties:
+        envelopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultEnvelope'

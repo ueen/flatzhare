@@ -11,6 +11,7 @@ import 'clients/sync_client.dart';
 import 'clients/todos_client.dart';
 import 'clients/money_client.dart';
 import 'clients/cleaning_client.dart';
+import 'clients/vault_client.dart';
 
 /// Flatzhare API `v1.0.0`.
 ///
@@ -49,6 +50,7 @@ class FlatzhareApi {
   TodosClient? _todos;
   MoneyClient? _money;
   CleaningClient? _cleaning;
+  VaultClient? _vault;
 
   SystemClient get system => _system ??= SystemClient(_dio, baseUrl: _baseUrl);
 
@@ -65,4 +67,6 @@ class FlatzhareApi {
 
   CleaningClient get cleaning =>
       _cleaning ??= CleaningClient(_dio, baseUrl: _baseUrl);
+
+  VaultClient get vault => _vault ??= VaultClient(_dio, baseUrl: _baseUrl);
 }
