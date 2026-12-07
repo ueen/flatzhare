@@ -2,7 +2,7 @@
     "name": "flatzhare/api",
     "description": "Flatzhare API (single file: index.php). Composer is only needed for dev tools.",
     "type": "project",
-    "license": "proprietary",
+    "license": "AGPL-3.0-or-later",
     "require": {
         "php": ">=8.3",
         "ext-json": "*",
