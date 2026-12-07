@@ -17,7 +17,7 @@ abstract class CleaningPlan with _$CleaningPlan {
     required String name,
     required CleaningMode mode,
 
-    /// By due date, then the order in the plan.
+    /// In the order of the plan; it doesn't change when a task is done.
     required List<CleaningTask> tasks,
     @JsonKey(name: 'created_at') required DateTime createdAt,
     @JsonKey(name: 'updated_at') required DateTime updatedAt,

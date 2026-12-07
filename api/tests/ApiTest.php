@@ -1527,11 +1527,14 @@ final class ApiTest extends TestCase
         // Anyone can do it, also for someone else; the effort counts for the doer.
         $after = self::done($token, $task, ['member_id' => $b]);
         $t = $after['tasks'][0];
-        self::assertSame([date('Y-m-d', strtotime('+7 days')), 'upcoming', $b, date('Y-m-d')], [$t['due_on'], $t['state'], $t['last_done_by'], $t['last_done_on']]);
+        // It stays ticked (and in its place) until tomorrow.
+        self::assertSame([date('Y-m-d', strtotime('+7 days')), 'done', $b, date('Y-m-d')], [$t['due_on'], $t['state'], $t['last_done_by'], $t['last_done_on']]);
         self::assertNotNull($t['last_completion_id']);
         // Ben did it, so it goes to someone else next time.
         self::assertNotSame($b, $t['assignee_id']);
         self::assertError(self::call('POST', '/v1/cleaning/tasks/' . $task['id'] . '/done', null, $token, ['If-Match' => (string) $task['version']]), 409, 'conflict');
+        // Nobody does a task twice in a day.
+        self::assertError(self::call('POST', '/v1/cleaning/tasks/' . $t['id'] . '/done', null, $token, ['If-Match' => (string) $t['version']]), 409, 'already_done');
 
         // Hand over to Anna.
         $res = self::call('POST', '/v1/cleaning/tasks/' . $t['id'] . '/assign', ['member_id' => $a], $token, ['If-Match' => (string) $t['version']]);
@@ -1555,6 +1558,9 @@ final class ApiTest extends TestCase
         $token = $anna['token'];
         $plan = self::addPlan($token, ['name' => 'P', 'mode' => 'rotation', 'tasks' => [['name' => 'Trash', 'interval_days' => 1]]]);
         $first = self::done($token, $plan['tasks'][0])['tasks'][0];
+        // Pretend that was yesterday: a task can only be done once a day.
+        self::pdo()->prepare('UPDATE cleaning_tasks SET last_done_on = ? WHERE id = ?')
+            ->execute([date('Y-m-d', strtotime('-1 day')), $first['id']]);
         $second = self::done($token, $first)['tasks'][0];
         self::assertError(self::call('DELETE', '/v1/cleaning/completions/' . $first['last_completion_id'], null, $token), 409, 'conflict');
         self::assertSame(200, self::call('DELETE', '/v1/cleaning/completions/' . $second['last_completion_id'], null, $token)['status']);
@@ -1575,9 +1581,9 @@ final class ApiTest extends TestCase
         self::assertSame(['done', 'due'], [$after['Kitchen']['state'], $after['Bath']['state']]);
         self::assertSame($anna['state']['me_id'], $after['Kitchen']['last_done_by']);
 
-        // Last one done → new round: both show as open again (and due in a week).
+        // Last one done → new round. Both stay ticked today (and are due in a week).
         $after = self::tasksByName(self::done($token, $after['Bath'], ['member_id' => $b]));
-        self::assertSame(['upcoming', 'upcoming'], [$after['Kitchen']['state'], $after['Bath']['state']]);
+        self::assertSame(['done', 'done'], [$after['Kitchen']['state'], $after['Bath']['state']]);
 
         // Undo the last one → back in the old round.
         $res = self::call('DELETE', '/v1/cleaning/completions/' . $after['Bath']['last_completion_id'], null, $token);

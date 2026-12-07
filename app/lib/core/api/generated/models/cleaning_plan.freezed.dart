@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CleaningPlan {
 
- String get id; String get name; CleaningMode get mode;/// By due date, then the order in the plan.
+ String get id; String get name; CleaningMode get mode;/// In the order of the plan; it doesn't change when a task is done.
  List<CleaningTask> get tasks;@JsonKey(name: 'created_at') DateTime get createdAt;@JsonKey(name: 'updated_at') DateTime get updatedAt;/// Changes when the plan or its task list is edited (not when a task is done).
  int get version;
 /// Create a copy of CleaningPlan
@@ -223,9 +223,9 @@ class _CleaningPlan implements CleaningPlan {
 @override final  String id;
 @override final  String name;
 @override final  CleaningMode mode;
-/// By due date, then the order in the plan.
+/// In the order of the plan; it doesn't change when a task is done.
  final  List<CleaningTask> _tasks;
-/// By due date, then the order in the plan.
+/// In the order of the plan; it doesn't change when a task is done.
 @override List<CleaningTask> get tasks {
   if (_tasks is EqualUnmodifiableListView) return _tasks;
   // ignore: implicit_dynamic_type

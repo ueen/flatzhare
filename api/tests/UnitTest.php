@@ -376,13 +376,16 @@ final class UnitTest extends TestCase
 
     public function testTaskState(): void
     {
-        self::assertSame('upcoming', task_state('rotation', 0, null, '2026-12-05', '2026-12-03'));
-        self::assertSame('due', task_state('rotation', 0, null, '2026-12-03', '2026-12-03'));
-        self::assertSame('overdue', task_state('rotation', 0, null, '2026-12-01', '2026-12-03'));
-        self::assertSame('done', task_state('pool', 2, 2, '2026-12-10', '2026-12-03'));
+        self::assertSame('upcoming', task_state('rotation', 0, null, '2026-11-26', '2026-12-05', '2026-12-03'));
+        self::assertSame('due', task_state('rotation', 0, null, null, '2026-12-03', '2026-12-03'));
+        self::assertSame('overdue', task_state('rotation', 0, null, '2026-11-20', '2026-12-01', '2026-12-03'));
+        // Done today: stays ticked until tomorrow, in both modes.
+        self::assertSame('done', task_state('rotation', 0, null, '2026-12-03', '2026-12-10', '2026-12-03'));
+        self::assertSame('done', task_state('pool', 3, 2, '2026-12-03', '2026-12-10', '2026-12-03'));
+        self::assertSame('done', task_state('pool', 2, 2, '2026-12-01', '2026-12-10', '2026-12-03'));
         // Done in this round, but its own interval ran out: due again.
-        self::assertSame('due', task_state('pool', 2, 2, '2026-12-03', '2026-12-03'));
-        self::assertSame('upcoming', task_state('pool', 3, 2, '2026-12-10', '2026-12-03'));
+        self::assertSame('due', task_state('pool', 2, 2, '2026-11-26', '2026-12-03', '2026-12-03'));
+        self::assertSame('upcoming', task_state('pool', 3, 2, '2026-12-01', '2026-12-10', '2026-12-03'));
     }
 
     public function testBalancesShareEffortAmongThoseAtHome(): void

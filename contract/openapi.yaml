@@ -908,7 +908,8 @@ paths:
       description: |
         Records who did it (default: the caller) today, moves the due date on and, in rotation
         plans, picks the next assignee. Send the task's `version` as `If-Match`, so two people
-        ticking at once get a `409` instead of a double entry.
+        ticking at once get a `409` instead of a double entry. A task is done at most once a day:
+        a second time on the same day is a `409` with code `already_done`.
       parameters:
         - $ref: '#/components/parameters/TaskId'
         - $ref: '#/components/parameters/IfMatch'
@@ -2048,7 +2049,8 @@ components:
       type: string
       description: |
         For today: `upcoming` (due later), `due` (today), `overdue` (due date passed),
-        `done` (pool plans only: done in this round and not due again yet).
+        `done` (done today, so it stays ticked until tomorrow; in pool plans also done in this
+        round and not due again yet).
       enum: [upcoming, due, overdue, done]
 
     CleaningTask:
@@ -2105,7 +2107,7 @@ components:
           $ref: '#/components/schemas/CleaningMode'
         tasks:
           type: array
-          description: By due date, then the order in the plan.
+          description: In the order of the plan; it doesn't change when a task is done.
           items:
             $ref: '#/components/schemas/CleaningTask'
         created_at:

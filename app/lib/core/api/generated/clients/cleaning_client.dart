@@ -75,7 +75,8 @@ abstract class CleaningClient {
   ///
   /// Records who did it (default: the caller) today, moves the due date on and, in rotation.
   /// plans, picks the next assignee. Send the task's `version` as `If-Match`, so two people.
-  /// ticking at once get a `409` instead of a double entry.
+  /// ticking at once get a `409` instead of a double entry. A task is done at most once a day:.
+  /// a second time on the same day is a `409` with code `already_done`.
   ///
   /// [ifMatch] - The `version` the client last saw. A mismatch answers 409.
   @POST('/cleaning/tasks/{taskId}/done')

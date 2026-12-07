@@ -192,10 +192,10 @@ void main() {
       expect(find.text('Weekly'), findsOneWidget);
       expect(rich('Jonas, overdue by 2 days'), findsOneWidget);
       expect(rich('You, due Mon'), findsNothing);
-      // Overdue first, then by due date.
+      // In the plan's order, not sorted by due date.
       expect(
-        tester.getTopLeft(find.text('Clean the bathroom')).dy,
-        lessThan(tester.getTopLeft(find.text('Clean the kitchen')).dy),
+        tester.getTopLeft(find.text('Clean the kitchen')).dy,
+        lessThan(tester.getTopLeft(find.text('Clean the bathroom')).dy),
       );
       // No effort or scores outside the editor.
       expect(find.textContaining('Effort'), findsNothing);
@@ -227,6 +227,59 @@ void main() {
 
       verify(() => cleaningRepo.complete(task, memberId: null)).called(1);
       expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('a task done today stays ticked in its place', (tester) async {
+      final done = cleaningTask(
+        'bath',
+        'Clean the bathroom',
+        assigneeId: 'jonas',
+        dueOn: '2026-12-04',
+        state: TaskState.done,
+        lastDoneBy: 'me',
+        lastDoneOn: '2026-11-27',
+        lastCompletionId: 'c1',
+      );
+      final after = cleaningTask('bath', 'Clean the bathroom');
+      when(() => cleaningRepo.undo('c1')).thenAnswer(
+        (_) async => cleaningPlan('p', 'Weekly', [
+          after,
+          cleaningTask('kitchen', 'Clean the kitchen'),
+        ]),
+      );
+      await openCleaning(
+        tester,
+        overview: cleaningOverview(
+          plans: [
+            cleaningPlan('p', 'Weekly', [
+              done,
+              cleaningTask('kitchen', 'Clean the kitchen'),
+            ]),
+          ],
+        ),
+      );
+      expect(find.text('Done by You, today'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Clean the bathroom')).dy,
+        lessThan(tester.getTopLeft(find.text('Clean the kitchen')).dy),
+      );
+      // No second Done the same day, only undo.
+      expect(find.widgetWithText(FilledButton, 'Done'), findsOneWidget);
+      await tester.tap(find.text('Clean the bathroom'));
+      await tester.pumpAndSettle();
+      expect(find.text('Undo “done”'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Done'),
+        ),
+        findsNothing,
+      );
+      Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.check_circle));
+      await tester.pumpAndSettle();
+      verify(() => cleaningRepo.undo('c1')).called(1);
     });
 
     testWidgets("Done on someone else's task asks who did it", (tester) async {

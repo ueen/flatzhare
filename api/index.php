@@ -3116,10 +3116,13 @@ function pick_assignee(array $candidates, array $balances, array $pending, array
     return $best;
 }
 
-/** upcoming | due | overdue | done (pool: done in this round and not due again yet). */
-function task_state(string $mode, int $round, ?int $doneRound, string $dueOn, string $today): string
+/**
+ * upcoming | due | overdue | done. Done: done today (it stays ticked until tomorrow), or in a pool
+ * plan, done in this round and not due again yet.
+ */
+function task_state(string $mode, int $round, ?int $doneRound, ?string $lastDoneOn, string $dueOn, string $today): string
 {
-    if ($mode === 'pool' && $doneRound === $round && $today < $dueOn) {
+    if ($lastDoneOn === $today || ($mode === 'pool' && $doneRound === $round && $today < $dueOn)) {
         return 'done';
     }
 
@@ -3271,6 +3274,7 @@ function cleaning_task_json(array $row, array $plan, string $today): array
             as_string($plan['mode']),
             as_int($plan['round']),
             $row['last_done_round'] === null ? null : as_int($row['last_done_round']),
+            $str($row['last_done_on']),
             $dueOn,
             $today,
         ),
@@ -3284,7 +3288,7 @@ function cleaning_task_json(array $row, array $plan, string $today): array
 
 /**
  * @param array<string, mixed> $plan
- * @param list<array<string, mixed>> $tasks its tasks, by due date and position
+ * @param list<array<string, mixed>> $tasks its tasks, in plan order
  * @return array<string, mixed>
  */
 function cleaning_plan_json(array $plan, array $tasks, string $today): array
@@ -3303,7 +3307,7 @@ function cleaning_plan_json(array $plan, array $tasks, string $today): array
 /** @return list<array<string, mixed>> */
 function plan_tasks(Ctx $ctx, string $planId): array
 {
-    return $ctx->db->all('SELECT * FROM cleaning_tasks WHERE plan_id = ? AND deleted_at IS NULL ORDER BY due_on, position, id', [$planId]);
+    return $ctx->db->all('SELECT * FROM cleaning_tasks WHERE plan_id = ? AND deleted_at IS NULL ORDER BY position, id', [$planId]);
 }
 
 function plan_response(Ctx $ctx, string $planId, int $status = 200): Response
@@ -3358,7 +3362,7 @@ function get_cleaning(Ctx $ctx): Response
     $db = $ctx->db;
 
     $byPlan = [];
-    foreach ($db->all('SELECT * FROM cleaning_tasks WHERE flat_id = ? AND deleted_at IS NULL ORDER BY due_on, position, id', [$flatId]) as $t) {
+    foreach ($db->all('SELECT * FROM cleaning_tasks WHERE flat_id = ? AND deleted_at IS NULL ORDER BY position, id', [$flatId]) as $t) {
         $byPlan[as_string($t['plan_id'])][] = $t;
     }
     $plans = array_map(
@@ -3675,6 +3679,9 @@ function complete_cleaning_task(Ctx $ctx, array $params): Response
     check_if_match($ctx->req, $task['version']);
     $doer = body_member($ctx, $ctx->req->json(), 'member_id', false) ?? $ctx->memberId();
     $today = $ctx->today();
+    if ($task['last_done_on'] === $today) {
+        throw new ApiError(409, 'already_done', 'This task was already done today.');
+    }
     $taskId = as_string($task['id']);
     $planId = as_string($plan['id']);
 

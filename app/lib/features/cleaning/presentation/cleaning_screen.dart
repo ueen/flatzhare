@@ -145,7 +145,7 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
     final l = AppLocalizations.of(context);
     final names = CleaningNames(l, flat.meId, o.people);
     final rotation = plan.mode != CleaningMode.pool;
-    final doneThisRound = !rotation && task.state == TaskState.done;
+    final doneToday = task.state == TaskState.done;
     final action = await showModalBottomSheet<_TaskAction>(
       context: context,
       useSafeArea: true,
@@ -156,7 +156,7 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
         today: o.today,
         names: names,
         rotation: rotation,
-        doneThisRound: doneThisRound,
+        doneToday: doneToday,
       ),
     );
     if (action == null || !mounted) return;
@@ -400,15 +400,8 @@ class _PlanCard extends StatelessWidget {
     final theme = Theme.of(context);
     final pool = plan.mode == CleaningMode.pool;
     final doneCount = plan.tasks.where((t) => t.state == TaskState.done).length;
-    // Open tasks by due date, then (Pool) this round's done ones.
-    final tasks = [...plan.tasks]
-      ..sort((a, b) {
-        final aDone = a.state == TaskState.done ? 1 : 0;
-        final bDone = b.state == TaskState.done ? 1 : 0;
-        if (aDone != bDone) return aDone - bDone;
-        final byDue = a.dueOn.compareTo(b.dueOn);
-        return byDue != 0 ? byDue : a.name.compareTo(b.name);
-      });
+    // In the plan's own order: ticking a task never moves it.
+    final tasks = plan.tasks;
 
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -475,7 +468,8 @@ class _PlanCard extends StatelessWidget {
                 today: today,
                 names: names,
                 busy: busy.contains(t.id),
-                onDone: () => onDone(t),
+                onToggle: () =>
+                    t.state == TaskState.done ? onUndo(t) : onDone(t),
                 onTap: () => onTap(t),
               ),
           const SizedBox(height: 4),
@@ -538,7 +532,7 @@ class _RotationTaskTile extends StatelessWidget {
     required this.today,
     required this.names,
     required this.busy,
-    required this.onDone,
+    required this.onToggle,
     required this.onTap,
   });
 
@@ -546,7 +540,9 @@ class _RotationTaskTile extends StatelessWidget {
   final String today;
   final CleaningNames names;
   final bool busy;
-  final VoidCallback onDone;
+
+  /// Done, or (when it was done today) undo.
+  final VoidCallback onToggle;
   final VoidCallback onTap;
 
   @override
@@ -557,6 +553,11 @@ class _RotationTaskTile extends StatelessWidget {
     final mine = assignee == names.meId;
     final overdue = task.state == TaskState.overdue;
     final upcoming = task.state == TaskState.upcoming;
+    // Done today: it stays ticked until tomorrow.
+    final done = task.state == TaskState.done;
+    final by = task.lastDoneBy;
+    final on = task.lastDoneOn;
+    final muted = TextStyle(color: scheme.outline);
     return ListTile(
       onTap: onTap,
       leading: Badge(
@@ -570,34 +571,55 @@ class _RotationTaskTile extends StatelessWidget {
               )
             : _Initial(name: names.of(assignee), highlight: mine),
       ),
-      title: Text(task.name),
-      subtitle: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: assignee == null
-                  ? l.cleaningNobodyHome
-                  : names.short(assignee),
-              style: mine ? const TextStyle(fontWeight: FontWeight.w600) : null,
-            ),
-            const TextSpan(text: ', '),
-            _dueSpan(context, today, task, afterName: true),
-          ],
-        ),
+      title: Text(
+        task.name,
+        style: done
+            ? muted.copyWith(decoration: TextDecoration.lineThrough)
+            : null,
       ),
+      subtitle: done && by != null && on != null
+          ? Text(
+              l.cleaningDoneBy(
+                names.short(by),
+                pastDayText(context, today, on),
+              ),
+              style: muted,
+            )
+          : Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: assignee == null
+                        ? l.cleaningNobodyHome
+                        : names.short(assignee),
+                    style: mine
+                        ? const TextStyle(fontWeight: FontWeight.w600)
+                        : null,
+                  ),
+                  const TextSpan(text: ', '),
+                  _dueSpan(context, today, task, afterName: true),
+                ],
+              ),
+            ),
       trailing: busy
           ? const SizedBox.square(
               dimension: 24,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
+          : done
+          ? IconButton(
+              tooltip: l.cleaningUndoDone,
+              icon: Icon(Icons.check_circle, color: scheme.primary),
+              onPressed: task.lastCompletionId == null ? null : onToggle,
+            )
           : upcoming
           ? IconButton(
               tooltip: l.cleaningMarkDone,
               icon: const Icon(Icons.check_circle_outline),
-              onPressed: onDone,
+              onPressed: onToggle,
             )
           : FilledButton.tonal(
-              onPressed: onDone,
+              onPressed: onToggle,
               style: FilledButton.styleFrom(
                 minimumSize: const Size(72, 40),
                 backgroundColor: overdue ? scheme.errorContainer : null,
@@ -673,14 +695,14 @@ class _TaskActionsSheet extends StatelessWidget {
     required this.today,
     required this.names,
     required this.rotation,
-    required this.doneThisRound,
+    required this.doneToday,
   });
 
   final CleaningTask task;
   final String today;
   final CleaningNames names;
   final bool rotation;
-  final bool doneThisRound;
+  final bool doneToday;
 
   @override
   Widget build(BuildContext context) {
@@ -720,7 +742,7 @@ class _TaskActionsSheet extends StatelessWidget {
               ],
             ),
           ),
-          if (!doneThisRound)
+          if (!doneToday)
             ListTile(
               leading: const Icon(Icons.check_circle_outline),
               title: Text(l.cleaningDone),

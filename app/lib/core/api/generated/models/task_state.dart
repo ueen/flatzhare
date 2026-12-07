@@ -5,7 +5,8 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 /// For today: `upcoming` (due later), `due` (today), `overdue` (due date passed),.
-/// `done` (pool plans only: done in this round and not due again yet).
+/// `done` (done today, so it stays ticked until tomorrow; in pool plans also done in this.
+/// round and not due again yet).
 ///
 @JsonEnum()
 enum TaskState {
