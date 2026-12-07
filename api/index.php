@@ -32,7 +32,6 @@ final readonly class Config
         public ?string $dbUser,
         public ?string $dbPass,
         public string $minAppVersion,
-        public ?string $joinBaseUrl,
         public string $timezone,
         public string $corsOrigin,
         public bool $autoMigrate,
@@ -40,9 +39,8 @@ final readonly class Config
         public int $joinLimitIp,
         public int $joinLimitFlat,
         public int $createLimitIp,
-        public int $reserveLimitIp,
         public int $todoDoneDays,
-        /** 32 raw bytes: keys the invite code hash and encrypts the stored copy (see code_hash). */
+        /** 32 raw bytes: keys the join lookup (see join_lookup). */
         public string $codeKey,
     ) {}
 
@@ -69,14 +67,12 @@ final readonly class Config
 
         $user = $get('db_user', null);
         $pass = $get('db_pass', null);
-        $joinBase = $get('join_base_url', null);
 
         return new self(
             dbDsn: as_string($get('db_dsn', 'sqlite:' . $dir . '/data/flatzhare.sqlite')),
             dbUser: $user === null ? null : as_string($user),
             dbPass: $pass === null ? null : as_string($pass),
             minAppVersion: as_string($get('min_app_version', '0.1.0')),
-            joinBaseUrl: $joinBase === null || $joinBase === '' ? null : rtrim(as_string($joinBase), '/'),
             timezone: as_string($get('timezone', 'Europe/Zurich')),
             corsOrigin: as_string($get('cors_origin', '*')),
             autoMigrate: as_bool($get('auto_migrate', true)),
@@ -84,7 +80,6 @@ final readonly class Config
             joinLimitIp: as_int($get('join_limit_ip', 20)),
             joinLimitFlat: as_int($get('join_limit_flat', 10)),
             createLimitIp: as_int($get('create_limit_ip', 10)),
-            reserveLimitIp: as_int($get('reserve_limit_ip', 60)),
             todoDoneDays: max(1, as_int($get('todo_done_days', 7))),
             codeKey: self::codeKey(as_string($get('code_key', '')), $dir . '/data/code.key'),
         );
@@ -92,7 +87,8 @@ final readonly class Config
 
     /**
      * The code key from config (64 hex chars), or else from $file, which is created on first use.
-     * It lives outside the database on purpose: a database dump alone reveals no invite codes.
+     * It lives outside the database on purpose: a database dump alone can't be used to test
+     * guessed invitation codes.
      */
     private static function codeKey(string $configured, string $file): string
     {
@@ -656,15 +652,8 @@ function migrations(Config $config): array
             // key) finds a flat, code_sealed (encrypted with the same key) shows members their code.
             'ALTER TABLE flats ADD COLUMN code_hash CHAR(64) NULL',
             'ALTER TABLE flats ADD COLUMN code_sealed VARCHAR(200) NULL',
-            static function (Db $db) use ($config): void {
-                foreach ($db->all('SELECT id, code FROM flats') as $row) {
-                    $code = as_string($row['code']);
-                    $db->run('UPDATE flats SET code_hash = ?, code_sealed = ? WHERE id = ?', [
-                        code_hash($code, $config->codeKey),
-                        code_seal($code, $config->codeKey),
-                        as_string($row['id']),
-                    ]);
-                }
+            // (It filled both from the old code; migration 13 drops them again, so it no longer does.)
+            static function (Db $db): void {
                 $db->pdo->exec($db->driver === 'mysql' ? 'DROP INDEX flats_code ON flats' : 'DROP INDEX flats_code');
             },
             'ALTER TABLE flats DROP COLUMN code',
@@ -675,6 +664,22 @@ function migrations(Config $config): array
                 code_hash CHAR(64) NOT NULL PRIMARY KEY,
                 expires_at INTEGER NOT NULL
             ) {opts}',
+        ],
+        13 => [
+            // The invitation code is made on the phone and never reaches the server
+            // (docs/PROTOCOL-vault.md). The server gets a join value derived from it and stores
+            // join_lookup = HMAC(code key, join); code_rev counts new codes (0 = none yet).
+            // Old codes can't be converted (that would need the code), so flats from before
+            // keep working but need a new invitation code from a member (Settings).
+            'ALTER TABLE flats ADD COLUMN join_lookup CHAR(64) NULL',
+            'ALTER TABLE flats ADD COLUMN code_rev INTEGER NOT NULL DEFAULT 0',
+            static function (Db $db): void {
+                $db->pdo->exec($db->driver === 'mysql' ? 'DROP INDEX flats_code_hash ON flats' : 'DROP INDEX flats_code_hash');
+            },
+            'ALTER TABLE flats DROP COLUMN code_hash',
+            'ALTER TABLE flats DROP COLUMN code_sealed',
+            'CREATE UNIQUE INDEX flats_join_lookup ON flats (join_lookup)',
+            'DROP TABLE code_reservations',
         ],
     ];
 }
@@ -768,87 +773,33 @@ function token_hash(string $token): string
     return hash('sha256', $token);
 }
 
-/** A new flat code: 4 random words from the EFF short list (≈41 bits). */
-function new_code(): string
+/**
+ * The `join` value of a request body: 32 bytes as base64url without padding. Phones derive it
+ * from the invitation code (Argon2id, then HKDF); the code itself never reaches the server.
+ *
+ * @param array<string, mixed> $body
+ * @return string the raw bytes
+ */
+function body_join(array $body): string
 {
-    $words = [];
-    for ($i = 0; $i < 4; $i++) {
-        $words[] = WORDS[random_int(0, count(WORDS) - 1)];
+    $raw = $body['join'] ?? null;
+    $bytes = is_string($raw) && preg_match('/^[A-Za-z0-9_-]{43}$/', $raw) === 1
+        ? base64_decode(strtr($raw, '-_', '+/') . '=', true)
+        : false;
+    if ($bytes === false || strlen($bytes) !== 32) {
+        throw invalid('join', 'join must be 32 bytes as base64url, derived from the invitation code.');
     }
 
-    return implode('-', $words);
-}
-
-/** "Tulip  Otter.maple-CRANE" → "tulip-otter-maple-crane"; null unless it is 4 known words. */
-function normalize_code(string $input): ?string
-{
-    static $known = null;
-    $known ??= array_flip(WORDS);
-    $parts = preg_split('/[^a-z]+/', strtolower($input), -1, PREG_SPLIT_NO_EMPTY);
-    if ($parts === false || count($parts) !== 4) {
-        return null;
-    }
-    foreach ($parts as $word) {
-        if (!isset($known[$word])) {
-            return null;
-        }
-    }
-
-    return implode('-', $parts);
+    return $bytes;
 }
 
 /**
- * How a flat is found by its code. A plain SHA-256 of ≈41 bits could be brute-forced from a
- * database dump in hours; keyed with the code key (kept outside the database) it can't.
+ * How a flat is found by its join value. Keyed with the code key (kept outside the database),
+ * so a database dump alone can't be used to test guessed codes.
  */
-function code_hash(string $code, string $key): string
+function join_lookup(string $join, string $key): string
 {
-    return hash_hmac('sha256', $code, hash_hmac('sha256', 'flatzhare code hash', $key, true));
-}
-
-/** The code encrypted for storage (AES-256-GCM), so members can still be shown it. */
-function code_seal(string $code, string $key): string
-{
-    $nonce = random_bytes(12);
-    $tag = '';
-    $sealed = openssl_encrypt($code, 'aes-256-gcm', code_seal_key($key), OPENSSL_RAW_DATA, $nonce, $tag);
-    if ($sealed === false) {
-        throw new RuntimeException('Could not encrypt the flat code.');
-    }
-
-    return base64_encode($nonce . $tag . $sealed);
-}
-
-/** The code from code_seal, or null if it was sealed with another key. */
-function code_open(string $sealed, string $key): ?string
-{
-    $raw = base64_decode($sealed, true);
-    if ($raw === false || strlen($raw) < 28) {
-        return null;
-    }
-    $code = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', code_seal_key($key), OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
-
-    return $code === false ? null : $code;
-}
-
-function code_seal_key(string $key): string
-{
-    return hash_hmac('sha256', 'flatzhare code seal', $key, true);
-}
-
-/** @return array{string, string} a free code and its hash */
-function unique_code(Db $db, string $key): array
-{
-    for ($i = 0; $i < 10; $i++) {
-        $code = new_code();
-        $hash = code_hash($code, $key);
-        $taken = $db->one('SELECT 1 AS x FROM flats WHERE code_hash = ?', [$hash]) !== null
-            || $db->one('SELECT 1 AS x FROM code_reservations WHERE code_hash = ? AND expires_at >= ?', [$hash, time()]) !== null;
-        if (!$taken) {
-            return [$code, $hash];
-        }
-    }
-    throw new RuntimeException('Could not find a free flat code.');
+    return hash_hmac('sha256', $join, $key);
 }
 
 /** An away status ends after its until date (the member is away through that day). */
@@ -1054,28 +1005,15 @@ function audit(Db $db, string $flatId, ?string $memberId, string $action, string
  */
 function flat_json(array $row, Config $config): array
 {
-    $code = code_open(as_string($row['code_sealed']), $config->codeKey);
-    if ($code === null) {
-        // Only if the code key was lost or replaced: the old code can't be joined any more
-        // either, and a new invitation code (Settings) fixes both.
-        error_log('[flatzhare] flat ' . as_string($row['id']) . ': code sealed with another code key');
-        $code = '';
-    }
-
     return [
         'id' => as_string($row['id']),
         'name' => as_string($row['name']),
-        'code' => $code,
-        'join_url' => $code === '' ? null : join_url($code, $config),
+        // The server never knows the code; members' phones do. 0 = no code yet.
+        'code_rev' => $row['join_lookup'] === null ? 0 : as_int($row['code_rev']),
         'created_at' => as_string($row['created_at']),
         'updated_at' => as_string($row['updated_at']),
         'version' => as_int($row['version']),
     ];
-}
-
-function join_url(string $code, Config $config): ?string
-{
-    return $config->joinBaseUrl === null ? null : $config->joinBaseUrl . '/join/' . $code;
 }
 
 /**
@@ -1223,39 +1161,10 @@ function health(Ctx $ctx): Response
     return new Response(200, ['status' => 'ok', 'api_version' => API_VERSION, 'min_app_version' => $ctx->config->minAppVersion]);
 }
 
-const CODE_RESERVATION_SECONDS = 3600;
-
-function reserve_code(Ctx $ctx): Response
-{
-    if (!rate_limit($ctx->db, 'reserve-ip:' . $ctx->req->ip, $ctx->config->reserveLimitIp, 3600)) {
-        throw too_many();
-    }
-    $db = $ctx->db;
-    if (random_int(1, 20) === 1) {
-        $db->run('DELETE FROM code_reservations WHERE expires_at < ?', [time()]);
-    }
-    $expires = time() + CODE_RESERVATION_SECONDS;
-    $key = $ctx->config->codeKey;
-    $code = $db->tx(static function () use ($db, $expires, $key): string {
-        [$code, $hash] = unique_code($db, $key);
-        // An expired reservation of the same code may still be in the table.
-        $db->run('DELETE FROM code_reservations WHERE code_hash = ?', [$hash]);
-        $db->run('INSERT INTO code_reservations (code_hash, expires_at) VALUES (?, ?)', [$hash, $expires]);
-
-        return $code;
-    });
-
-    return new Response(201, ['code' => $code, 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', $expires)]);
-}
-
 function create_flat(Ctx $ctx): Response
 {
     $body = $ctx->req->json();
-    $rawCode = $body['code'] ?? null;
-    $code = is_string($rawCode) ? normalize_code($rawCode) : null;
-    if ($code === null) {
-        throw invalid('code', 'Reserve a flat code first (POST /v1/flats/code).');
-    }
+    $lookup = join_lookup(body_join($body), $ctx->config->codeKey);
     $flatName = (string) body_name($body, 'name', 40, true);
     $memberName = (string) body_name($body, 'member_name', 40, true);
     $flatmates = body_names($body, 'flatmates', $memberName);
@@ -1264,21 +1173,15 @@ function create_flat(Ctx $ctx): Response
     }
 
     $token = new_token();
-    [$flatId, $memberId] = $ctx->db->tx(static function () use ($ctx, $code, $flatName, $memberName, $flatmates, $token): array {
+    [$flatId, $memberId] = $ctx->db->tx(static function () use ($ctx, $lookup, $flatName, $memberName, $flatmates, $token): array {
         $db = $ctx->db;
-        // Only codes the server reserved are accepted, and each reservation works once.
-        $key = $ctx->config->codeKey;
-        $hash = code_hash($code, $key);
-        $used = $db->run('DELETE FROM code_reservations WHERE code_hash = ? AND expires_at >= ?', [$hash, time()]);
-        if ($used === 0) {
-            throw new ApiError(409, 'code_expired', 'This flat code expired. Here is a new one.');
-        }
+        check_code_free($db, $lookup);
         $now = now_iso();
         $flatId = ulid();
         $memberId = ulid();
         $db->run(
-            'INSERT INTO flats (id, name, code_hash, code_sealed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-            [$flatId, $flatName, $hash, code_seal($code, $key), $now, $now],
+            'INSERT INTO flats (id, name, join_lookup, code_rev, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)',
+            [$flatId, $flatName, $lookup, $now, $now],
         );
         $db->run(
             'INSERT INTO members (id, flat_id, name, token_hash, joined_at, claimed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -1297,22 +1200,28 @@ function create_flat(Ctx $ctx): Response
 }
 
 /**
- * The flat behind a code, for the join endpoints. Rate-limited per IP under $limitKey.
+ * Another flat already has this code (1 in 2^41 per flat by chance): the phone picks new words.
+ */
+function check_code_free(Db $db, string $lookup): void
+{
+    if ($db->one('SELECT 1 AS x FROM flats WHERE join_lookup = ?', [$lookup]) !== null) {
+        throw new ApiError(409, 'code_taken', 'This invitation code is taken. Pick new words.');
+    }
+}
+
+/**
+ * The flat behind a join value, for the join endpoints. Rate-limited per IP under $limitKey.
  *
  * @param array<string, mixed> $body
  * @return array<string, mixed> the flat row
  */
-function flat_for_code(Ctx $ctx, array $body, string $limitKey): array
+function flat_for_join(Ctx $ctx, array $body, string $limitKey): array
 {
     if (!rate_limit($ctx->db, $limitKey . ':' . $ctx->req->ip, $ctx->config->joinLimitIp, 3600)) {
         throw too_many();
     }
-    $rawCode = $body['code'] ?? null;
-    $code = is_string($rawCode) ? normalize_code($rawCode) : null;
-    if ($code === null) {
-        throw invalid('code', 'The flat code is 4 words, e.g. tulip-otter-maple-crane.');
-    }
-    $flat = $ctx->db->one('SELECT * FROM flats WHERE code_hash = ?', [code_hash($code, $ctx->config->codeKey)]);
+    $lookup = join_lookup(body_join($body), $ctx->config->codeKey);
+    $flat = $ctx->db->one('SELECT * FROM flats WHERE join_lookup = ?', [$lookup]);
     if ($flat === null) {
         throw new ApiError(404, 'not_found', 'No flat has this code. Check the words or ask for a new invite.');
     }
@@ -1327,7 +1236,7 @@ function flat_for_code(Ctx $ctx, array $body, string $limitKey): array
  */
 function join_preview(Ctx $ctx): Response
 {
-    $flat = flat_for_code($ctx, $ctx->req->json(), 'preview-ip');
+    $flat = flat_for_join($ctx, $ctx->req->json(), 'preview-ip');
     $open = $ctx->db->all(
         'SELECT id, name FROM members WHERE flat_id = ? AND removed_at IS NULL AND claimed_at IS NULL ORDER BY name, id',
         [$flat['id']],
@@ -1347,7 +1256,7 @@ function join_preview(Ctx $ctx): Response
 function join_flat(Ctx $ctx): Response
 {
     $body = $ctx->req->json();
-    $flat = flat_for_code($ctx, $body, 'join-ip');
+    $flat = flat_for_join($ctx, $body, 'join-ip');
     $flatId = as_string($flat['id']);
     $claimId = $body['member_id'] ?? null;
     if ($claimId !== null && !is_string($claimId)) {
@@ -1456,21 +1365,27 @@ function update_flat(Ctx $ctx): Response
     return new Response(200, flat_json($row, $ctx->config));
 }
 
+/**
+ * A new invitation code: the phone picked new words and sends their join value. Old links stop
+ * working; members stay. Other phones see code_rev change and need the new code from a flatmate.
+ */
 function rotate_code(Ctx $ctx): Response
 {
     $flatId = $ctx->flatId();
-    $key = $ctx->config->codeKey;
-    [$code, $hash] = unique_code($ctx->db, $key);
-    $ctx->db->tx(static function () use ($ctx, $flatId, $code, $hash, $key): void {
+    $lookup = join_lookup(body_join($ctx->req->json()), $ctx->config->codeKey);
+    $rev = $ctx->db->tx(static function () use ($ctx, $flatId, $lookup): int {
+        check_code_free($ctx->db, $lookup);
         $ctx->db->run(
-            'UPDATE flats SET code_hash = ?, code_sealed = ?, updated_at = ?, version = version + 1 WHERE id = ?',
-            [$hash, code_seal($code, $key), now_iso(), $flatId],
+            'UPDATE flats SET join_lookup = ?, code_rev = code_rev + 1, updated_at = ?, version = version + 1 WHERE id = ?',
+            [$lookup, now_iso(), $flatId],
         );
         audit($ctx->db, $flatId, $ctx->memberId(), 'flat.rotate_code', 'flat', $flatId);
         touch($ctx->db, $flatId, 'flat');
+
+        return as_int($ctx->db->one('SELECT code_rev FROM flats WHERE id = ?', [$flatId])['code_rev'] ?? 0);
     });
 
-    return new Response(200, ['code' => $code, 'join_url' => join_url($code, $ctx->config)]);
+    return new Response(200, ['code_rev' => $rev]);
 }
 
 /**
@@ -4039,13 +3954,12 @@ function routes(): array
 {
     return [
         ['GET', '#^/v1/health$#', health(...), false],
-        ['POST', '#^/v1/flats/code$#', reserve_code(...), true],
         ['POST', '#^/v1/flats$#', create_flat(...), true],
         ['POST', '#^/v1/flats/join$#', join_flat(...), true],
         ['POST', '#^/v1/flats/join/preview$#', join_preview(...), true],
         ['GET', '#^/v1/flat$#', get_flat(...), true],
         ['PATCH', '#^/v1/flat$#', update_flat(...), true],
-        ['POST', '#^/v1/flat/code$#', rotate_code(...), true],
+        ['PUT', '#^/v1/flat/code$#', rotate_code(...), true],
         ['POST', '#^/v1/members$#', add_member(...), true],
         ['PATCH', '#^/v1/members/(?<memberId>[0-9A-Za-z]{26})$#', update_member(...), true],
         ['DELETE', '#^/v1/members/(?<memberId>[0-9A-Za-z]{26})$#', remove_member(...), true],
@@ -4153,124 +4067,6 @@ function cli(array $argv): int
 
     return 0;
 }
-
-// ============================================================================ EFF short word list (frozen)
-
-/**
- * EFF short word list 1 (https://www.eff.org/dice), CC BY 3.0 US: 1295 words, because "yo-yo"
- * is left out ("-" separates the words of a code, and the list already has "yoyo").
- * FROZEN: changing this list breaks existing flat codes.
- */
-const WORDS = [
-    'acid', 'acorn', 'acre', 'acts', 'afar', 'affix', 'aged', 'agent', 'agile', 'aging', 'agony', 'ahead',
-    'aide', 'aids', 'aim', 'ajar', 'alarm', 'alias', 'alibi', 'alien', 'alike', 'alive', 'aloe', 'aloft',
-    'aloha', 'alone', 'amend', 'amino', 'ample', 'amuse', 'angel', 'anger', 'angle', 'ankle', 'apple', 'april',
-    'apron', 'aqua', 'area', 'arena', 'argue', 'arise', 'armed', 'armor', 'army', 'aroma', 'array', 'arson',
-    'art', 'ashen', 'ashes', 'atlas', 'atom', 'attic', 'audio', 'avert', 'avoid', 'awake', 'award', 'awoke',
-    'axis', 'bacon', 'badge', 'bagel', 'baggy', 'baked', 'baker', 'balmy', 'banjo', 'barge', 'barn', 'bash',
-    'basil', 'bask', 'batch', 'bath', 'baton', 'bats', 'blade', 'blank', 'blast', 'blaze', 'bleak', 'blend',
-    'bless', 'blimp', 'blink', 'bloat', 'blob', 'blog', 'blot', 'blunt', 'blurt', 'blush', 'boast', 'boat',
-    'body', 'boil', 'bok', 'bolt', 'boned', 'boney', 'bonus', 'bony', 'book', 'booth', 'boots', 'boss',
-    'botch', 'both', 'boxer', 'breed', 'bribe', 'brick', 'bride', 'brim', 'bring', 'brink', 'brisk', 'broad',
-    'broil', 'broke', 'brook', 'broom', 'brush', 'buck', 'bud', 'buggy', 'bulge', 'bulk', 'bully', 'bunch',
-    'bunny', 'bunt', 'bush', 'bust', 'busy', 'buzz', 'cable', 'cache', 'cadet', 'cage', 'cake', 'calm',
-    'cameo', 'canal', 'candy', 'cane', 'canon', 'cape', 'card', 'cargo', 'carol', 'carry', 'carve', 'case',
-    'cash', 'cause', 'cedar', 'chain', 'chair', 'chant', 'chaos', 'charm', 'chase', 'cheek', 'cheer', 'chef',
-    'chess', 'chest', 'chew', 'chief', 'chili', 'chill', 'chip', 'chomp', 'chop', 'chow', 'chuck', 'chump',
-    'chunk', 'churn', 'chute', 'cider', 'cinch', 'city', 'civic', 'civil', 'clad', 'claim', 'clamp', 'clap',
-    'clash', 'clasp', 'class', 'claw', 'clay', 'clean', 'clear', 'cleat', 'cleft', 'clerk', 'click', 'cling',
-    'clink', 'clip', 'cloak', 'clock', 'clone', 'cloth', 'cloud', 'clump', 'coach', 'coast', 'coat', 'cod',
-    'coil', 'coke', 'cola', 'cold', 'colt', 'coma', 'come', 'comic', 'comma', 'cone', 'cope', 'copy',
-    'coral', 'cork', 'cost', 'cot', 'couch', 'cough', 'cover', 'cozy', 'craft', 'cramp', 'crane', 'crank',
-    'crate', 'crave', 'crawl', 'crazy', 'creme', 'crepe', 'crept', 'crib', 'cried', 'crisp', 'crook', 'crop',
-    'cross', 'crowd', 'crown', 'crumb', 'crush', 'crust', 'cub', 'cult', 'cupid', 'cure', 'curl', 'curry',
-    'curse', 'curve', 'curvy', 'cushy', 'cut', 'cycle', 'dab', 'dad', 'daily', 'dairy', 'daisy', 'dance',
-    'dandy', 'darn', 'dart', 'dash', 'data', 'date', 'dawn', 'deaf', 'deal', 'dean', 'debit', 'debt',
-    'debug', 'decaf', 'decal', 'decay', 'deck', 'decor', 'decoy', 'deed', 'delay', 'denim', 'dense', 'dent',
-    'depth', 'derby', 'desk', 'dial', 'diary', 'dice', 'dig', 'dill', 'dime', 'dimly', 'diner', 'dingy',
-    'disco', 'dish', 'disk', 'ditch', 'ditzy', 'dizzy', 'dock', 'dodge', 'doing', 'doll', 'dome', 'donor',
-    'donut', 'dose', 'dot', 'dove', 'down', 'dowry', 'doze', 'drab', 'drama', 'drank', 'draw', 'dress',
-    'dried', 'drift', 'drill', 'drive', 'drone', 'droop', 'drove', 'drown', 'drum', 'dry', 'duck', 'duct',
-    'dude', 'dug', 'duke', 'duo', 'dusk', 'dust', 'duty', 'dwarf', 'dwell', 'eagle', 'early', 'earth',
-    'easel', 'east', 'eaten', 'eats', 'ebay', 'ebony', 'ebook', 'echo', 'edge', 'eel', 'eject', 'elbow',
-    'elder', 'elf', 'elk', 'elm', 'elope', 'elude', 'elves', 'email', 'emit', 'empty', 'emu', 'enter',
-    'entry', 'envoy', 'equal', 'erase', 'error', 'erupt', 'essay', 'etch', 'evade', 'even', 'evict', 'evil',
-    'evoke', 'exact', 'exit', 'fable', 'faced', 'fact', 'fade', 'fall', 'false', 'fancy', 'fang', 'fax',
-    'feast', 'feed', 'femur', 'fence', 'fend', 'ferry', 'fetal', 'fetch', 'fever', 'fiber', 'fifth', 'fifty',
-    'film', 'filth', 'final', 'finch', 'fit', 'five', 'flag', 'flaky', 'flame', 'flap', 'flask', 'fled',
-    'flick', 'fling', 'flint', 'flip', 'flirt', 'float', 'flock', 'flop', 'floss', 'flyer', 'foam', 'foe',
-    'fog', 'foil', 'folic', 'folk', 'food', 'fool', 'found', 'fox', 'foyer', 'frail', 'frame', 'fray',
-    'fresh', 'fried', 'frill', 'frisk', 'from', 'front', 'frost', 'froth', 'frown', 'froze', 'fruit', 'gag',
-    'gains', 'gala', 'game', 'gap', 'gas', 'gave', 'gear', 'gecko', 'geek', 'gem', 'genre', 'gift',
-    'gig', 'gills', 'given', 'giver', 'glad', 'glass', 'glide', 'gloss', 'glove', 'glow', 'glue', 'goal',
-    'going', 'golf', 'gong', 'good', 'gooey', 'goofy', 'gore', 'gown', 'grab', 'grain', 'grant', 'grape',
-    'graph', 'grasp', 'grass', 'grave', 'gravy', 'gray', 'green', 'greet', 'grew', 'grid', 'grief', 'grill',
-    'grip', 'grit', 'groom', 'grope', 'growl', 'grub', 'grunt', 'guide', 'gulf', 'gulp', 'gummy', 'guru',
-    'gush', 'gut', 'guy', 'habit', 'half', 'halo', 'halt', 'happy', 'harm', 'hash', 'hasty', 'hatch',
-    'hate', 'haven', 'hazel', 'hazy', 'heap', 'heat', 'heave', 'hedge', 'hefty', 'help', 'herbs', 'hers',
-    'hub', 'hug', 'hula', 'hull', 'human', 'humid', 'hump', 'hung', 'hunk', 'hunt', 'hurry', 'hurt',
-    'hush', 'hut', 'ice', 'icing', 'icon', 'icy', 'igloo', 'image', 'ion', 'iron', 'islam', 'issue',
-    'item', 'ivory', 'ivy', 'jab', 'jam', 'jaws', 'jazz', 'jeep', 'jelly', 'jet', 'jiffy', 'job',
-    'jog', 'jolly', 'jolt', 'jot', 'joy', 'judge', 'juice', 'juicy', 'july', 'jumbo', 'jump', 'junky',
-    'juror', 'jury', 'keep', 'keg', 'kept', 'kick', 'kilt', 'king', 'kite', 'kitty', 'kiwi', 'knee',
-    'knelt', 'koala', 'kung', 'ladle', 'lady', 'lair', 'lake', 'lance', 'land', 'lapel', 'large', 'lash',
-    'lasso', 'last', 'latch', 'late', 'lazy', 'left', 'legal', 'lemon', 'lend', 'lens', 'lent', 'level',
-    'lever', 'lid', 'life', 'lift', 'lilac', 'lily', 'limb', 'limes', 'line', 'lint', 'lion', 'lip',
-    'list', 'lived', 'liver', 'lunar', 'lunch', 'lung', 'lurch', 'lure', 'lurk', 'lying', 'lyric', 'mace',
-    'maker', 'malt', 'mama', 'mango', 'manor', 'many', 'map', 'march', 'mardi', 'marry', 'mash', 'match',
-    'mate', 'math', 'moan', 'mocha', 'moist', 'mold', 'mom', 'moody', 'mop', 'morse', 'most', 'motor',
-    'motto', 'mount', 'mouse', 'mousy', 'mouth', 'move', 'movie', 'mower', 'mud', 'mug', 'mulch', 'mule',
-    'mull', 'mumbo', 'mummy', 'mural', 'muse', 'music', 'musky', 'mute', 'nacho', 'nag', 'nail', 'name',
-    'nanny', 'nap', 'navy', 'near', 'neat', 'neon', 'nerd', 'nest', 'net', 'next', 'niece', 'ninth',
-    'nutty', 'oak', 'oasis', 'oat', 'ocean', 'oil', 'old', 'olive', 'omen', 'onion', 'only', 'ooze',
-    'opal', 'open', 'opera', 'opt', 'otter', 'ouch', 'ounce', 'outer', 'oval', 'oven', 'owl', 'ozone',
-    'pace', 'pagan', 'pager', 'palm', 'panda', 'panic', 'pants', 'panty', 'paper', 'park', 'party', 'pasta',
-    'patch', 'path', 'patio', 'payer', 'pecan', 'penny', 'pep', 'perch', 'perky', 'perm', 'pest', 'petal',
-    'petri', 'petty', 'photo', 'plank', 'plant', 'plaza', 'plead', 'plot', 'plow', 'pluck', 'plug', 'plus',
-    'poach', 'pod', 'poem', 'poet', 'pogo', 'point', 'poise', 'poker', 'polar', 'polio', 'polka', 'polo',
-    'pond', 'pony', 'poppy', 'pork', 'poser', 'pouch', 'pound', 'pout', 'power', 'prank', 'press', 'print',
-    'prior', 'prism', 'prize', 'probe', 'prong', 'proof', 'props', 'prude', 'prune', 'pry', 'pug', 'pull',
-    'pulp', 'pulse', 'puma', 'punch', 'punk', 'pupil', 'puppy', 'purr', 'purse', 'push', 'putt', 'quack',
-    'quake', 'query', 'quiet', 'quill', 'quilt', 'quit', 'quota', 'quote', 'rabid', 'race', 'rack', 'radar',
-    'radio', 'raft', 'rage', 'raid', 'rail', 'rake', 'rally', 'ramp', 'ranch', 'range', 'rank', 'rant',
-    'rash', 'raven', 'reach', 'react', 'ream', 'rebel', 'recap', 'relax', 'relay', 'relic', 'remix', 'repay',
-    'repel', 'reply', 'rerun', 'reset', 'rhyme', 'rice', 'rich', 'ride', 'rigid', 'rigor', 'rinse', 'riot',
-    'ripen', 'rise', 'risk', 'ritzy', 'rival', 'river', 'roast', 'robe', 'robin', 'rock', 'rogue', 'roman',
-    'romp', 'rope', 'rover', 'royal', 'ruby', 'rug', 'ruin', 'rule', 'runny', 'rush', 'rust', 'rut',
-    'sadly', 'sage', 'said', 'saint', 'salad', 'salon', 'salsa', 'salt', 'same', 'sandy', 'santa', 'satin',
-    'sauna', 'saved', 'savor', 'sax', 'say', 'scale', 'scam', 'scan', 'scare', 'scarf', 'scary', 'scoff',
-    'scold', 'scoop', 'scoot', 'scope', 'score', 'scorn', 'scout', 'scowl', 'scrap', 'scrub', 'scuba', 'scuff',
-    'sect', 'sedan', 'self', 'send', 'sepia', 'serve', 'set', 'seven', 'shack', 'shade', 'shady', 'shaft',
-    'shaky', 'sham', 'shape', 'share', 'sharp', 'shed', 'sheep', 'sheet', 'shelf', 'shell', 'shine', 'shiny',
-    'ship', 'shirt', 'shock', 'shop', 'shore', 'shout', 'shove', 'shown', 'showy', 'shred', 'shrug', 'shun',
-    'shush', 'shut', 'shy', 'sift', 'silk', 'silly', 'silo', 'sip', 'siren', 'sixth', 'size', 'skate',
-    'skew', 'skid', 'skier', 'skies', 'skip', 'skirt', 'skit', 'sky', 'slab', 'slack', 'slain', 'slam',
-    'slang', 'slash', 'slate', 'slaw', 'sled', 'sleek', 'sleep', 'sleet', 'slept', 'slice', 'slick', 'slimy',
-    'sling', 'slip', 'slit', 'slob', 'slot', 'slug', 'slum', 'slurp', 'slush', 'small', 'smash', 'smell',
-    'smile', 'smirk', 'smog', 'snack', 'snap', 'snare', 'snarl', 'sneak', 'sneer', 'sniff', 'snore', 'snort',
-    'snout', 'snowy', 'snub', 'snuff', 'speak', 'speed', 'spend', 'spent', 'spew', 'spied', 'spill', 'spiny',
-    'spoil', 'spoke', 'spoof', 'spool', 'spoon', 'sport', 'spot', 'spout', 'spray', 'spree', 'spur', 'squad',
-    'squat', 'squid', 'stack', 'staff', 'stage', 'stain', 'stall', 'stamp', 'stand', 'stank', 'stark', 'start',
-    'stash', 'state', 'stays', 'steam', 'steep', 'stem', 'step', 'stew', 'stick', 'sting', 'stir', 'stock',
-    'stole', 'stomp', 'stony', 'stood', 'stool', 'stoop', 'stop', 'storm', 'stout', 'stove', 'straw', 'stray',
-    'strut', 'stuck', 'stud', 'stuff', 'stump', 'stung', 'stunt', 'suds', 'sugar', 'sulk', 'surf', 'sushi',
-    'swab', 'swan', 'swarm', 'sway', 'swear', 'sweat', 'sweep', 'swell', 'swept', 'swim', 'swing', 'swipe',
-    'swirl', 'swoop', 'swore', 'syrup', 'tacky', 'taco', 'tag', 'take', 'tall', 'talon', 'tamer', 'tank',
-    'taper', 'taps', 'tarot', 'tart', 'task', 'taste', 'tasty', 'taunt', 'thank', 'thaw', 'theft', 'theme',
-    'thigh', 'thing', 'think', 'thong', 'thorn', 'those', 'throb', 'thud', 'thumb', 'thump', 'thus', 'tiara',
-    'tidal', 'tidy', 'tiger', 'tile', 'tilt', 'tint', 'tiny', 'trace', 'track', 'trade', 'train', 'trait',
-    'trap', 'trash', 'tray', 'treat', 'tree', 'trek', 'trend', 'trial', 'tribe', 'trick', 'trio', 'trout',
-    'truce', 'truck', 'trump', 'trunk', 'try', 'tug', 'tulip', 'tummy', 'turf', 'tusk', 'tutor', 'tutu',
-    'tux', 'tweak', 'tweet', 'twice', 'twine', 'twins', 'twirl', 'twist', 'uncle', 'uncut', 'undo', 'unify',
-    'union', 'unit', 'untie', 'upon', 'upper', 'urban', 'used', 'user', 'usher', 'utter', 'value', 'vapor',
-    'vegan', 'venue', 'verse', 'vest', 'veto', 'vice', 'video', 'view', 'viral', 'virus', 'visa', 'visor',
-    'vixen', 'vocal', 'voice', 'void', 'volt', 'voter', 'vowel', 'wad', 'wafer', 'wager', 'wages', 'wagon',
-    'wake', 'walk', 'wand', 'wasp', 'watch', 'water', 'wavy', 'wheat', 'whiff', 'whole', 'whoop', 'wick',
-    'widen', 'widow', 'width', 'wife', 'wifi', 'wilt', 'wimp', 'wind', 'wing', 'wink', 'wipe', 'wired',
-    'wiry', 'wise', 'wish', 'wispy', 'wok', 'wolf', 'womb', 'wool', 'woozy', 'word', 'work', 'worry',
-    'wound', 'woven', 'wrath', 'wreck', 'wrist', 'xerox', 'yahoo', 'yam', 'yard', 'year', 'yeast', 'yelp',
-    'yield', 'yodel', 'yoga', 'yoyo', 'yummy', 'zebra', 'zero', 'zesty', 'zippy', 'zone', 'zoom',
-];
 
 // ============================================================================ entry point
 

@@ -68,39 +68,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
 
-  /flats/code:
-    post:
-      tags: [flat]
-      operationId: reserveFlatCode
-      summary: Reserve a flat code for a new flat
-      description: |
-        The server picks a free 4-word code and holds it for one hour, so the app can show it
-        before the flat exists. Codes are never chosen by the client: createFlat only accepts a
-        code reserved here. Rate-limited per IP.
-      security: []
-      responses:
-        '201':
-          description: A reserved code.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CodeReservation'
-        '426':
-          $ref: '#/components/responses/UpdateRequired'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-
   /flats:
     post:
       tags: [flat]
       operationId: createFlat
       summary: Create a flat
       description: |
-        Creates a flat with a code from reserveFlatCode and makes the caller its first member.
+        Creates a flat and makes the caller its first member. The app picks the 4-word invitation
+        code on the device and sends only `join`, a value derived from it (docs/PROTOCOL-vault.md),
+        so the server never sees the code. If another flat already has this code, the answer is
+        409 `code_taken`: pick new words and retry.
         `flatmates` adds the other flatmates by name; they count as members right away and can
         pick themselves when they open the invite (see previewJoin).
-        The reservation is used up. An expired or unknown reservation answers 409 `code_expired`;
-        reserve a new code and show it before retrying.
       security: []
       requestBody:
         required: true
@@ -116,7 +95,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Session'
         '409':
-          $ref: '#/components/responses/CodeExpired'
+          $ref: '#/components/responses/CodeTaken'
         '422':
           $ref: '#/components/responses/ValidationFailed'
         '426':
@@ -159,9 +138,9 @@ paths:
     post:
       tags: [flat]
       operationId: joinFlat
-      summary: Join a flat with its flat code
+      summary: Join a flat with its invitation code
       description: |
-        Joins the flat that owns `code` (4 words, case-insensitive, any separator), either as a new
+        Joins the flat whose invitation code gives `join` (derived on the device), either as a new
         member (`member_name`) or as a flatmate who was added by name and hasn't joined yet
         (`member_id` from previewJoin; `member_name` then optionally renames them). Claiming a
         member that already joined answers 409 `already_joined`. Rate-limited per IP and per flat.
@@ -242,20 +221,33 @@ paths:
           $ref: '#/components/responses/UpdateRequired'
 
   /flat/code:
-    post:
+    put:
       tags: [flat]
       operationId: rotateFlatCode
-      summary: Rotate the flat code
-      description: Replaces the flat code. Old invite links stop working; existing members are not affected.
+      summary: Set a new invitation code
+      description: |
+        Replaces the invitation code with one the app picked (only `join` is sent). Old invites stop
+        working; existing members are not affected. `code_rev` counts up, so other devices can tell
+        that the code they remember is out of date.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinValue'
       responses:
         '200':
-          description: The new flat code.
+          description: The flat's new code revision.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/FlatCode'
+                $ref: '#/components/schemas/CodeRevision'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/CodeTaken'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
         '426':
           $ref: '#/components/responses/UpdateRequired'
 
@@ -1216,8 +1208,8 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorBody'
-    CodeExpired:
-      description: The reserved flat code expired or is unknown (`code_expired`). Reserve a new one.
+    CodeTaken:
+      description: Another flat already has this invitation code (`code_taken`). Pick new words.
       content:
         application/json:
           schema:
@@ -1257,7 +1249,7 @@ components:
           type: string
           description: >-
             Machine-readable code, e.g. unauthorized, not_found, validation_failed, conflict,
-            code_expired, rate_limited, app_update_required, server_error.
+            code_taken, rate_limited, app_update_required, server_error.
         message:
           type: string
           description: Human-readable message (English).
@@ -1284,7 +1276,7 @@ components:
 
     Flat:
       type: object
-      required: [id, name, code, join_url, created_at, updated_at, version]
+      required: [id, name, code_rev, created_at, updated_at, version]
       description: The flat's display name is free text; its 4-word code is only the invite.
       properties:
         id:
@@ -1296,13 +1288,13 @@ components:
             in plain text, so it should not be the street address: the address is the secret that
             protects the flat info (vault).
           example: Sunny Side
-        code:
-          type: string
-          description: The 4-word flat code (the invite), lowercase and hyphen-separated.
-          example: tulip-otter-maple-crane
-        join_url:
-          type: [string, 'null']
-          description: Invite link, if the server knows its public web URL.
+        code_rev:
+          type: integer
+          minimum: 0
+          description: |
+            Counts invitation code changes. The server never knows the code itself; members' devices
+            remember it with this number, and a different number means the remembered code is out
+            of date. 0 means the flat has no code yet (flats from before codes were made on the device).
         created_at:
           type: string
           format: date-time
@@ -1367,33 +1359,35 @@ components:
         state:
           $ref: '#/components/schemas/FlatState'
 
-    FlatCode:
-      type: object
-      required: [code, join_url]
-      properties:
-        code:
-          type: string
-        join_url:
-          type: [string, 'null']
+    JoinString:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{43}$'
+      description: |
+        HKDF(Argon2id(code), "flatzhare/v1/join"), 32 bytes as base64url without padding
+        (docs/PROTOCOL-vault.md). The 4-word code itself is never sent.
+      example: lAAm3wIgus5tpmd2kZheJ_i4YXxl2Dtb4VHGZmPk6FI
 
-    CodeReservation:
+    JoinValue:
       type: object
-      required: [code, expires_at]
+      required: [join]
       properties:
-        code:
-          type: string
-          description: 4 words, e.g. tulip-otter-maple-crane. Shown read-only; it becomes the flat's invite code.
-        expires_at:
-          type: string
-          format: date-time
+        join:
+          $ref: '#/components/schemas/JoinString'
+
+    CodeRevision:
+      type: object
+      required: [code_rev]
+      properties:
+        code_rev:
+          type: integer
+          minimum: 1
 
     CreateFlatRequest:
       type: object
-      required: [code, name, member_name]
+      required: [join, name, member_name]
       properties:
-        code:
-          type: string
-          description: A code from reserveFlatCode.
+        join:
+          $ref: '#/components/schemas/JoinString'
         name:
           type: string
           minLength: 1
@@ -1423,11 +1417,10 @@ components:
 
     JoinFlatRequest:
       type: object
-      required: [code]
+      required: [join]
       properties:
-        code:
-          type: string
-          description: 4 words; case and separators (space, hyphen, dot) don't matter.
+        join:
+          $ref: '#/components/schemas/JoinString'
         member_id:
           type: string
           description: Join as this flatmate (one of JoinPreview.open_members).
@@ -1439,10 +1432,10 @@ components:
 
     JoinPreviewRequest:
       type: object
-      required: [code]
+      required: [join]
       properties:
-        code:
-          type: string
+        join:
+          $ref: '#/components/schemas/JoinString'
 
     JoinPreview:
       type: object

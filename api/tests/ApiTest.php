@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Symfony\Component\Yaml\Yaml;
 
-use function Flatzhare\code_hash;
+use function Flatzhare\join_lookup;
 
 /**
  * End-to-end tests: starts `php -S` with index.php and checks every response body against
@@ -37,11 +37,9 @@ final class ApiTest extends TestCase
             $env['FLATZHARE_DB_DSN'] = 'sqlite:' . self::$sqliteFile;
         }
         $env += [
-            'FLATZHARE_JOIN_BASE_URL' => 'https://flatzhare.test',
             'FLATZHARE_MIN_APP_VERSION' => '1.0.0',
             'FLATZHARE_JOIN_LIMIT_IP' => '1000',
             'FLATZHARE_CREATE_LIMIT_IP' => '1000',
-            'FLATZHARE_RESERVE_LIMIT_IP' => '1000',
             'FLATZHARE_JOIN_LIMIT_FLAT' => '5',
             'FLATZHARE_CODE_KEY' => self::CODE_KEY,
         ];
@@ -153,29 +151,28 @@ final class ApiTest extends TestCase
         self::assertSame($code, $res['body']['error']['code']);
     }
 
-    /** @return array{token: string, state: array<string, mixed>} */
+    /** @return array{token: string, state: array<string, mixed>, join: string} */
     private static function createFlat(string $member = 'Anna', string $name = 'Sunny Side'): array
     {
-        $res = self::call('POST', '/v1/flats', ['code' => self::reserveCode(), 'name' => $name, 'member_name' => $member]);
+        $join = self::newJoin();
+        $res = self::call('POST', '/v1/flats', ['join' => $join, 'name' => $name, 'member_name' => $member]);
         self::assertMatches('Session', $res, 201);
-        /** @var array{token: string, state: array<string, mixed>} */
-        return $res['body'];
+        /** @var array{token: string, state: array<string, mixed>} $session */
+        $session = $res['body'];
+
+        return $session + ['join' => $join];
     }
 
-    private static function reserveCode(): string
+    /** A join value as the app sends it (base64url of 32 bytes); the app derives it from the 4 words. */
+    private static function newJoin(): string
     {
-        $res = self::call('POST', '/v1/flats/code');
-        self::assertMatches('CodeReservation', $res, 201);
-        self::assertIsArray($res['body']);
-        self::assertIsString($res['body']['code']);
-
-        return $res['body']['code'];
+        return rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
     }
 
     /** @return array{token: string, state: array<string, mixed>} */
-    private static function join(string $code, string $member): array
+    private static function join(string $join, string $member): array
     {
-        $res = self::call('POST', '/v1/flats/join', ['code' => $code, 'member_name' => $member]);
+        $res = self::call('POST', '/v1/flats/join', ['join' => $join, 'member_name' => $member]);
         self::assertMatches('Session', $res, 200);
         /** @var array{token: string, state: array<string, mixed>} */
         return $res['body'];
@@ -183,9 +180,9 @@ final class ApiTest extends TestCase
 
     private const CODE_KEY = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
 
-    private static function codeHash(string $code): string
+    private static function lookup(string $join): string
     {
-        return code_hash($code, (string) hex2bin(self::CODE_KEY));
+        return join_lookup((string) base64_decode(strtr($join, '-_', '+/'), true), (string) hex2bin(self::CODE_KEY));
     }
 
     private static function pdo(): PDO
@@ -219,18 +216,15 @@ final class ApiTest extends TestCase
 
     public function testCreateFlat(): void
     {
-        $code = self::reserveCode();
-        $res = self::call('POST', '/v1/flats', ['code' => strtoupper(str_replace('-', ' ', $code)), 'name' => 'Home', 'member_name' => '  Anna   B. ']);
+        $res = self::call('POST', '/v1/flats', ['join' => self::newJoin(), 'name' => 'Home', 'member_name' => '  Anna   B. ']);
         self::assertMatches('Session', $res, 201);
         self::assertIsArray($res['body']);
         $state = $res['body']['state'];
-        // The flat gets exactly the code the app showed.
-        self::assertSame($code, $state['flat']['code']);
         // The name is only for display; the 4-word code stays the invite.
         self::assertSame('Home', $state['flat']['name']);
+        self::assertSame(1, $state['flat']['code_rev']);
+        self::assertArrayNotHasKey('code', $state['flat']);
         self::assertSame('Anna B.', $state['members'][0]['name']);
-        self::assertMatchesRegularExpression('/^[a-z]+(-[a-z]+){3}$/', $state['flat']['code']);
-        self::assertSame('https://flatzhare.test/join/' . $state['flat']['code'], $state['flat']['join_url']);
         self::assertCount(1, $state['members']);
         self::assertSame($state['me_id'], $state['members'][0]['id']);
         self::assertSame('present', $state['members'][0]['status']);
@@ -238,83 +232,55 @@ final class ApiTest extends TestCase
 
     public function testCreateFlatValidation(): void
     {
-        $code = self::reserveCode();
+        $join = self::newJoin();
         self::assertError(self::call('POST', '/v1/flats', []), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['member_name' => 'Anna']), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['code' => 'not a code', 'name' => 'Home', 'member_name' => 'Anna']), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'name' => 'Home', 'member_name' => str_repeat('x', 41)]), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'name' => 'Home', 'member_name' => '   ']), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'name' => 'Home', 'member_name' => 42]), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'member_name' => 'Anna']), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'name' => ' ', 'member_name' => 'Anna']), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'name' => str_repeat('x', 41), 'member_name' => 'Anna']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['member_name' => 'Anna', 'name' => 'Home']), 422, 'validation_failed');
+        // The code itself is never accepted, only the value derived from it.
+        self::assertError(self::call('POST', '/v1/flats', ['join' => 'tulip-otter-maple-crane', 'name' => 'Home', 'member_name' => 'Anna']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['join' => substr($join, 1), 'name' => 'Home', 'member_name' => 'Anna']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['join' => $join . 'A', 'name' => 'Home', 'member_name' => 'Anna']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['join' => $join, 'name' => 'Home', 'member_name' => str_repeat('x', 41)]), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['join' => $join, 'name' => 'Home', 'member_name' => '   ']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['join' => $join, 'name' => 'Home', 'member_name' => 42]), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['join' => $join, 'member_name' => 'Anna']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['join' => $join, 'name' => ' ', 'member_name' => 'Anna']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats', ['join' => $join, 'name' => str_repeat('x', 41), 'member_name' => 'Anna']), 422, 'validation_failed');
         $res = self::call('POST', '/v1/flats', null, null, ['Content-Type' => 'application/json']);
         self::assertError($res, 422, 'validation_failed');
     }
 
-    public function testOnlyReservedCodesCreateFlats(): void
-    {
-        // A client can't pick its own code: unreserved codes are refused.
-        self::assertError(self::call('POST', '/v1/flats', ['code' => 'acid-acid-acid-acid', 'name' => 'Home', 'member_name' => 'Anna']), 409, 'code_expired');
-
-        $code = self::reserveCode();
-        self::assertMatches('Session', self::call('POST', '/v1/flats', ['code' => $code, 'name' => 'Home', 'member_name' => 'Anna']), 201);
-        // Each reservation works once.
-        self::assertError(self::call('POST', '/v1/flats', ['code' => $code, 'name' => 'Home', 'member_name' => 'Ben']), 409, 'code_expired');
-
-        $expired = self::reserveCode();
-        self::pdo()->prepare('UPDATE code_reservations SET expires_at = ? WHERE code_hash = ?')->execute([time() - 1, self::codeHash($expired)]);
-        $res = self::call('POST', '/v1/flats', ['code' => $expired, 'name' => 'Home', 'member_name' => 'Anna']);
-        self::assertMatches('ErrorBody', $res, 409);
-        self::assertError($res, 409, 'code_expired');
-    }
-
-    public function testCodesAreNotStoredReadable(): void
+    public function testCodesAreUnique(): void
     {
         $owner = self::createFlat();
-        $code = $owner['state']['flat']['code'];
+        // Two flats can't share a code: the app picks new words and tries again.
+        self::assertError(self::call('POST', '/v1/flats', ['join' => $owner['join'], 'name' => 'Home', 'member_name' => 'Ben']), 409, 'code_taken');
+        $other = self::createFlat('Cleo');
+        self::assertError(self::call('PUT', '/v1/flat/code', ['join' => $owner['join']], $other['token']), 409, 'code_taken');
+        // A code can't be "rotated" to itself either.
+        self::assertError(self::call('PUT', '/v1/flat/code', ['join' => $other['join']], $other['token']), 409, 'code_taken');
+    }
+
+    public function testOnlyTheKeyedLookupIsStored(): void
+    {
+        $owner = self::createFlat();
         $flat = self::pdo()->prepare('SELECT * FROM flats WHERE id = ?');
         $flat->execute([$owner['state']['flat']['id']]);
         $row = $flat->fetch(PDO::FETCH_ASSOC);
         self::assertIsArray($row);
         self::assertArrayNotHasKey('code', $row);
-        self::assertSame(self::codeHash($code), $row['code_hash']);
-        self::assertStringNotContainsString($code, (string) json_encode($row));
-
-        // A rotated code is hashed too; the old one stops working, the new one joins.
-        $rotated = self::call('POST', '/v1/flat/code', null, $owner['token']);
-        self::assertSame(200, $rotated['status']);
-        $new = $rotated['body']['code'];
-        $flat->execute([$owner['state']['flat']['id']]);
-        $row = $flat->fetch(PDO::FETCH_ASSOC);
-        self::assertIsArray($row);
-        self::assertSame(self::codeHash($new), $row['code_hash']);
-        self::assertSame(404, self::call('POST', '/v1/flats/join', ['code' => $code, 'member_name' => 'Ben'])['status']);
-        self::join($new, 'Ben');
-        $state = self::call('GET', '/v1/flat', null, $owner['token']);
-        self::assertSame($new, $state['body']['flat']['code']);
+        self::assertArrayNotHasKey('code_hash', $row);
+        self::assertArrayNotHasKey('code_sealed', $row);
+        self::assertSame(self::lookup($owner['join']), $row['join_lookup']);
+        self::assertStringNotContainsString($owner['join'], (string) json_encode($row));
     }
 
-    public function testReservedCodesAreNotHandedOutTwice(): void
-    {
-        $codes = [];
-        for ($i = 0; $i < 20; $i++) {
-            $codes[] = self::reserveCode();
-        }
-        self::assertCount(20, array_unique($codes));
-        $held = self::pdo()->prepare('SELECT COUNT(*) FROM code_reservations WHERE code_hash IN (' . implode(',', array_fill(0, 20, '?')) . ') AND expires_at > ?');
-        $held->execute([...array_map(self::codeHash(...), $codes), time()]);
-        self::assertSame(20, (int) $held->fetchColumn());
-    }
-
-    public function testJoinIsCaseAndSeparatorInsensitive(): void
+    public function testJoin(): void
     {
         $owner = self::createFlat();
-        $code = $owner['state']['flat']['code'];
-        $messy = '  ' . strtoupper(str_replace('-', ' . ', $code)) . ' ';
-        $jonas = self::join($messy, 'Jonas');
+        $jonas = self::join($owner['join'], 'Jonas');
 
         self::assertSame($owner['state']['flat']['id'], $jonas['state']['flat']['id']);
+        self::assertSame(1, $jonas['state']['flat']['code_rev']);
         self::assertCount(2, $jonas['state']['members']);
         self::assertNotSame($owner['token'], $jonas['token']);
 
@@ -327,18 +293,19 @@ final class ApiTest extends TestCase
 
     public function testJoinErrors(): void
     {
-        self::assertError(self::call('POST', '/v1/flats/join', ['code' => 'not a code', 'member_name' => 'X']), 422, 'validation_failed');
-        // Valid words, but (almost certainly) no flat has this code.
-        self::assertError(self::call('POST', '/v1/flats/join', ['code' => 'acid-acid-acid-acid', 'member_name' => 'X']), 404, 'not_found');
+        self::assertError(self::call('POST', '/v1/flats/join', ['join' => 'not a join', 'member_name' => 'X']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats/join', ['code' => 'tulip-otter-maple-crane', 'member_name' => 'X']), 422, 'validation_failed');
+        // Well-formed, but no flat has this code.
+        self::assertError(self::call('POST', '/v1/flats/join', ['join' => self::newJoin(), 'member_name' => 'X']), 404, 'not_found');
     }
 
     public function testJoinIsRateLimitedPerFlat(): void
     {
-        $code = self::createFlat()['state']['flat']['code'];
+        $join = self::createFlat()['join'];
         for ($i = 1; $i <= 5; $i++) {
-            self::join($code, "Guest $i");
+            self::join($join, "Guest $i");
         }
-        self::assertError(self::call('POST', '/v1/flats/join', ['code' => $code, 'member_name' => 'Guest 6']), 429, 'rate_limited');
+        self::assertError(self::call('POST', '/v1/flats/join', ['join' => $join, 'member_name' => 'Guest 6']), 429, 'rate_limited');
     }
 
     /**
@@ -357,8 +324,9 @@ final class ApiTest extends TestCase
 
     public function testFlatmatesAddedAtCreationCanBeClaimed(): void
     {
+        $code = self::newJoin();
         $res = self::call('POST', '/v1/flats', [
-            'code' => self::reserveCode(),
+            'join' => $code,
             'name' => 'Sunny Side',
             'member_name' => 'Anna',
             'flatmates' => ['Jonas', ' Mia ', 'jonas', 'anna'],
@@ -369,9 +337,8 @@ final class ApiTest extends TestCase
         // Duplicates and the creator's own name are dropped; everyone counts as present.
         self::assertSame(['Anna' => true, 'Jonas' => false, 'Mia' => false], self::joinedByName($members));
         self::assertSame(['present', 'present', 'present'], array_column($members, 'status'));
-        $code = $res['body']['state']['flat']['code'];
 
-        $preview = self::call('POST', '/v1/flats/join/preview', ['code' => strtoupper($code)]);
+        $preview = self::call('POST', '/v1/flats/join/preview', ['join' => $code]);
         self::assertMatches('JoinPreview', $preview, 200);
         self::assertIsArray($preview['body']);
         self::assertSame('Sunny Side', $preview['body']['flat_name']);
@@ -379,7 +346,7 @@ final class ApiTest extends TestCase
         $jonasId = $preview['body']['open_members'][0]['id'];
 
         // Jonas claims his member: same id, now joined, signed in with the new token.
-        $joined = self::call('POST', '/v1/flats/join', ['code' => $code, 'member_id' => $jonasId]);
+        $joined = self::call('POST', '/v1/flats/join', ['join' => $code, 'member_id' => $jonasId]);
         self::assertMatches('Session', $joined, 200);
         self::assertIsArray($joined['body']);
         self::assertSame($jonasId, $joined['body']['state']['me_id']);
@@ -389,13 +356,13 @@ final class ApiTest extends TestCase
         self::assertSame($jonasId, $me['body']['me_id']);
 
         // He's no longer open, and nobody can take his place again.
-        $preview = self::call('POST', '/v1/flats/join/preview', ['code' => $code]);
+        $preview = self::call('POST', '/v1/flats/join/preview', ['join' => $code]);
         self::assertIsArray($preview['body']);
         self::assertSame(['Mia'], array_column($preview['body']['open_members'], 'name'));
-        self::assertError(self::call('POST', '/v1/flats/join', ['code' => $code, 'member_id' => $jonasId]), 409, 'already_joined');
+        self::assertError(self::call('POST', '/v1/flats/join', ['join' => $code, 'member_id' => $jonasId]), 409, 'already_joined');
 
         // Claiming can fix the name at the same time.
-        $mia = self::call('POST', '/v1/flats/join', ['code' => $code, 'member_id' => $preview['body']['open_members'][0]['id'], 'member_name' => 'Mia R.']);
+        $mia = self::call('POST', '/v1/flats/join', ['join' => $code, 'member_id' => $preview['body']['open_members'][0]['id'], 'member_name' => 'Mia R.']);
         self::assertMatches('Session', $mia, 200);
         self::assertIsArray($mia['body']);
         self::assertSame(['Anna' => true, 'Jonas' => true, 'Mia R.' => true], self::joinedByName($mia['body']['state']['members']));
@@ -417,7 +384,7 @@ final class ApiTest extends TestCase
         self::assertSame(['Anna' => true, 'Lea' => false], self::joinedByName($flat['body']['members']));
 
         // Someone new can still join under their own name.
-        $guest = self::join($anna['state']['flat']['code'], 'Tom');
+        $guest = self::join($anna['join'], 'Tom');
         self::assertSame(['Anna' => true, 'Lea' => false, 'Tom' => true], self::joinedByName($guest['state']['members']));
     }
 
@@ -436,15 +403,15 @@ final class ApiTest extends TestCase
 
     public function testJoinPreviewErrors(): void
     {
-        self::assertError(self::call('POST', '/v1/flats/join/preview', ['code' => 'nope']), 422, 'validation_failed');
-        self::assertError(self::call('POST', '/v1/flats/join/preview', ['code' => 'acid-acid-acid-acid']), 404, 'not_found');
+        self::assertError(self::call('POST', '/v1/flats/join/preview', ['join' => 'nope']), 422, 'validation_failed');
+        self::assertError(self::call('POST', '/v1/flats/join/preview', ['join' => self::newJoin()]), 404, 'not_found');
         $other = self::createFlat();
         $foreign = self::call('POST', '/v1/members', ['name' => 'Lea'], $other['token']);
         self::assertIsArray($foreign['body']);
         // A member id from another flat can't be claimed with this flat's code.
-        $code = self::createFlat()['state']['flat']['code'];
-        self::assertError(self::call('POST', '/v1/flats/join', ['code' => $code, 'member_id' => $foreign['body']['id']]), 404, 'not_found');
-        self::assertError(self::call('POST', '/v1/flats/join', ['code' => $code]), 422, 'validation_failed');
+        $code = self::createFlat()['join'];
+        self::assertError(self::call('POST', '/v1/flats/join', ['join' => $code, 'member_id' => $foreign['body']['id']]), 404, 'not_found');
+        self::assertError(self::call('POST', '/v1/flats/join', ['join' => $code]), 422, 'validation_failed');
     }
 
     public function testTokenIsRequired(): void
@@ -489,7 +456,7 @@ final class ApiTest extends TestCase
     public function testAnyMemberCanEditAnother(): void
     {
         $owner = self::createFlat();
-        $jonas = self::join($owner['state']['flat']['code'], 'Jonas');
+        $jonas = self::join($owner['join'], 'Jonas');
         $until = date('Y-m-d', strtotime('+7 days'));
 
         // Anna pauses Jonas (e.g. he forgot before leaving on holiday).
@@ -511,18 +478,25 @@ final class ApiTest extends TestCase
     public function testRotateCode(): void
     {
         $owner = self::createFlat();
-        $old = $owner['state']['flat']['code'];
+        $old = $owner['join'];
+        $new = self::newJoin();
 
-        $res = self::call('POST', '/v1/flat/code', null, $owner['token']);
-        self::assertMatches('FlatCode', $res, 200);
+        $res = self::call('PUT', '/v1/flat/code', ['join' => $new], $owner['token']);
+        self::assertMatches('CodeRevision', $res, 200);
         self::assertIsArray($res['body']);
-        $new = $res['body']['code'];
-        self::assertNotSame($old, $new);
+        self::assertSame(2, $res['body']['code_rev']);
+        self::assertError(self::call('PUT', '/v1/flat/code', ['join' => 'short'], $owner['token']), 422, 'validation_failed');
+        self::assertError(self::call('PUT', '/v1/flat/code', ['join' => self::newJoin()]), 401, 'unauthorized');
 
-        self::assertError(self::call('POST', '/v1/flats/join', ['code' => $old, 'member_name' => 'Late']), 404, 'not_found');
+        self::assertError(self::call('POST', '/v1/flats/join', ['join' => $old, 'member_name' => 'Late']), 404, 'not_found');
+        $row = self::pdo()->prepare('SELECT join_lookup FROM flats WHERE id = ?');
+        $row->execute([$owner['state']['flat']['id']]);
+        self::assertSame(self::lookup($new), $row->fetchColumn());
         self::join($new, 'On time');
-        // The existing member keeps working.
-        self::assertSame(200, self::call('GET', '/v1/flat', null, $owner['token'])['status']);
+        // The existing member keeps working and sees the new revision.
+        $state = self::call('GET', '/v1/flat', null, $owner['token']);
+        self::assertIsArray($state['body']);
+        self::assertSame(2, $state['body']['flat']['code_rev']);
     }
 
     public function testAwayAndBack(): void
@@ -580,7 +554,7 @@ final class ApiTest extends TestCase
     public function testRemoveMemberRevokesToken(): void
     {
         $owner = self::createFlat();
-        $jonas = self::join($owner['state']['flat']['code'], 'Jonas');
+        $jonas = self::join($owner['join'], 'Jonas');
 
         $res = self::call('DELETE', '/v1/members/' . $jonas['state']['me_id'], null, $owner['token']);
         self::assertSame(204, $res['status']);
@@ -813,7 +787,7 @@ final class ApiTest extends TestCase
     public function testRemovedMemberIsUnlinkedFromTodos(): void
     {
         $owner = self::createFlat();
-        $jonas = self::join($owner['state']['flat']['code'], 'Jonas');
+        $jonas = self::join($owner['join'], 'Jonas');
         $todo = self::addTodo($jonas['token'], 'Fix the lamp');
         self::assertSame(204, self::call('DELETE', '/v1/members/' . $jonas['state']['me_id'], null, $owner['token'])['status']);
 
@@ -850,7 +824,7 @@ final class ApiTest extends TestCase
         self::assertGreaterThan($cursor, $next['cursor']);
         $cursor = $next['cursor'];
 
-        self::join($owner['state']['flat']['code'], 'Jonas');
+        self::join($owner['join'], 'Jonas');
         self::putTodo($token, $todo, ['done' => true]);
         $next = self::changes($token, $cursor);
         self::assertSame(['flat', 'todos'], $next['changed']);
@@ -888,14 +862,13 @@ final class ApiTest extends TestCase
         $token = $owner['token'];
         $flat = $owner['state']['flat'];
         self::assertSame('Sunny Side', $flat['name']);
-        $code = $flat['code'];
 
         $res = self::call('PATCH', '/v1/flat', ['name' => '  Top   floor '], $token, ['If-Match' => (string) $flat['version']]);
         self::assertMatches('Flat', $res, 200);
         self::assertIsArray($res['body']);
         self::assertSame('Top floor', $res['body']['name']);
         // Renaming never changes the invite.
-        self::assertSame($code, $res['body']['code']);
+        self::assertSame($flat['code_rev'], $res['body']['code_rev']);
         self::assertSame($flat['version'] + 1, $res['body']['version']);
 
         // Stale version → 409; bad names → 422.
@@ -905,7 +878,7 @@ final class ApiTest extends TestCase
         self::assertError(self::call('PATCH', '/v1/flat', ['name' => 'X']), 401, 'unauthorized');
 
         // Another member sees it, and joining still works with the code.
-        $jonas = self::join($code, 'Jonas');
+        $jonas = self::join($owner['join'], 'Jonas');
         self::assertSame('Top floor', $jonas['state']['flat']['name']);
     }
 
@@ -948,11 +921,11 @@ final class ApiTest extends TestCase
         return $out;
     }
 
-    /** @return array{0: array{token: string, state: array<string, mixed>}, 1: string, 2: string, 3: string} */
+    /** @return array{0: array{token: string, state: array<string, mixed>, join: string}, 1: string, 2: string, 3: string} */
     private static function flatOfThree(): array
     {
         $anna = self::createFlat('Anna');
-        $code = $anna['state']['flat']['code'];
+        $code = $anna['join'];
         $ben = self::join($code, 'Ben');
         $cleo = self::join($code, 'Cleo');
 

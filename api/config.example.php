@@ -9,9 +9,6 @@ return [
     'db_user' => 'flatzhare',
     'db_pass' => 'change-me',
 
-    // Public URL of the web app, used for invite links: <join_base_url>/join/<code>.
-    'join_base_url' => 'https://flatzhare.example.com',
-
     // Apps older than this get "please update" (HTTP 426).
     'min_app_version' => '0.1.0',
 
@@ -33,10 +30,11 @@ return [
     'join_limit_flat' => 10,
     'create_limit_ip' => 10,
 
-    // Key for invite codes (64 hex characters). The server keeps only a keyed hash of each
-    // code plus an encrypted copy, so a database dump alone doesn't reveal any code.
-    // Leave it out and the server creates data/code.key on first start. Back it up together
-    // with the database: without it, members must rotate the code in Settings.
+    // Key for join lookups (64 hex characters). The server never sees invitation codes, only a
+    // value phones derive from them, and stores an HMAC of that keyed with this key, so a
+    // database dump alone can't be used to test guessed codes. Leave it out and the server
+    // creates data/code.key on first start. Back it up together with the database: without
+    // it, members must make a new invitation code in Settings.
     // 'code_key' => '<64 hex characters, e.g. from: php -r "echo bin2hex(random_bytes(32));">',
 
     // Done to-dos are deleted this many days after they were ticked off.

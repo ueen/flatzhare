@@ -10,18 +10,15 @@ use Flatzhare\Schedule;
 
 use function Flatzhare\add_days;
 use function Flatzhare\away_expired;
+use function Flatzhare\body_join;
 use function Flatzhare\cleaning_balances;
-use function Flatzhare\code_hash;
-use function Flatzhare\code_open;
-use function Flatzhare\code_seal;
 use function Flatzhare\equal_split;
 use function Flatzhare\first_due_on;
 use function Flatzhare\fixed_cost_plan;
-use function Flatzhare\new_code;
+use function Flatzhare\join_lookup;
 use function Flatzhare\new_token;
 use function Flatzhare\next_due_on;
 use function Flatzhare\monthly_cents;
-use function Flatzhare\normalize_code;
 use function Flatzhare\pick_assignee;
 use function Flatzhare\settle_up;
 use function Flatzhare\split_shares;
@@ -33,69 +30,36 @@ use function Flatzhare\ulid;
 use function Flatzhare\weighted_split;
 use function Flatzhare\grid_start;
 
-use const Flatzhare\WORDS;
-
 final class UnitTest extends TestCase
 {
-    public function testWordListIsFrozen(): void
+    public function testJoinLookupMatchesTheProtocolVector(): void
     {
-        self::assertCount(1295, WORDS);
-        self::assertCount(1295, array_unique(WORDS));
-        foreach (WORDS as $word) {
-            self::assertMatchesRegularExpression('/^[a-z]{3,5}$/', $word);
-        }
-        // Changing the list breaks every existing flat code. Never update this hash.
+        // docs/PROTOCOL-vault.md: join from "tulip-otter-maple-crane", server secret bytes 200..231.
+        $join = (string) hex2bin('940026df0220bace6da6677691985e27f8b8617c65d83b5be151c66663e4e852');
+        self::assertSame($join, body_join(['join' => 'lAAm3wIgus5tpmd2kZheJ_i4YXxl2Dtb4VHGZmPk6FI']));
         self::assertSame(
-            'd2ee5adec14a5e9a63ab145e169bbb052091c4d8b5fae9d36a55099f76cf3072',
-            hash('sha256', implode("\n", WORDS)),
+            'a5fbb54337be291f547e2117faa7aca95e7cddb86f2765e62332a4191674b611',
+            join_lookup($join, implode('', array_map(chr(...), range(200, 231)))),
         );
     }
 
-    public function testNewCodeIsFourKnownWords(): void
+    /** @return iterable<string, array{mixed}> */
+    public static function badJoins(): iterable
     {
-        for ($i = 0; $i < 200; $i++) {
-            $code = new_code();
-            self::assertMatchesRegularExpression('/^[a-z]+(-[a-z]+){3}$/', $code);
-            self::assertSame($code, normalize_code($code));
-        }
+        yield 'missing' => [null];
+        yield 'number' => [42];
+        yield 'the code itself' => ['tulip-otter-maple-crane'];
+        yield 'too short' => ['lAAm3wIgus5tpmd2kZheJ_i4YXxl2Dtb4VHGZmPk6F'];
+        yield 'too long' => ['lAAm3wIgus5tpmd2kZheJ_i4YXxl2Dtb4VHGZmPk6FIA'];
+        yield 'padded' => ['lAAm3wIgus5tpmd2kZheJ_i4YXxl2Dtb4VHGZmPk6FI='];
+        yield 'standard base64' => ['lAAm3wIgus5tpmd2kZheJ/i4YXxl2Dtb4VHGZmPk6FI'];
     }
 
-    /** @return iterable<string, array{string, string|null}> */
-    public static function codes(): iterable
+    #[DataProvider('badJoins')]
+    public function testBodyJoinRejects(mixed $join): void
     {
-        yield 'canonical' => ['acid-zoom-yoyo-acid', 'acid-zoom-yoyo-acid'];
-        yield 'upper + spaces' => ['  ACID Zoom  yoyo ACID ', 'acid-zoom-yoyo-acid'];
-        yield 'dots and commas' => ['acid.zoom,yoyo;acid', 'acid-zoom-yoyo-acid'];
-        yield 'three words' => ['acid-zoom-yoyo', null];
-        yield 'five words' => ['acid-zoom-yoyo-acid-zoom', null];
-        yield 'unknown word' => ['acid-zoom-yoyo-flatzhare', null];
-        yield 'yo-yo splits' => ['acid-zoom-yo-yo', null];
-        yield 'empty' => ['', null];
-    }
-
-    #[DataProvider('codes')]
-    public function testNormalizeCode(string $input, ?string $expected): void
-    {
-        self::assertSame($expected, normalize_code($input));
-    }
-
-    public function testCodeHashAndSeal(): void
-    {
-        $key = str_repeat("\x01", 32);
-        $other = str_repeat("\x02", 32);
-        $code = 'tulip-otter-maple-crane';
-
-        self::assertSame(code_hash($code, $key), code_hash($code, $key));
-        self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', code_hash($code, $key));
-        self::assertNotSame(code_hash($code, $key), code_hash($code, $other));
-        self::assertNotSame(code_hash($code, $key), hash('sha256', $code));
-
-        $sealed = code_seal($code, $key);
-        self::assertStringNotContainsString('tulip', $sealed);
-        self::assertNotSame($sealed, code_seal($code, $key));
-        self::assertSame($code, code_open($sealed, $key));
-        self::assertNull(code_open($sealed, $other));
-        self::assertNull(code_open('not base64!', $key));
+        $this->expectException(\Flatzhare\ApiError::class);
+        body_join(['join' => $join]);
     }
 
     public function testUlidAndToken(): void
