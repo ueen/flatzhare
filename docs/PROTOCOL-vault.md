@@ -1,125 +1,184 @@
 # Flat info transfer protocol (vault v1)
 
-Status: **revised proposal (2026-12-04), waiting for the owner's OK.** Nothing here is built yet beyond the local store (PR #12).
+Status: **revised proposal (2026-12-07), waiting for the owner's OK.** Nothing here is built yet beyond the local store (PR #12).
 
 The *Flat info* tab (internally: the vault) holds the Wi-Fi details, door codes, contacts and the flat's address. It lives only on members' devices. This document covers the one job the server has: **passing a copy to another flatmate without being able to read it.**
 
 ## Principles
 
-- **Only transmitted encrypted.** The server handles nothing but public keys and ciphertext, and deletes them within a day.
-- **Only the requesting device can read the answer.** Each request has its own one-time key pair.
-- **The address is a clue, not a key** (owner, 2026-12-04). The requester types it, and the approving flatmate reads it as plain text next to the requester's name and decides. The app doesn't compare it (spellings differ) and it plays no part in any key. It travels encrypted, so the server never sees it.
-- **Keep it simple.** Plain X25519 + HKDF + AES-256-GCM from the Dart `cryptography` package. No password hashing, signatures, ratchets or key history.
+- **The invitation code is the flat's key** (owner, 2026-12-07). Phones turn the code into two values: a *join value* that the server sees, and a *flat key K* that never leaves the phone. The server never gets the code itself.
+- **K goes into every encryption key.** So a server that swaps public keys or invents requests and envelopes gets nothing it can read, and phones throw away anything that doesn't open with K.
+- **The address is a clue, not a key** (owner, 2026-12-04). The requester types it, and the approving flatmate reads it as plain text next to the requester's name and decides. The app doesn't compare it (spellings differ) and it plays no part in any key. It travels encrypted.
+- **A person approves every new device.** Later updates go out automatically, but only to devices that a flatmate approved. That list lives inside the encrypted flat info, not on the server.
+- **Only transmitted encrypted, and only briefly.** The server handles join values, public keys and ciphertext, and deletes ciphertext within a day.
+- **Keep it simple.** Argon2id, X25519, HKDF and AES-256-GCM from the Dart `cryptography` package. No signatures, ratchets or key history.
 
-## Threat model (agreed with the owner)
+## Threat model
 
 | Who | What they have | What they get |
 |---|---|---|
-| Someone with the invitation code only | Can join and send a request | Nothing, unless a flatmate taps *Send* on a card showing their name and the address they typed. |
-| Someone with the code **and** the address | A request that looks right | Only if a flatmate taps *Send* for them. **This is the accepted risk.** |
-| A database dump | Hashed or sealed invite codes (PR #13), public keys, ciphertext of open requests | Nothing readable. |
-| The server operator, acting maliciously | Everything in transit | Could swap public keys (man-in-the-middle) and read a transfer. **Accepted:** the owner runs the server, and stopping this would need key verification, which v1 leaves out. |
+| A database dump | Join lookups (HMAC with the server's secret), public keys, ciphertext from the last day | Nothing readable. Guessing the code needs the server's secret *and* the Argon2id search below. |
+| Someone with the invitation code only (an old group chat, a former flatmate) | Can join, knows K | Can ask for the flat info. Gets it only if a flatmate taps *Send* on a card showing their name and the address they typed. Can't open anyone else's envelopes, because those are sealed to device keys. |
+| The server, run maliciously or hacked | Join values, everything in transit | **Can't read the flat info.** It can't make or open anything without K. To get K it would have to guess the code from a join value: 2⁴¹ codes, each costing one Argon2id run (64 MiB, about 0.14 s on a laptop core), about **5,000 CPU-years on average**. Big clusters cut that down, so this is *expensive*, not *impossible*. It can still block or delete transfers. |
+| The server **and** the code | Everything | Everything. **Accepted risk.** If the code may have leaked, rotate it (see below). |
+| The web app, when the server is malicious | The server delivers the web app's code | Everything that browser shows. No protocol can fix this. The tab says so on the web. |
 
 ## Keys
 
 | Key | Lifetime | Where |
 |---|---|---|
-| **Device key** `(h, H)`, X25519 | Made the first time this device holds the flat info, and kept until the member leaves. It can simply be regenerated, for example after a reinstall. | Private part in secure storage. Public part registered on the server, one per member token. |
-| **Request key** `(r, R)`, X25519 | One request | In secure storage until the answer is opened, then deleted |
-| **Sender key** `(e, E)`, X25519 | One envelope | In memory only |
+| **Flat key K** | Until the code is rotated | Secure storage, on every phone that knows the code |
+| **Device key** `(d, D)`, X25519 | Made the first time a device needs the flat info, kept until the member leaves. It can simply be regenerated, for example after a reinstall (a flatmate then approves it again). | Private part in secure storage. Public part registered on the server, one per member token. |
+| **Sender key** `(e, E)`, X25519 | One sealed message | In memory only |
 
-`box(key, plaintext, aad)` = AES-256-GCM with a random 12-byte nonce, sent as base64 of `nonce ‖ ciphertext ‖ tag`. `HKDF` = HKDF-SHA256 with no salt and 32-byte output. `‖` joins bytes; ids are their UTF-8 bytes, and public keys are their 32 raw bytes.
-
-## The flow
+### From the code to K
 
 ```
-New flatmate (R)                      Server                        Flatmate with the info (device H)
-────────────────                      ──────                        ─────────────────────────────────
+code   = normalise(typed)            lowercase, words split on "-" or spaces, joined with "-"
+seed   = Argon2id(code, salt = "flatzhare/v1/invite", m = 64 MiB, t = 3, p = 1, 32 bytes)
+join   = HKDF(seed, info = "flatzhare/v1/join")       → sent to the server (base64url)
+K      = HKDF(seed, info = "flatzhare/v1/flat-key")   → stays on the phone
+lookup = HMAC-SHA256(server secret, join)              → what the server stores to find the flat
+```
+
+The salt is fixed because a joining phone doesn't know the flat yet. Argon2id runs once per create, join or rotation. Phones need well under a second. On the web the pure-Dart version may be slow, so if it takes more than about 3 s there we use a WebAssembly Argon2 build with the same output.
+
+### Sealing
+
+Everything sent between devices uses one function, `seal(P, purpose, ids, plaintext)` for the recipient's public key `P`:
+
+```
+(e, E) = fresh X25519 pair
+key    = HKDF(ikm = X25519(e, P), salt = K, info = "flatzhare/v1/" ‖ purpose ‖ ids)
+box    = nonce ‖ AES-256-GCM(key, nonce, plaintext, aad = E ‖ P)       random 12-byte nonce
+send     {ephemeral: E, box}
+```
+
+`HKDF` = HKDF-SHA256 with 32-byte output; it has no salt unless one is given. `‖` joins bytes; ids are their UTF-8 bytes, and public keys are their 32 raw bytes. Binary values go over the API as base64.
+
+| purpose | ids | plaintext |
+|---|---|---|
+| `address` | `flat_id ‖ requester member_id ‖ holder device_id` | the address as typed |
+| `info` | `flat_id ‖ recipient device_id` | the flat info JSON |
+
+## Joining and the invitation code
+
+- **Create:** the phone picks the 4 words from the EFF short list (bundled in the app), computes `join` and K, and sends `join` with the flat name. The server answers 409 in the very unlikely case that the lookup is taken, and the phone picks new words.
+- **Join:** the phone sends `join` and the display name. Rate limits stay as they are (per IP and per flat).
+- **Phones keep the code** in secure storage (on the web: browser storage) to show it on the invite screen. The server no longer stores a sealed copy. This replaces part of PR #13.
+- **The link puts the code after `#`:** `https://<host>/join#tulip-otter-maple-crane`. Browsers never send the part after `#` to the server, so the code stays out of its logs. The apps read it the same way.
+
+## The flow: a new member or a new device
+
+```
+New device (D)                         Server                          Flatmate's device (H)
+──────────────                         ──────                          ─────────────────────
+knows K (typed the code)
 types the address
-one-time pair (r, R)
-GET /vault/devices ─────────────────▶ device keys of members
-                                      holding the info
-for each holder device H:
-  k = HKDF(X25519(r, H), "flatzhare/v1/address"
-           ‖ flat_id ‖ member_id ‖ device_id)
-  address_box = box(k, typed address, aad = R ‖ H)
-POST /vault/requests ───────────────▶ stores it (24 h)
-  {pubkey: R, boxes: [{device_id,      bumps scope "vault" ───────▶ sees it on the next poll
-                       address_box}]}                               opens its address_box with h
-                                                                    card:
-                                                                      "Jonas asks for the flat info
-                                                                       Address: «Bahnhofstr 12a»
-                                                                       Ours:    «Bahnhofstr. 12a»"
-                                                                       [Decline]  [Send]
-                                                                    on Send: one-time pair (e, E)
-                                                                      key = HKDF(X25519(e, R),
-                                                                        "flatzhare/v1/envelope" ‖ request_id)
-                                                                      box(key, info JSON, aad = E ‖ R)
-                                      stores it, first one wins ◀── POST /vault/requests/{id}/envelope
-sees "sent" on the next poll ◀─────── (409 after the first)
-opens the envelope with r, merges each entry (newest wins),
-registers its own device key, DELETE /vault/requests/{id} ─▶ deletes everything
+PUT /vault/device {D} ───────────────▶ stores D
+GET /vault/devices ──────────────────▶ device keys of members
+for each other device H:
+  seal(H, "address", …, typed address)
+POST /vault/requests {boxes} ────────▶ stores it (24 h)
+                                       bumps scope "vault" ──────────▶ sees it on the next poll
+                                                                       opens its box with h and K
+                                                                       (doesn't open → dropped)
+                                                                       card:
+                                                                         "Jonas asks for the flat info
+                                                                          Address: «Bahnhofstr 12a»
+                                                                          Ours:    «Bahnhofstr. 12a»
+                                                                          Device: 3F9A·C21B"
+                                                                         [Decline]  [Send]
+                                                                       on Send: adds D to the trusted
+                                                                       devices, then sends the info to
+                                                                       D and to every trusted device
+                                       stores them, closes ◀────────── POST /vault/envelopes
+                                       the request
+sees it on the next poll ◀──────────── GET /vault/envelopes
+opens it with d and K, merges,
+DELETE /vault/envelopes/{id} ────────▶ deletes it
 ```
 
 ### Details
 
-- **The address check is done by a person.** The card shows the address exactly as the requester typed it, with the flat's address underneath for comparison. The flatmate taps *Send* or *Decline*, and the app never rejects on its own.
-- **The info JSON** is the export format from PR #12 plus the address: `{"format":"flatzhare-info","version":1,"address":"…","entries":[…]}`. Tombstones are included, so deletions spread too.
-- **The first flatmate** has nobody to ask. They type the address once in the tab, and their device registers its key.
-- **Limits:** one open request per member (a new one replaces the old one), 10 requests per member per hour, `address_box` ≤ 1 KB, envelope ≤ 256 KB. The server deletes a request and its envelope when it expires (24 h), is declined or cancelled, or after it is fetched.
-- **Web:** private keys sit in browser storage, which is weaker than the OS keystore. The tab already says so.
+- **The address check is done by a person.** The card shows the address exactly as typed, with the flat's address underneath for comparison, plus a short fingerprint of D (first 4 bytes of SHA-256, in hex). The app never declines on its own.
+- **The first flatmate** has nobody to ask. They type the address once in the tab, and their device adds its own key as the first trusted device.
+- **The flat info JSON** is the export format from PR #12, plus the address, the current code and the trusted devices:
+  `{"format":"flatzhare-info","version":1,"address":"…","code":"…","devices":[{"pubkey":"…","member_id":"…","removed":false}],"entries":[…]}`.
+  Entries merge one by one (newest wins); tombstones are included, so deletions spread too. Devices merge by public key; `removed: true` wins.
+- **Limits:** one open request per device (a new one replaces it), 10 requests per member per hour, a box ≤ 1 KB for `address` and ≤ 256 KB for `info`. Ciphertext is deleted once fetched, when a request is declined or cancelled, or after 24 h.
 
 ## Keeping copies up to date (owner: automatic for known members)
 
-1. When a member changes the info, their app calls `POST /vault/changed`. This bumps a counter `info_rev` that has no content: the server learns only *that* something changed.
-2. A device whose local `info_rev` is behind sends a request **automatically**. It carries no address box, because the member was already approved once.
-3. A holder device answers **without a tap** if the requester has received the info before (the server sets `members.info_received_at` when a member fetches an envelope). A new member, or a member on a new device who types the address, always needs a flatmate's tap.
-4. The receiver merges entry by entry, so it doesn't matter which flatmate answers.
+1. **Push:** when a member changes the info (an entry, the address, an approval or a removal), their device seals the new info to **every trusted device** and posts the envelopes.
+2. **Missed it:** a device that was offline for over a day taps *Get latest from flatmates*. It sends a request with no address boxes. Any flatmate's device that has the requester's key in its trusted list answers **without a tap**. A key that isn't on the list always needs a person.
+3. The receiver merges entry by entry, so it doesn't matter which flatmate answers.
 
-As a fallback, the tab has a *Get latest from flatmates* button that sends the same request by hand.
+Because the trusted list travels inside the encrypted info, the server can't add anyone to it.
 
-**Moving:** a member edits the address in the info, and the change spreads like any other edit.
+## Rotating the invitation code
+
+Any member can rotate (for example after someone moves out, or if the link ended up somewhere it shouldn't).
+
+1. Their phone picks new words, computes the new `join` and K′, and calls `PUT /flat/code {join}`. The server swaps the lookup and bumps `code_rev`. Old invite links stop working.
+2. The phone pushes the info with the new code to every trusted device, **sealed with the old K** this one time (the receivers don't have K′ yet). Each receiver takes the code from it and switches to K′.
+3. A device that missed this sees that `code_rev` changed and asks its member to type the new code (a flatmate can share it). This is the same as for a new member.
+
+Removing a member marks their devices `removed` in the info and suggests rotating the code. Only a rotation shuts them out completely, because until then they still know K.
 
 ## API sketch (`/v1`, all with the member token)
 
 | Call | Body / answer | Notes |
 |---|---|---|
-| `PUT /vault/device` | `{pubkey}` → `200 {device_id}` | Registers or replaces this token's device key |
+| `POST /flats` | `{name, join, member_name}` → `201` | `409` if the lookup is taken |
+| `POST /join` | `{join, name}` → member token | The code itself is never sent |
+| `PUT /flat/code` | `{join}` → `{code_rev}` | Rotation |
+| `PUT /vault/device` | `{pubkey}` → `{device_id}` | Registers or replaces this token's device key |
 | `GET /vault/devices` | → `{devices: [{device_id, member_id, pubkey}]}` | Leaves out your own device |
-| `POST /vault/requests` | `{pubkey, boxes: [{device_id, address_box}]}` → `201 {id, expires_at}` | Replaces your open request. `boxes` is empty for an automatic update request. |
-| `GET /vault/requests` | → `{requests: [{id, member_id, pubkey, address_box, auto, created_at}], mine: {id, status, envelope?}?}` | Each device gets only the box for its own key. `auto` = the requester has received the info before. |
-| `POST /vault/requests/{id}/envelope` | `{ephemeral, box}` → `204` | `409` once answered. Not allowed on your own request. |
-| `POST /vault/requests/{id}/decline` | → `204` | A flatmate taps *Decline* |
-| `DELETE /vault/requests/{id}` | → `204` | The requester, after fetching or to cancel |
-| `POST /vault/changed` | → `204` | Bumps `info_rev` |
+| `POST /vault/requests` | `{boxes: [{device_id, ephemeral, box}]}` → `201 {id, expires_at}` | From your registered device. `boxes` is empty for *Get latest*. |
+| `GET /vault/requests` | → `{requests: [{id, member_id, device_id, pubkey, box?, created_at}]}` | Each device gets only the box sealed to its own key |
+| `POST /vault/requests/{id}/decline` | → `204` | |
+| `DELETE /vault/requests/{id}` | → `204` | The requester cancels |
+| `POST /vault/envelopes` | `{request_id?, envelopes: [{device_id, ephemeral, box}]}` → `204` | Push or answer. With `request_id`, the request closes. |
+| `GET /vault/envelopes` | → `{envelopes: [{id, from_member_id, ephemeral, box, created_at}]}` | Only those for your device |
+| `DELETE /vault/envelopes/{id}` | → `204` | After opening |
 
-Polling uses the existing `GET /flat/changes` with a new scope `vault`. `info_rev` is part of the flat state. Removing a member or leaving the flat deletes their device keys.
+Polling uses the existing `GET /flat/changes` with a new scope `vault`. `code_rev` is part of the flat state. Removing a member or leaving the flat deletes their device keys on the server.
 
-Tables: `vault_devices(id, member_id, token_id, pubkey, created_at)` · `vault_requests(id, flat_id, member_id, pubkey, status, approver_id, ephemeral, box, created_at, expires_at)` · `vault_request_boxes(request_id, device_id, address_box)` · `flats.info_rev` · `members.info_received_at`.
+Tables: `flats.join_lookup` and `flats.code_rev` (replacing `code_hash` and `code_sealed`) · `vault_devices(id, member_id, token_id, pubkey, created_at)` · `vault_requests(id, flat_id, device_id, status, created_at, expires_at)` · `vault_request_boxes(request_id, device_id, ephemeral, box)` · `vault_envelopes(id, device_id, from_member_id, ephemeral, box, created_at, expires_at)`.
 
 ## Test vectors
 
-Produced by [`tools/vault_vectors.py`](tools/vault_vectors.py) (Python `cryptography`). The Dart code must reproduce every line. Values are hex unless stated otherwise. Fixed keys and nonces are for the vectors only; real runs use `Random.secure()`.
+Produced by [`tools/vault_vectors.py`](tools/vault_vectors.py) (Python `cryptography` and `argon2-cffi`). The Dart code must reproduce every line. Values are hex unless stated otherwise. The fixed keys, nonces and server secret are for the vectors only; real runs use `Random.secure()`.
 
 ```
-flat_id:             01M8Y52BQA6WRBME7GZNTKF1XN
-member_id:           01M8Z0NCXG8XADVWFDY524902P
-device_id:           01M8Z1DEV1CE00000000000000
-request_id:          01M90000000000000000000000
-typed address:       Bahnhofstr. 12a
-holder private h:    4142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f60
-holder public H:     64b101b1d0be5a8704bd078f9895001fc03e8e9f9522f188dd128d9846d48466
-requester private r: 0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20
-requester public R:  07a37cbc142093c8b755dc1b10e86cb426374ad16aa853ed0bdfc0b2b86d1c7c
-X25519(r, H):        26c2c17fdb82161cb21ad16e721315355b64d1763119b10bfc962530dc7cc163
-address key:         7f80a3bb405065dd305397c1b474bea722fa93efeec34f597ad3c56b5fbf8264
-address nonce:       6465666768696a6b6c6d6e6f
-address box:         6465666768696a6b6c6d6e6f35144ea54250da87a3541dab3c00ce9994f514fba397f941ac727066f957d5
-sender private e:    2122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f40
-sender public E:     5869aff450549732cbaaed5e5df9b30a6da31cb0e5742bad5ad4a1a768f1a67b
-X25519(e, R):        a84dc7c3c8f058b1b2dc4cd1e9b5dc0a7987f88b6a9564cde3391fc421159e77
-envelope key:        5ef34dc17bb7150cabf38db1e016214b17b6c0c2b6b1aebe88c2859f1e297d99
-payload (UTF-8):     {"format":"flatzhare-info","version":1,"address":"Bahnhofstr. 12a","entries":[]}
-envelope nonce:      c8c9cacbcccdcecfd0d1d2d3
-envelope box:        c8c9cacbcccdcecfd0d1d2d35095767e3ffc48c17e071cf34dcedc25ecc2ec4741ff74e4cb144fa75b013f5b397219e40b8685c6e2ebab7e33a28b72205490aa6acfb020f4bb4e093609f3844f0e3c397601e5eb60d6fe9b24d6edfd3bd7929c48093292bcf15a18193fbdb1
+typed code:           ' Tulip  Otter-maple CRANE '
+code:                 tulip-otter-maple-crane
+Argon2id seed:        7002b17804da80d86f4a44594873a4556b04c718eb0fd850f8ecdf1659c86d35
+join:                 940026df0220bace6da6677691985e27f8b8617c65d83b5be151c66663e4e852
+join (base64url):     lAAm3wIgus5tpmd2kZheJ_i4YXxl2Dtb4VHGZmPk6FI
+K:                    c9384d4b4da9fa127b07163e5e11e7a575f558bb4f21f799ddbf6242854cbcfd
+server secret:        c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7
+lookup:               a5fbb54337be291f547e2117faa7aca95e7cddb86f2765e62332a4191674b611
+flat_id:              01M8Y52BQA6WRBME7GZNTKF1XN
+requester member_id:  01M8Z0NCXG8XADVWFDY524902P
+holder device_id:     01M8Z1DEV1CE00000000000000
+new device_id:        01M8Z2DEV1CE00000000000000
+holder private h:     4142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f60
+holder public H:      64b101b1d0be5a8704bd078f9895001fc03e8e9f9522f188dd128d9846d48466
+new private d:        0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20
+new public D:         07a37cbc142093c8b755dc1b10e86cb426374ad16aa853ed0bdfc0b2b86d1c7c
+D fingerprint:        AAA8FFF7
+typed address:        Bahnhofstr. 12a
+address sender e:     2122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f40
+address sender E:     5869aff450549732cbaaed5e5df9b30a6da31cb0e5742bad5ad4a1a768f1a67b
+X25519(e, H):         b6ddcb217f2edb78fe01f0d967925f1e3fda132789e4566ddc2abcd3e2fd9526
+address key:          83fa3a02a78df01655fcceeded34aabf3184f9121a9ca548a0c5a92ccbac541c
+address box:          6465666768696a6b6c6d6e6fcc9f8a43c426ed3ec5f8f7e816c6d1928765f77064f2981e4f3393cafc24a4
+info sender e:        6162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f80
+info sender E:        244fe3b963e899dd295baffce248d3530f3a9a7479ba063002680ebfe7adad49
+X25519(e, D):         f14f39609e38389ffdbbd30e7f789ef10ba2d111f891063485de45fcb2700f58
+info key:             4153cb4cc49a60534ec3539e203e7032af86bf3fc3f1584911be7caf31e189eb
+payload (UTF-8):      {"format":"flatzhare-info","version":1,"address":"Bahnhofstr. 12a","code":"tulip-otter-maple-crane","devices":[{"pubkey":"B6N8vBQgk8i3VdwbEOhstCY3StFqqFPtC9/AsrhtHHw=","member_id":"01M8Z0NCXG8XADVWFDY524902P","removed":false}],"entries":[]}
+info box:             8c8d8e8f9091929394959697d8e3451438d52cb316d84738ae1ff269c9c3bb8311f1138cd5fc827dc693b6a77f2eb9fd2603d4d0976c801ffff40231aae2dafe245942581b3a16d2f19910f4b5aa719a7de63f647a76104ffb52ac6df50a7fe5708bb6cf870379aee38d42b57d7698b3d68c6ef0c77c609368d191ff3125911e891dc1728edcf257c3595583fb2f5b1a99b2b37753cd63a9b465049d3820a1682a8d80c316462373de807523c159a11077bed170f183ceeb0292ae9e4393f3c6718e7bb5e7620f6c822c5f4279a561225e24f876823ad3003d3a29e91c2e23d3647be05b5b9feed794a9e94152593b238ca8ae2e72024118897afdafe105199272baaccd1d8ccc21802f1846
 ```
