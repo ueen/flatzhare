@@ -4,10 +4,12 @@ Flutter client for Android, iOS and web. See the [architecture notes](../docs/AR
 
 ```sh
 flutter pub get
-flutter run -d chrome --dart-define-from-file=config/dev.json
+flutter run -d web-server --web-port 5080 --dart-define-from-file=config/dev.json   # then open http://127.0.0.1:5080
 flutter run --flavor dev --dart-define-from-file=config/dev-android.json   # Android emulator
 flutter test
 ```
+
+Open the web app in your own browser at a fixed address (`web-server`, port 5080): the browser keeps the flat in its storage, so a reload or the next `flutter run` finds it again. `-d chrome` starts a throwaway Chrome profile on a random port each time, which forgets the flat.
 
 | Flavor | Config | Android app id |
 |---|---|---|

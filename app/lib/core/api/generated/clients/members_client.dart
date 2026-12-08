@@ -40,8 +40,17 @@ abstract class MembersClient {
 
   /// Remove a member (or leave).
   ///
-  /// Removes a member from the flat and revokes their token. Any member may remove any other;.
-  /// removing yourself means leaving the flat. History (expenses, logs) keeps the member's name.
+  /// Removes a member from the flat and signs them out on all their devices. Any member may.
+  /// remove any other; removing yourself means leaving the flat. History (expenses, logs) keeps.
+  /// the member's name.
   @DELETE('/members/{memberId}')
   Future<void> removeMember({@Path('memberId') required String memberId});
+
+  /// Sign out this device.
+  ///
+  /// Revokes the caller's token and removes this device's flat info key. The member stays in.
+  /// the flat and their other devices stay signed in; they can sign in again with the.
+  /// invitation code by picking their name.
+  @DELETE('/session')
+  Future<void> signOut();
 }

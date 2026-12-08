@@ -14,7 +14,7 @@ Flutter app  ──HTTPS, Bearer member token──▶  PHP API (/v1)  ──PDO
 
 Cross-cutting rules (all in the contract's description):
 
-- **Auth:** no accounts. Creating or joining a flat returns a random 256-bit member token. The server stores only its SHA-256 hash; the device keeps it in secure storage.
+- **Auth:** no accounts. Creating or joining a flat returns a random 256-bit member token. The server stores only its SHA-256 hash; the device keeps it in secure storage. A member can be signed in on several devices, each with its own token (`member_tokens`): picking your own name in the invite signs another device in. `DELETE /v1/session` signs one device out; removing a member signs out all of theirs.
 - **Versioning:** everything is under `/v1`. Breaking changes go to `/v2`. The app sends `X-Flatzhare-App-Version`; below the server's minimum it gets `426 app_update_required`.
 - **Concurrency:** mutable rows have a `version`. Updates send `If-Match`; a stale version returns `409`, and the app refreshes.
 - **Errors:** `{ "error": { "code", "message", "field"? } }`.

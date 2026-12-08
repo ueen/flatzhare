@@ -22,6 +22,9 @@ abstract class Member with _$Member {
     /// False for a flatmate added by name who hasn't opened the invite yet.
     required bool joined,
 
+    /// How many devices are signed in as this member.
+    required int logins,
+
     /// When the member was added to the flat.
     @JsonKey(name: 'joined_at') required DateTime joinedAt,
     @JsonKey(name: 'updated_at') required DateTime updatedAt,

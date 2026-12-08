@@ -247,7 +247,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get leaveConfirmBody =>
-      'This device loses access. You can join again with the invitation code.';
+      'You leave the flat on all your devices. You can join again with the invitation code.';
 
   @override
   String get leaveConfirm => 'Leave';
@@ -971,8 +971,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get joinPickYourself => 'Pick your name, or Someone new.';
 
   @override
-  String get joinAlreadyJoined =>
-      'Someone already joined with that name. Pick again.';
+  String get joinMemberGone =>
+      'That flatmate is no longer in the flat. Pick again.';
 
   @override
   String get memberNotJoined => 'Hasn\'t joined yet';
@@ -1682,4 +1682,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fairActualLess => 'you did less than your share';
+
+  @override
+  String joinSignInHint(String name) {
+    return 'This device signs in as $name. You stay signed in on your other devices.';
+  }
+
+  @override
+  String get signOutAction => 'Sign out on this device';
+
+  @override
+  String get signOutHint => 'You stay in the flat and on your other devices.';
+
+  @override
+  String get signOutConfirmTitle => 'Sign out on this device?';
+
+  @override
+  String get signOutConfirmBody =>
+      'This device forgets the flat and its flat info. You stay in the flat and signed in on your other devices. To sign in here again, open the invitation and pick your name.';
+
+  @override
+  String get signOutConfirm => 'Sign out';
+
+  @override
+  String memberLogins(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Signed in on $count devices',
+      one: 'Signed in on 1 device',
+    );
+    return '$_temp0';
+  }
 }

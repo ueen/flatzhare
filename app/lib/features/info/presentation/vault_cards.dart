@@ -10,11 +10,12 @@ import '../application/vault_controller.dart';
 import '../application/vault_sync.dart';
 import '../domain/flat_info.dart';
 
-/// Whether the flat has someone else who opened the app: only they can send
-/// the flat info.
+/// Whether another device can send the flat info: a flatmate who opened the
+/// app, or this member signed in somewhere else too.
 bool hasJoinedFlatmates(WidgetRef ref) {
   final s = ref.watch(sessionControllerProvider).value;
-  return s != null && s.members.any((m) => m.id != s.meId && m.joined);
+  return s != null &&
+      s.members.any((m) => m.id == s.meId ? m.logins > 1 : m.joined);
 }
 
 /// Asks for the address and sends the request to the flatmates' devices.

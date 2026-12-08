@@ -95,6 +95,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (ok) await _do(() => _session.removeMember(member.id));
   }
 
+  Future<void> _signOut() async {
+    final l = AppLocalizations.of(context);
+    final ok = await confirm(
+      context,
+      title: l.signOutConfirmTitle,
+      body: l.signOutConfirmBody,
+      action: l.signOutConfirm,
+    );
+    // The router takes the user to the welcome screen once the session is gone.
+    if (ok) await _do(_session.signOut);
+  }
+
   Future<void> _leave() async {
     final l = AppLocalizations.of(context);
     final ok = await confirm(
@@ -200,6 +212,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const AddFlatmateLink(),
                 _Header(l.settingsDevice),
                 const DeviceSettings(),
+                ListTile(
+                  leading: const Icon(Icons.phonelink_erase_outlined),
+                  title: Text(l.signOutAction),
+                  subtitle: Text(l.signOutHint),
+                  onTap: _signOut,
+                ),
                 const SizedBox(height: 24),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -284,18 +302,21 @@ class _MemberTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final away = member.status == MemberStatus.away;
+    final status = switch ((member.joined, away)) {
+      (false, true) =>
+        '${l.memberNotJoined}, ${_lowerFirst(awayLabel(context, member))}',
+      (false, false) => l.memberNotJoined,
+      (true, true) => awayLabel(context, member),
+      (true, false) => null,
+    };
+    // Shown when someone uses the app on more than one device.
+    final logins = member.logins > 1 ? l.memberLogins(member.logins) : null;
+    final subtitle = [?status, ?logins].join('\n');
     return ListTile(
       onTap: onTap,
       leading: MemberAvatar(name: member.name, slot: slot),
       title: Text(isMe ? '${member.name} (${l.memberYou})' : member.name),
-      subtitle: switch ((member.joined, away)) {
-        (false, true) => Text(
-          '${l.memberNotJoined}, ${_lowerFirst(awayLabel(context, member))}',
-        ),
-        (false, false) => Text(l.memberNotJoined),
-        (true, true) => Text(awayLabel(context, member)),
-        (true, false) => null,
-      },
+      subtitle: subtitle.isEmpty ? null : Text(subtitle),
       trailing: onRemove == null
           ? const Icon(Icons.edit_outlined)
           : IconButton(

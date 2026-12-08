@@ -14,7 +14,7 @@ abstract class JoinFlatRequest with _$JoinFlatRequest {
   const factory JoinFlatRequest({
     required JoinString join,
 
-    /// Join as this flatmate (one of JoinPreview.open_members).
+    /// Join as this flatmate (one of JoinPreview.members).
     @JsonKey(name: 'member_id') String? memberId,
 
     /// Required without member_id.

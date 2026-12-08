@@ -247,7 +247,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get leaveConfirmBody =>
-      'Dieses Gerät verliert den Zugang. Mit dem Einladungscode kannst du wieder beitreten.';
+      'Du verlässt die WG auf all deinen Geräten. Mit dem Einladungscode kannst du wieder beitreten.';
 
   @override
   String get leaveConfirm => 'Verlassen';
@@ -975,8 +975,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get joinPickYourself => 'Wähl deinen Namen oder Jemand Neues.';
 
   @override
-  String get joinAlreadyJoined =>
-      'Mit diesem Namen ist schon jemand beigetreten. Wähl nochmal.';
+  String get joinMemberGone =>
+      'Diese Person ist nicht mehr in der WG. Wähl nochmal.';
 
   @override
   String get memberNotJoined => 'Noch nicht beigetreten';
@@ -1691,4 +1691,37 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get fairActualLess => 'du hast weniger als deinen Anteil gemacht';
+
+  @override
+  String joinSignInHint(String name) {
+    return 'Dieses Gerät meldet sich als $name an. Auf deinen anderen Geräten bleibst du angemeldet.';
+  }
+
+  @override
+  String get signOutAction => 'Auf diesem Gerät abmelden';
+
+  @override
+  String get signOutHint =>
+      'Du bleibst in der WG und auf deinen anderen Geräten angemeldet.';
+
+  @override
+  String get signOutConfirmTitle => 'Auf diesem Gerät abmelden?';
+
+  @override
+  String get signOutConfirmBody =>
+      'Dieses Gerät vergisst die WG und die WG-Infos. Du bleibst in der WG und auf deinen anderen Geräten angemeldet. Um dich hier wieder anzumelden, öffne die Einladung und wähl deinen Namen.';
+
+  @override
+  String get signOutConfirm => 'Abmelden';
+
+  @override
+  String memberLogins(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Auf $count Geräten angemeldet',
+      one: 'Auf 1 Gerät angemeldet',
+    );
+    return '$_temp0';
+  }
 }

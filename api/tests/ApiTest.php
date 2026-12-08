@@ -342,8 +342,10 @@ final class ApiTest extends TestCase
         self::assertMatches('JoinPreview', $preview, 200);
         self::assertIsArray($preview['body']);
         self::assertSame('Sunny Side', $preview['body']['flat_name']);
-        self::assertSame(['Jonas', 'Mia'], array_column($preview['body']['open_members'], 'name'));
-        $jonasId = $preview['body']['open_members'][0]['id'];
+        // Everyone, by name, with who already uses the app.
+        self::assertSame(['Anna' => true, 'Jonas' => false, 'Mia' => false], self::joinedByName($preview['body']['members']));
+        $ids = array_column($preview['body']['members'], 'id', 'name');
+        $jonasId = $ids['Jonas'];
 
         // Jonas claims his member: same id, now joined, signed in with the new token.
         $joined = self::call('POST', '/v1/flats/join', ['join' => $code, 'member_id' => $jonasId]);
@@ -355,14 +357,28 @@ final class ApiTest extends TestCase
         self::assertIsArray($me['body']);
         self::assertSame($jonasId, $me['body']['me_id']);
 
-        // He's no longer open, and nobody can take his place again.
+        // He's joined now; picking him again signs him in on a second device, and both stay signed in.
         $preview = self::call('POST', '/v1/flats/join/preview', ['join' => $code]);
         self::assertIsArray($preview['body']);
-        self::assertSame(['Mia'], array_column($preview['body']['open_members'], 'name'));
-        self::assertError(self::call('POST', '/v1/flats/join', ['join' => $code, 'member_id' => $jonasId]), 409, 'already_joined');
+        self::assertSame(['Anna' => true, 'Jonas' => true, 'Mia' => false], self::joinedByName($preview['body']['members']));
+        $laptop = self::call('POST', '/v1/flats/join', ['join' => $code, 'member_id' => $jonasId]);
+        self::assertMatches('Session', $laptop, 200);
+        self::assertIsArray($laptop['body']);
+        self::assertNotSame($joined['body']['token'], $laptop['body']['token']);
+        self::assertCount(3, $laptop['body']['state']['members']);
+        self::assertSame(
+            ['Anna' => 1, 'Jonas' => 2, 'Mia' => 0],
+            array_column($laptop['body']['state']['members'], 'logins', 'name'),
+        );
+        foreach ([$joined['body']['token'], $laptop['body']['token']] as $token) {
+            $flat = self::call('GET', '/v1/flat', null, $token);
+            self::assertSame(200, $flat['status']);
+            self::assertIsArray($flat['body']);
+            self::assertSame($jonasId, $flat['body']['me_id']);
+        }
 
         // Claiming can fix the name at the same time.
-        $mia = self::call('POST', '/v1/flats/join', ['join' => $code, 'member_id' => $preview['body']['open_members'][0]['id'], 'member_name' => 'Mia R.']);
+        $mia = self::call('POST', '/v1/flats/join', ['join' => $code, 'member_id' => $ids['Mia'], 'member_name' => 'Mia R.']);
         self::assertMatches('Session', $mia, 200);
         self::assertIsArray($mia['body']);
         self::assertSame(['Anna' => true, 'Jonas' => true, 'Mia R.' => true], self::joinedByName($mia['body']['state']['members']));
@@ -618,6 +634,33 @@ final class ApiTest extends TestCase
         self::assertError(self::call('GET', '/v1/flat', null, $owner['token']), 401, 'unauthorized');
     }
 
+    public function testSignOutKeepsTheMemberAndTheirOtherDevices(): void
+    {
+        $owner = self::createFlat();
+        $meId = (string) $owner['state']['me_id'];
+        // The same member on a laptop.
+        $laptop = self::call('POST', '/v1/flats/join', ['join' => $owner['join'], 'member_id' => $meId]);
+        self::assertMatches('Session', $laptop, 200);
+        self::assertIsArray($laptop['body']);
+        $laptopToken = (string) $laptop['body']['token'];
+
+        self::assertSame(204, self::call('DELETE', '/v1/session', null, $laptopToken)['status']);
+        self::assertError(self::call('GET', '/v1/flat', null, $laptopToken), 401, 'unauthorized');
+        $flat = self::call('GET', '/v1/flat', null, $owner['token']);
+        self::assertMatches('FlatState', $flat, 200);
+        self::assertIsArray($flat['body']);
+        self::assertSame([true], array_column($flat['body']['members'], 'joined'));
+        self::assertSame([1], array_column($flat['body']['members'], 'logins'));
+
+        // Removing a member signs out every device of theirs.
+        $jonas = self::join($owner['join'], 'Jonas');
+        $jonasPhone = self::call('POST', '/v1/flats/join', ['join' => $owner['join'], 'member_id' => $jonas['state']['me_id']]);
+        self::assertIsArray($jonasPhone['body']);
+        self::assertSame(204, self::call('DELETE', '/v1/members/' . $jonas['state']['me_id'], null, $owner['token'])['status']);
+        self::assertError(self::call('GET', '/v1/flat', null, $jonas['token']), 401, 'unauthorized');
+        self::assertError(self::call('GET', '/v1/flat', null, (string) $jonasPhone['body']['token']), 401, 'unauthorized');
+    }
+
     // ------------------------------------------------------------------ delete flat
 
     private static function rowsOf(string $table, string $flatId): int
@@ -724,7 +767,7 @@ final class ApiTest extends TestCase
     public function testServerStoresOnlyTokenHashes(): void
     {
         $owner = self::createFlat();
-        $stmt = self::pdo()->prepare('SELECT token_hash FROM members WHERE id = ?');
+        $stmt = self::pdo()->prepare('SELECT token_hash FROM member_tokens WHERE member_id = ?');
         $stmt->execute([$owner['state']['me_id']]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         self::assertIsArray($row);

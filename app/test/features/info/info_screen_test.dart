@@ -206,6 +206,35 @@ void main() {
       expect(vault.calls, contains('request Bahnhofstr. 12'));
     });
 
+    testWidgets('the button needs another device that can send it', (
+      tester,
+    ) async {
+      // Alone in the flat, signed in on one device: nobody could answer.
+      final alone = flatState(
+        members: [
+          member('me', 'Anna'),
+          member('jonas', 'Jonas', joined: false),
+        ],
+      );
+      when(() => repo.cachedState()).thenAnswer((_) async => alone);
+      when(() => repo.fetch()).thenAnswer((_) async => alone);
+      await openInfo(tester);
+      expect(find.text('Get the flat info from flatmates'), findsNothing);
+    });
+
+    testWidgets('own second device can send it', (tester) async {
+      final twoDevices = flatState(
+        members: [
+          member('me', 'Anna', logins: 2),
+          member('jonas', 'Jonas', joined: false),
+        ],
+      );
+      when(() => repo.cachedState()).thenAnswer((_) async => twoDevices);
+      when(() => repo.fetch()).thenAnswer((_) async => twoDevices);
+      await openInfo(tester);
+      expect(find.text('Get the flat info from flatmates'), findsOneWidget);
+    });
+
     testWidgets('no flatmate has the app yet: says so', (tester) async {
       final vault = FakeVaultController(const VaultView(), 0);
       await openInfo(tester, vault: () => vault);

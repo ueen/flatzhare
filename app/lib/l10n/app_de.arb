@@ -71,7 +71,7 @@
   "awayDialogBody": "Mit einem Enddatum bist du an diesem Tag automatisch wieder da.",
   "leaveAction": "WG verlassen",
   "leaveConfirmTitle": "Diese WG verlassen?",
-  "leaveConfirmBody": "Dieses Gerät verliert den Zugang. Mit dem Einladungscode kannst du wieder beitreten.",
+  "leaveConfirmBody": "Du verlässt die WG auf all deinen Geräten. Mit dem Einladungscode kannst du wieder beitreten.",
   "leaveConfirm": "Verlassen",
   "todosEmptyTitle": "Nichts zu tun",
   "todosEmptyBody": "Tippe auf +, um das erste To-do für die WG anzulegen.",
@@ -259,7 +259,7 @@
   "joinWhoAreYou": "Wer bist du?",
   "joinSomeoneNew": "Jemand Neues",
   "joinPickYourself": "Wähl deinen Namen oder Jemand Neues.",
-  "joinAlreadyJoined": "Mit diesem Namen ist schon jemand beigetreten. Wähl nochmal.",
+  "joinMemberGone": "Diese Person ist nicht mehr in der WG. Wähl nochmal.",
   "memberNotJoined": "Noch nicht beigetreten",
   "addFlatmate": "Mitbewohner hinzufügen",
   "splitTitle": "Wie geteilt wird",
@@ -446,5 +446,12 @@
   "fairGuessWrong": "Nicht ganz: {actual}",
   "fairActualMore": "du hast mehr als deinen Anteil gemacht",
   "fairActualFair": "du hast ungefähr deinen Anteil gemacht",
-  "fairActualLess": "du hast weniger als deinen Anteil gemacht"
+  "fairActualLess": "du hast weniger als deinen Anteil gemacht",
+  "joinSignInHint": "Dieses Gerät meldet sich als {name} an. Auf deinen anderen Geräten bleibst du angemeldet.",
+  "signOutAction": "Auf diesem Gerät abmelden",
+  "signOutHint": "Du bleibst in der WG und auf deinen anderen Geräten angemeldet.",
+  "signOutConfirmTitle": "Auf diesem Gerät abmelden?",
+  "signOutConfirmBody": "Dieses Gerät vergisst die WG und die WG-Infos. Du bleibst in der WG und auf deinen anderen Geräten angemeldet. Um dich hier wieder anzumelden, öffne die Einladung und wähl deinen Namen.",
+  "signOutConfirm": "Abmelden",
+  "memberLogins": "{count, plural, =1{Auf 1 Gerät angemeldet} other{Auf {count} Geräten angemeldet}}"
 }

@@ -15,8 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$JoinPreview {
 
-@JsonKey(name: 'flat_name') String get flatName;/// Flatmates added by name who haven't joined yet, by name.
-@JsonKey(name: 'open_members') List<OpenMember> get openMembers;
+@JsonKey(name: 'flat_name') String get flatName;/// The flat's members, by name.
+ List<JoinMember> get members;
 /// Create a copy of JoinPreview
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -29,16 +29,16 @@ $JoinPreviewCopyWith<JoinPreview> get copyWith => _$JoinPreviewCopyWithImpl<Join
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is JoinPreview&&(identical(other.flatName, flatName) || other.flatName == flatName)&&const DeepCollectionEquality().equals(other.openMembers, openMembers));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is JoinPreview&&(identical(other.flatName, flatName) || other.flatName == flatName)&&const DeepCollectionEquality().equals(other.members, members));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,flatName,const DeepCollectionEquality().hash(openMembers));
+int get hashCode => Object.hash(runtimeType,flatName,const DeepCollectionEquality().hash(members));
 
 @override
 String toString() {
-  return 'JoinPreview(flatName: $flatName, openMembers: $openMembers)';
+  return 'JoinPreview(flatName: $flatName, members: $members)';
 }
 
 
@@ -49,7 +49,7 @@ abstract mixin class $JoinPreviewCopyWith<$Res>  {
   factory $JoinPreviewCopyWith(JoinPreview value, $Res Function(JoinPreview) _then) = _$JoinPreviewCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'flat_name') String flatName,@JsonKey(name: 'open_members') List<OpenMember> openMembers
+@JsonKey(name: 'flat_name') String flatName, List<JoinMember> members
 });
 
 
@@ -66,11 +66,11 @@ class _$JoinPreviewCopyWithImpl<$Res>
 
 /// Create a copy of JoinPreview
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? flatName = null,Object? openMembers = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? flatName = null,Object? members = null,}) {
   return _then(_self.copyWith(
 flatName: null == flatName ? _self.flatName : flatName // ignore: cast_nullable_to_non_nullable
-as String,openMembers: null == openMembers ? _self.openMembers : openMembers // ignore: cast_nullable_to_non_nullable
-as List<OpenMember>,
+as String,members: null == members ? _self.members : members // ignore: cast_nullable_to_non_nullable
+as List<JoinMember>,
   ));
 }
 
@@ -155,10 +155,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'flat_name')  String flatName, @JsonKey(name: 'open_members')  List<OpenMember> openMembers)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'flat_name')  String flatName,  List<JoinMember> members)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _JoinPreview() when $default != null:
-return $default(_that.flatName,_that.openMembers);case _:
+return $default(_that.flatName,_that.members);case _:
   return orElse();
 
 }
@@ -176,10 +176,10 @@ return $default(_that.flatName,_that.openMembers);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'flat_name')  String flatName, @JsonKey(name: 'open_members')  List<OpenMember> openMembers)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'flat_name')  String flatName,  List<JoinMember> members)  $default,) {final _that = this;
 switch (_that) {
 case _JoinPreview():
-return $default(_that.flatName,_that.openMembers);case _:
+return $default(_that.flatName,_that.members);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -196,10 +196,10 @@ return $default(_that.flatName,_that.openMembers);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'flat_name')  String flatName, @JsonKey(name: 'open_members')  List<OpenMember> openMembers)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'flat_name')  String flatName,  List<JoinMember> members)?  $default,) {final _that = this;
 switch (_that) {
 case _JoinPreview() when $default != null:
-return $default(_that.flatName,_that.openMembers);case _:
+return $default(_that.flatName,_that.members);case _:
   return null;
 
 }
@@ -211,17 +211,17 @@ return $default(_that.flatName,_that.openMembers);case _:
 @JsonSerializable()
 
 class _JoinPreview implements JoinPreview {
-  const _JoinPreview({@JsonKey(name: 'flat_name') required this.flatName, @JsonKey(name: 'open_members') required final  List<OpenMember> openMembers}): _openMembers = openMembers;
+  const _JoinPreview({@JsonKey(name: 'flat_name') required this.flatName, required final  List<JoinMember> members}): _members = members;
   factory _JoinPreview.fromJson(Map<String, dynamic> json) => _$JoinPreviewFromJson(json);
 
 @override@JsonKey(name: 'flat_name') final  String flatName;
-/// Flatmates added by name who haven't joined yet, by name.
- final  List<OpenMember> _openMembers;
-/// Flatmates added by name who haven't joined yet, by name.
-@override@JsonKey(name: 'open_members') List<OpenMember> get openMembers {
-  if (_openMembers is EqualUnmodifiableListView) return _openMembers;
+/// The flat's members, by name.
+ final  List<JoinMember> _members;
+/// The flat's members, by name.
+@override List<JoinMember> get members {
+  if (_members is EqualUnmodifiableListView) return _members;
   // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_openMembers);
+  return EqualUnmodifiableListView(_members);
 }
 
 
@@ -238,16 +238,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _JoinPreview&&(identical(other.flatName, flatName) || other.flatName == flatName)&&const DeepCollectionEquality().equals(other._openMembers, _openMembers));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _JoinPreview&&(identical(other.flatName, flatName) || other.flatName == flatName)&&const DeepCollectionEquality().equals(other._members, _members));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,flatName,const DeepCollectionEquality().hash(_openMembers));
+int get hashCode => Object.hash(runtimeType,flatName,const DeepCollectionEquality().hash(_members));
 
 @override
 String toString() {
-  return 'JoinPreview(flatName: $flatName, openMembers: $openMembers)';
+  return 'JoinPreview(flatName: $flatName, members: $members)';
 }
 
 
@@ -258,7 +258,7 @@ abstract mixin class _$JoinPreviewCopyWith<$Res> implements $JoinPreviewCopyWith
   factory _$JoinPreviewCopyWith(_JoinPreview value, $Res Function(_JoinPreview) _then) = __$JoinPreviewCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'flat_name') String flatName,@JsonKey(name: 'open_members') List<OpenMember> openMembers
+@JsonKey(name: 'flat_name') String flatName, List<JoinMember> members
 });
 
 
@@ -275,11 +275,11 @@ class __$JoinPreviewCopyWithImpl<$Res>
 
 /// Create a copy of JoinPreview
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? flatName = null,Object? openMembers = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? flatName = null,Object? members = null,}) {
   return _then(_JoinPreview(
 flatName: null == flatName ? _self.flatName : flatName // ignore: cast_nullable_to_non_nullable
-as String,openMembers: null == openMembers ? _self._openMembers : openMembers // ignore: cast_nullable_to_non_nullable
-as List<OpenMember>,
+as String,members: null == members ? _self._members : members // ignore: cast_nullable_to_non_nullable
+as List<JoinMember>,
   ));
 }
 

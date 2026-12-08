@@ -527,7 +527,7 @@ abstract class AppLocalizations {
   /// No description provided for @leaveConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'This device loses access. You can join again with the invitation code.'**
+  /// **'You leave the flat on all your devices. You can join again with the invitation code.'**
   String get leaveConfirmBody;
 
   /// No description provided for @leaveConfirm.
@@ -1667,11 +1667,11 @@ abstract class AppLocalizations {
   /// **'Pick your name, or Someone new.'**
   String get joinPickYourself;
 
-  /// No description provided for @joinAlreadyJoined.
+  /// No description provided for @joinMemberGone.
   ///
   /// In en, this message translates to:
-  /// **'Someone already joined with that name. Pick again.'**
-  String get joinAlreadyJoined;
+  /// **'That flatmate is no longer in the flat. Pick again.'**
+  String get joinMemberGone;
 
   /// No description provided for @memberNotJoined.
   ///
@@ -2794,6 +2794,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'you did less than your share'**
   String get fairActualLess;
+
+  /// No description provided for @joinSignInHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This device signs in as {name}. You stay signed in on your other devices.'**
+  String joinSignInHint(String name);
+
+  /// No description provided for @signOutAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out on this device'**
+  String get signOutAction;
+
+  /// No description provided for @signOutHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You stay in the flat and on your other devices.'**
+  String get signOutHint;
+
+  /// No description provided for @signOutConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out on this device?'**
+  String get signOutConfirmTitle;
+
+  /// No description provided for @signOutConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This device forgets the flat and its flat info. You stay in the flat and signed in on your other devices. To sign in here again, open the invitation and pick your name.'**
+  String get signOutConfirmBody;
+
+  /// No description provided for @signOutConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get signOutConfirm;
+
+  /// No description provided for @memberLogins.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Signed in on 1 device} other{Signed in on {count} devices}}'**
+  String memberLogins(int count);
 }
 
 class _AppLocalizationsDelegate

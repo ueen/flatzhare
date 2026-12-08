@@ -125,8 +125,8 @@ void main() {
     (tester) async {
       when(() => repo.previewJoin('tulip-otter-mango-crane')).thenAnswer(
         (_) async => joinPreview('Sunny Side', [
-          const OpenMember(id: 'm2', name: 'Jonas'),
-          const OpenMember(id: 'm3', name: 'Mia'),
+          const JoinMember(id: 'm2', name: 'Jonas', joined: false),
+          const JoinMember(id: 'm3', name: 'Mia', joined: false),
         ]),
       );
       when(
@@ -167,22 +167,24 @@ void main() {
     },
   );
 
-  testWidgets('a name taken meanwhile asks to pick again', (tester) async {
-    var open = [
-      const OpenMember(id: 'm2', name: 'Jonas'),
-      const OpenMember(id: 'm3', name: 'Mia'),
+  testWidgets('a flatmate removed meanwhile asks to pick again', (
+    tester,
+  ) async {
+    var members = [
+      const JoinMember(id: 'm2', name: 'Jonas', joined: false),
+      const JoinMember(id: 'm3', name: 'Mia', joined: false),
     ];
     when(
       () => repo.previewJoin(any()),
-    ).thenAnswer((_) async => joinPreview('Sunny Side', open));
+    ).thenAnswer((_) async => joinPreview('Sunny Side', members));
     when(
       () => repo.join(
         code: any(named: 'code'),
         memberId: 'm3',
       ),
     ).thenAnswer((_) async {
-      open = [const OpenMember(id: 'm2', name: 'Jonas')];
-      throw const ApiException(ApiErrorKind.conflict, code: 'already_joined');
+      members = [const JoinMember(id: 'm2', name: 'Jonas', joined: false)];
+      throw const ApiException(ApiErrorKind.notFound, code: 'not_found');
     });
 
     await openJoin(tester);
@@ -198,11 +200,46 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Someone already joined with that name. Pick again.'),
+      find.text('That flatmate is no longer in the flat. Pick again.'),
       findsOneWidget,
     );
     expect(find.text('Mia'), findsNothing);
     expect(find.text('Jonas'), findsOneWidget);
+  });
+
+  testWidgets('picking a flatmate who joined signs this device in as them', (
+    tester,
+  ) async {
+    when(() => repo.previewJoin(any())).thenAnswer(
+      (_) async => joinPreview('Sunny Side', [
+        const JoinMember(id: 'm1', name: 'Anna', joined: true),
+        const JoinMember(id: 'm2', name: 'Jonas', joined: false),
+      ]),
+    );
+    when(
+      () => repo.join(code: 'tulip-otter-mango-crane', memberId: 'm1'),
+    ).thenAnswer((_) async => flatState());
+
+    await openJoin(tester);
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'tulip-otter-mango-crane',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Anna'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('This device signs in as Anna.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Join flat'));
+    await tester.pumpAndSettle();
+
+    verify(
+      () => repo.join(code: 'tulip-otter-mango-crane', memberId: 'm1'),
+    ).called(1);
+    expect(find.byType(NavigationBar), findsOneWidget);
   });
 
   testWidgets('someone new under an open name is pointed at that name', (
@@ -210,7 +247,7 @@ void main() {
   ) async {
     when(() => repo.previewJoin(any())).thenAnswer(
       (_) async => joinPreview('Sunny Side', [
-        const OpenMember(id: 'm2', name: 'Jonas'),
+        const JoinMember(id: 'm2', name: 'Jonas', joined: false),
       ]),
     );
 

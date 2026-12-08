@@ -195,7 +195,27 @@ void main() {
       expect(ids, ['me']);
     });
 
-    test('leave revokes this device and forgets the flat', () async {
+    test('sign out keeps the member and forgets the flat here', () async {
+      final c = await signedIn();
+      when(() => repo.signOut()).thenAnswer((_) async {});
+      await c.read(sessionControllerProvider.notifier).signOut();
+      expect(c.read(sessionControllerProvider).value, isNull);
+      verify(() => repo.signOut()).called(1);
+      verifyNever(() => repo.removeMember(any()));
+      verify(() => repo.forget()).called(1);
+    });
+
+    test('sign out of an expired session still forgets the flat', () async {
+      final c = await signedIn();
+      when(
+        () => repo.signOut(),
+      ).thenThrow(const ApiException(ApiErrorKind.unauthorized));
+      await c.read(sessionControllerProvider.notifier).signOut();
+      expect(c.read(sessionControllerProvider).value, isNull);
+      verify(() => repo.forget()).called(1);
+    });
+
+    test('leave removes the member and forgets the flat', () async {
       final c = await signedIn();
       when(() => repo.removeMember('me')).thenAnswer((_) async {});
       await c.read(sessionControllerProvider.notifier).leave();

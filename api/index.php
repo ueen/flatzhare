@@ -747,6 +747,24 @@ function migrations(Config $config): array
                 deleted_at VARCHAR(20) NOT NULL
             ) {opts}',
         ],
+        16 => [
+            // A member can be signed in on several devices (phone, laptop, web): each device has
+            // its own token. members.token_hash is no longer used for signing in; it keeps a hash
+            // nobody holds (the column and its unique index stay so older rows needn't change).
+            'CREATE TABLE member_tokens (
+                token_hash CHAR(64) NOT NULL PRIMARY KEY,
+                member_id VARCHAR(26) NOT NULL,
+                flat_id VARCHAR(26) NOT NULL,
+                created_at VARCHAR(20) NOT NULL,
+                FOREIGN KEY (member_id) REFERENCES members (id),
+                FOREIGN KEY (flat_id) REFERENCES flats (id)
+            ) {opts}',
+            'CREATE INDEX member_tokens_member ON member_tokens (member_id)',
+            'CREATE INDEX member_tokens_flat ON member_tokens (flat_id)',
+            'INSERT INTO member_tokens (token_hash, member_id, flat_id, created_at)
+             SELECT token_hash, id, flat_id, claimed_at FROM members
+             WHERE claimed_at IS NOT NULL AND removed_at IS NULL',
+        ],
     ];
 }
 
@@ -957,7 +975,8 @@ final class Ctx
             throw new ApiError(401, 'unauthorized', 'Missing member token.');
         }
         $row = $this->db->one(
-            'SELECT * FROM members WHERE token_hash = ? AND removed_at IS NULL',
+            'SELECT m.* FROM member_tokens t JOIN members m ON m.id = t.member_id
+             WHERE t.token_hash = ? AND m.removed_at IS NULL',
             [token_hash($m[1])],
         );
         if ($row === null) {
@@ -1102,11 +1121,15 @@ function member_json(array $row): array
         'away_from' => $row['away_from'] === null ? null : as_string($row['away_from']),
         'away_until' => $row['away_until'] === null ? null : as_string($row['away_until']),
         'joined' => ($row['claimed_at'] ?? null) !== null,
+        'logins' => as_int($row['logins'] ?? 0),
         'joined_at' => as_string($row['joined_at']),
         'updated_at' => as_string($row['updated_at']),
         'version' => as_int($row['version']),
     ];
 }
+
+/** Selects members with `logins`, the number of devices signed in as each. */
+const MEMBER_SELECT = 'SELECT m.*, (SELECT COUNT(*) FROM member_tokens t WHERE t.member_id = m.id) AS logins FROM members m';
 
 /** Active members a flat may have; keeps a leaked code from filling a flat with junk. */
 const MAX_MEMBERS = 30;
@@ -1133,6 +1156,15 @@ function insert_unclaimed_member(Db $db, string $flatId, string $name, string $n
     );
 
     return $id;
+}
+
+/** Signs a member in on one more device: [token] becomes one of their logins. */
+function add_member_token(Db $db, string $flatId, string $memberId, string $token, string $now): void
+{
+    $db->run(
+        'INSERT INTO member_tokens (token_hash, member_id, flat_id, created_at) VALUES (?, ?, ?, ?)',
+        [token_hash($token), $memberId, $flatId, $now],
+    );
 }
 
 /**
@@ -1219,7 +1251,7 @@ function flat_state(Ctx $ctx, string $flatId, string $meId): array
 {
     $db = $ctx->db;
     expire_away($ctx, $flatId);
-    $members = $db->all('SELECT * FROM members WHERE flat_id = ? AND removed_at IS NULL ORDER BY joined_at, id', [$flatId]);
+    $members = $db->all(MEMBER_SELECT . ' WHERE m.flat_id = ? AND m.removed_at IS NULL ORDER BY m.joined_at, m.id', [$flatId]);
     $flat = $db->one('SELECT * FROM flats WHERE id = ?', [$flatId]);
     if ($flat === null) {
         throw new ApiError(404, 'not_found', 'Flat not found.');
@@ -1303,8 +1335,9 @@ function create_flat(Ctx $ctx): Response
         );
         $db->run(
             'INSERT INTO members (id, flat_id, name, token_hash, joined_at, claimed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [$memberId, $flatId, $memberName, token_hash($token), $now, $now, $now],
+            [$memberId, $flatId, $memberName, token_hash(new_token()), $now, $now, $now],
         );
+        add_member_token($db, $flatId, $memberId, $token, $now);
         audit($db, $flatId, $memberId, 'flat.create', 'flat', $flatId, ['name' => $flatName]);
         foreach ($flatmates as $name) {
             $id = insert_unclaimed_member($db, $flatId, $name, $now);
@@ -1348,28 +1381,32 @@ function flat_for_join(Ctx $ctx, array $body, string $limitKey): array
 }
 
 /**
- * What a new device sees before joining: the flat's name and the flatmates who were added by
- * name but haven't joined yet, so the newcomer can pick themselves. The code alone lets anyone
- * join, so these names are no more exposed than the flat itself.
+ * What a new device sees before joining: the flat's name and its flatmates, so the newcomer can
+ * pick themselves (also someone who already uses the app on another device). The code alone
+ * lets anyone join, so these names are no more exposed than the flat itself.
  */
 function join_preview(Ctx $ctx): Response
 {
     $flat = flat_for_join($ctx, $ctx->req->json(), 'preview-ip');
-    $open = $ctx->db->all(
-        'SELECT id, name FROM members WHERE flat_id = ? AND removed_at IS NULL AND claimed_at IS NULL ORDER BY name, id',
+    $members = $ctx->db->all(
+        'SELECT id, name, claimed_at FROM members WHERE flat_id = ? AND removed_at IS NULL ORDER BY name, id',
         [$flat['id']],
     );
 
     return new Response(200, [
         'flat_name' => as_string($flat['name']),
-        'open_members' => array_map(static fn(array $m): array => ['id' => as_string($m['id']), 'name' => as_string($m['name'])], $open),
+        'members' => array_map(static fn(array $m): array => [
+            'id' => as_string($m['id']),
+            'name' => as_string($m['name']),
+            'joined' => $m['claimed_at'] !== null,
+        ], $members),
     ]);
 }
 
 /**
- * Joins under a new name (`member_name`) or as a flatmate who was added by name and hasn't
- * joined yet (`member_id`, from join_preview). Claiming keeps that member's history, shares and
- * cleaning tasks; a member that already joined can't be claimed again.
+ * Joins under a new name (`member_name`) or as a flatmate from join_preview (`member_id`).
+ * Picking a flatmate keeps their history, shares and cleaning tasks; one who already joined is
+ * then signed in on this device too (their other devices stay signed in).
  */
 function join_flat(Ctx $ctx): Response
 {
@@ -1401,16 +1438,17 @@ function join_flat(Ctx $ctx): Response
             if ($memberName !== null) {
                 check_name_free($db, $flatId, $memberName, 'member_name', $claimId);
             }
-            $claimed = $db->run(
-                'UPDATE members SET name = ?, token_hash = ?, claimed_at = ?, updated_at = ?, version = version + 1
-                 WHERE id = ? AND claimed_at IS NULL',
-                [$name, token_hash($token), $now, $now, $claimId],
-            );
-            if ($claimed === 0) {
-                throw new ApiError(409, 'already_joined', 'This flatmate already joined on another device.');
+            $first = $target['claimed_at'] === null;
+            if ($first || $name !== $target['name']) {
+                $db->run(
+                    'UPDATE members SET name = ?, claimed_at = COALESCE(claimed_at, ?), updated_at = ?, version = version + 1
+                     WHERE id = ?',
+                    [$name, $now, $now, $claimId],
+                );
+                touch($db, $flatId, 'flat');
             }
-            audit($db, $flatId, $claimId, 'member.claim', 'member', $claimId, ['name' => $name]);
-            touch($db, $flatId, 'flat');
+            add_member_token($db, $flatId, $claimId, $token, $now);
+            audit($db, $flatId, $claimId, $first ? 'member.claim' : 'member.sign_in', 'member', $claimId, ['name' => $name]);
 
             return $claimId;
         }
@@ -1419,8 +1457,9 @@ function join_flat(Ctx $ctx): Response
         $id = ulid();
         $db->run(
             'INSERT INTO members (id, flat_id, name, token_hash, joined_at, claimed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [$id, $flatId, $memberName, token_hash($token), $now, $now, $now],
+            [$id, $flatId, $memberName, token_hash(new_token()), $now, $now, $now],
         );
+        add_member_token($db, $flatId, $id, $token, $now);
         audit($db, $flatId, $id, 'member.join', 'member', $id, ['name' => $memberName]);
         touch($db, $flatId, 'flat');
 
@@ -1449,7 +1488,7 @@ function add_member(Ctx $ctx): Response
         return $id;
     });
     refresh_cleaning($ctx, $flatId);
-    $row = $ctx->db->one('SELECT * FROM members WHERE id = ?', [$id]);
+    $row = $ctx->db->one(MEMBER_SELECT . ' WHERE m.id = ?', [$id]);
     if ($row === null) {
         throw new ApiError(404, 'not_found', 'Member not found.');
     }
@@ -1616,8 +1655,12 @@ function delete_flat(Ctx $ctx): Response
         }
         $now = now_iso();
         $db->run('DELETE FROM flat_tombstones WHERE deleted_at < ?', [gmdate('Y-m-d\TH:i:s\Z', time() - TOMBSTONE_TTL_SECONDS)]);
-        foreach ($db->all('SELECT token_hash FROM members WHERE flat_id = ? AND removed_at IS NULL', [$flatId]) as $m) {
-            $db->run('INSERT INTO flat_tombstones (token_hash, deleted_at) VALUES (?, ?)', [$m['token_hash'], $now]);
+        foreach ($db->all(
+            'SELECT t.token_hash FROM member_tokens t JOIN members m ON m.id = t.member_id
+             WHERE t.flat_id = ? AND m.removed_at IS NULL',
+            [$flatId],
+        ) as $t) {
+            $db->run('INSERT INTO flat_tombstones (token_hash, deleted_at) VALUES (?, ?)', [$t['token_hash'], $now]);
         }
         foreach ($db->all('SELECT id FROM vault_devices WHERE flat_id = ?', [$flatId]) as $d) {
             delete_vault_device($db, as_string($d['id']));
@@ -1630,7 +1673,7 @@ function delete_flat(Ctx $ctx): Response
         foreach ([
             'tally_marks', 'tallies', 'cleaning_completions', 'cleaning_tasks', 'cleaning_plans',
             'settlements', 'expenses', 'fixed_costs', 'fixed_splits', 'todos', 'flat_scopes',
-            'audit_log', 'members',
+            'audit_log', 'member_tokens', 'members',
         ] as $table) {
             $db->run("DELETE FROM $table WHERE flat_id = ?", [$flatId]);
         }
@@ -1698,7 +1741,7 @@ function update_member(Ctx $ctx, array $params): Response
     });
     // Away now or on a due date: their rotation tasks go to someone who is home.
     refresh_cleaning($ctx, $ctx->flatId());
-    $row = $ctx->db->one('SELECT * FROM members WHERE id = ?', [$targetId]) ?? $target;
+    $row = $ctx->db->one(MEMBER_SELECT . ' WHERE m.id = ?', [$targetId]) ?? $target;
 
     return new Response(200, member_json($row));
 }
@@ -1719,6 +1762,8 @@ function remove_member(Ctx $ctx, array $params): Response
         $db = $ctx->db;
         $now = now_iso();
         $db->run('UPDATE members SET removed_at = ?, updated_at = ?, version = version + 1 WHERE id = ?', [$now, $now, $targetId]);
+        // Signed out on all their devices.
+        $db->run('DELETE FROM member_tokens WHERE member_id = ?', [$targetId]);
         // Their to-dos stay, without the link to them.
         $todos = 0;
         foreach (['created_by', 'done_by'] as $column) {
@@ -1747,6 +1792,26 @@ function remove_member(Ctx $ctx, array $params): Response
     });
     // Their rotation tasks go to someone else; what they did stays in the history.
     refresh_cleaning($ctx, $flatId);
+
+    return new Response(204);
+}
+
+/** Signs this device out: its token and its flat info key go, the member stays in the flat. */
+function sign_out(Ctx $ctx): Response
+{
+    $flatId = $ctx->flatId();
+    $memberId = $ctx->memberId();
+    $hash = caller_token_hash($ctx);
+    $ctx->db->tx(static function () use ($ctx, $flatId, $memberId, $hash): void {
+        $db = $ctx->db;
+        $own = own_device($ctx);
+        if ($own !== null) {
+            delete_vault_device($db, as_string($own['id']));
+            touch($db, $flatId, 'vault');
+        }
+        $db->run('DELETE FROM member_tokens WHERE token_hash = ?', [$hash]);
+        audit($db, $flatId, $memberId, 'member.sign_out', 'member', $memberId);
+    });
 
     return new Response(204);
 }
@@ -4709,6 +4774,7 @@ function routes(): array
         ['POST', '#^/v1/members$#', add_member(...), true],
         ['PATCH', '#^/v1/members/(?<memberId>[0-9A-Za-z]{26})$#', update_member(...), true],
         ['DELETE', '#^/v1/members/(?<memberId>[0-9A-Za-z]{26})$#', remove_member(...), true],
+        ['DELETE', '#^/v1/session$#', sign_out(...), true],
         ['GET', '#^/v1/flat/changes$#', get_changes(...), true],
         ['GET', '#^/v1/todos$#', list_todos(...), true],
         ['POST', '#^/v1/todos$#', create_todo(...), true],

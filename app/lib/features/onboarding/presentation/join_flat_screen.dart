@@ -15,8 +15,9 @@ import '../../flat/domain/member_names.dart';
 import 'onboarding_form.dart';
 
 /// Join with the invitation code. As soon as the code is complete, the screen
-/// looks up the flat and offers the flatmates who were added by name but
-/// haven't joined yet ("Who are you?"), plus "Someone new".
+/// looks up the flat and offers its flatmates ("Who are you?"), plus "Someone
+/// new". Picking a flatmate who already joined signs this device in as them
+/// too, so one person can use the app on several devices.
 class JoinFlatScreen extends ConsumerStatefulWidget {
   const JoinFlatScreen({super.key, this.initialCode});
 
@@ -74,10 +75,10 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
 
   String? get _normalizedCode => FlatCodeFormat.tryNormalize(_code.text);
 
-  List<OpenMember> get _open => _preview?.openMembers ?? const [];
+  List<JoinMember> get _members => _preview?.members ?? const [];
 
   /// The name field shows when there's nobody to pick or "Someone new" is picked.
-  bool get _asNew => _open.isEmpty || _choice == _newMember;
+  bool get _asNew => _members.isEmpty || _choice == _newMember;
 
   void _codeChanged() {
     final code = _normalizedCode;
@@ -110,7 +111,7 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
         setState(() {
           _preview = preview;
           _previewCode = code;
-          if (!{..._open.map((m) => m.id), _newMember}.contains(_choice)) {
+          if (!{..._members.map((m) => m.id), _newMember}.contains(_choice)) {
             _choice = null;
           }
         });
@@ -149,12 +150,12 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
         // Typed and submitted before the lookup ran: look first, so nobody
         // skips past their own name.
         if (!await _loadPreview(code)) return;
-        if (_open.isNotEmpty) {
+        if (_members.isNotEmpty) {
           setState(() => _choiceError = l.joinPickYourself);
           return;
         }
       }
-      if (_choice == null && _open.isNotEmpty) {
+      if (_choice == null && _members.isNotEmpty) {
         setState(() => _choiceError = l.joinPickYourself);
         return;
       }
@@ -176,12 +177,11 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
         // Added by name after the lookup: show them so they can pick it.
         await _loadPreview(code);
         if (mounted) _form.currentState!.validate();
-      } else if (error.code == 'already_joined' ||
-          error.kind == ApiErrorKind.notFound) {
-        // Someone took that place meanwhile (or it was removed): pick again.
+      } else if (error.kind == ApiErrorKind.notFound) {
+        // That flatmate was removed meanwhile: pick again.
         setState(() {
           _choice = null;
-          _choiceError = l.joinAlreadyJoined;
+          _choiceError = l.joinMemberGone;
         });
         await _loadPreview(code);
       } else {
@@ -197,10 +197,10 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
     }
   }
 
-  /// Joining as someone new under the name of a flatmate who was added but
-  /// hasn't joined: that's probably them, so point at their chip.
+  /// Joining as someone new under a flatmate's name: that's probably them,
+  /// so point at their chip.
   String? _validateName(AppLocalizations l, String value) =>
-      nameTaken(_open.map((m) => m.name), value)
+      nameTaken(_members.map((m) => m.name), value)
       ? l.nameUnclaimed(value.trim())
       : null;
 
@@ -266,9 +266,9 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
             l.joinFlatName(preview.flatName),
             style: theme.textTheme.titleMedium,
           ),
-        if (_open.isNotEmpty)
+        if (_members.isNotEmpty)
           _WhoAreYou(
-            open: _open,
+            members: _members,
             choice: _choice,
             error: _choiceError,
             onChoose: (id) => setState(() {
@@ -279,7 +279,7 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
         if (_asNew)
           TextFormField(
             controller: _memberName,
-            autofocus: hasCode && _open.isEmpty,
+            autofocus: hasCode && _members.isEmpty,
             maxLength: 40,
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.done,
@@ -304,13 +304,13 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
 
 class _WhoAreYou extends StatelessWidget {
   const _WhoAreYou({
-    required this.open,
+    required this.members,
     required this.choice,
     required this.error,
     required this.onChoose,
   });
 
-  final List<OpenMember> open;
+  final List<JoinMember> members;
   final String? choice;
   final String? error;
   final ValueChanged<String> onChoose;
@@ -320,6 +320,7 @@ class _WhoAreYou extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final error = this.error;
+    final picked = members.where((m) => m.id == choice).firstOrNull;
     Widget chip(String id, String label, {IconData? icon}) => ChoiceChip(
       label: Text(label),
       avatar: icon == null ? null : Icon(icon, size: 18),
@@ -335,10 +336,19 @@ class _WhoAreYou extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final m in open) chip(m.id, m.name),
+            for (final m in members) chip(m.id, m.name),
             chip(_newMember, l.joinSomeoneNew, icon: Icons.person_add_alt),
           ],
         ),
+        if (picked != null && picked.joined) ...[
+          const SizedBox(height: 8),
+          Text(
+            l.joinSignInHint(picked.name),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
         if (error != null) ...[
           const SizedBox(height: 8),
           Text(

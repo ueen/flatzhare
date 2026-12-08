@@ -16,7 +16,7 @@ To-dos, cleaning plan, money and a shared vault for a flat share. No accounts: a
 cd api && php -S 127.0.0.1:8080 index.php
 
 # App (another terminal)
-cd app && flutter run -d chrome --dart-define-from-file=config/dev.json
+cd app && flutter run -d web-server --web-port 5080 --dart-define-from-file=config/dev.json   # open http://127.0.0.1:5080
 # Android emulator: --flavor dev --dart-define-from-file=config/dev-android.json
 ```
 

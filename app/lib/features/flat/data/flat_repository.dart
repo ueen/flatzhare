@@ -158,6 +158,10 @@ class FlatRepository {
   Future<void> removeMember(String memberId) =>
       _guard(() => _api.members.removeMember(memberId: memberId));
 
+  /// Signs this device out; the member stays in the flat and on their other
+  /// devices.
+  Future<void> signOut() => _guard(() => _api.members.signOut());
+
   /// Deletes the flat for everyone (alone, or confirming a flatmate's request).
   Future<void> deleteFlat() => _guard(() => _api.flat.deleteFlat());
 

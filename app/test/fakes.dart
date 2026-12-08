@@ -176,18 +176,24 @@ class FakeVaultController extends VaultController {
 
 final _t = DateTime.utc(2026, 11, 27);
 
-Member member(String id, String name, {int version = 1, bool joined = true}) =>
-    Member(
-      id: id,
-      name: name,
-      status: MemberStatus.present,
-      awayFrom: null,
-      awayUntil: null,
-      joined: joined,
-      joinedAt: _t,
-      updatedAt: _t,
-      version: version,
-    );
+Member member(
+  String id,
+  String name, {
+  int version = 1,
+  bool joined = true,
+  int? logins,
+}) => Member(
+  id: id,
+  name: name,
+  status: MemberStatus.present,
+  awayFrom: null,
+  awayUntil: null,
+  joined: joined,
+  logins: logins ?? (joined ? 1 : 0),
+  joinedAt: _t,
+  updatedAt: _t,
+  version: version,
+);
 
 /// Skips Argon2id: `join` is just `join:<code>`.
 InviteKeyDeriver fastDeriver() => InviteKeyDeriver(
@@ -214,8 +220,10 @@ FlatState flatState({
   members: members ?? [member('me', 'Anna'), member('jonas', 'Jonas')],
 );
 
-JoinPreview joinPreview(String flatName, [List<OpenMember> open = const []]) =>
-    JoinPreview(flatName: flatName, openMembers: open);
+JoinPreview joinPreview(
+  String flatName, [
+  List<JoinMember> members = const [],
+]) => JoinPreview(flatName: flatName, members: members);
 
 Todo todo(
   String id,

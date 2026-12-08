@@ -119,8 +119,8 @@ paths:
       operationId: previewJoin
       summary: The flat behind a code, before joining
       description: |
-        The flat's name and the flatmates who were added by name but haven't joined yet, so the
-        newcomer can pick themselves. Rate-limited per IP.
+        The flat's name and its flatmates, so the newcomer can pick themselves (also someone who
+        already uses the app on another device and signs in here too). Rate-limited per IP.
       security: []
       requestBody:
         required: true
@@ -151,9 +151,10 @@ paths:
       summary: Join a flat with its invitation code
       description: |
         Joins the flat whose invitation code gives `join` (derived on the device), either as a new
-        member (`member_name`) or as a flatmate who was added by name and hasn't joined yet
-        (`member_id` from previewJoin; `member_name` then optionally renames them). Claiming a
-        member that already joined answers 409 `already_joined`. Rate-limited per IP and per flat.
+        member (`member_name`) or as a flatmate from previewJoin (`member_id`; `member_name` then
+        optionally renames them). Picking a flatmate who already joined signs them in on this
+        device too: a member can use several devices, each with its own token. Rate-limited per IP
+        and per flat.
       security: []
       requestBody:
         required: true
@@ -172,7 +173,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: |
-            The flatmate already joined (`already_joined`), the flat is full (`flat_full`), a
+            The flat is full (`flat_full`), a
             current member already has `member_name` (`name_taken`), or a flatmate who hasn't
             joined yet has it (`name_unclaimed`: if that's the caller, they claim that member).
           content:
@@ -418,8 +419,9 @@ paths:
       operationId: removeMember
       summary: Remove a member (or leave)
       description: |
-        Removes a member from the flat and revokes their token. Any member may remove any other;
-        removing yourself means leaving the flat. History (expenses, logs) keeps the member's name.
+        Removes a member from the flat and signs them out on all their devices. Any member may
+        remove any other; removing yourself means leaving the flat. History (expenses, logs) keeps
+        the member's name.
       parameters:
         - name: memberId
           in: path
@@ -433,6 +435,23 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /session:
+    delete:
+      tags: [members]
+      operationId: signOut
+      summary: Sign out this device
+      description: |
+        Revokes the caller's token and removes this device's flat info key. The member stays in
+        the flat and their other devices stay signed in; they can sign in again with the
+        invitation code by picking their name.
+      responses:
+        '204':
+          description: Signed out.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '426':
           $ref: '#/components/responses/UpdateRequired'
 
@@ -1680,7 +1699,7 @@ components:
 
     Member:
       type: object
-      required: [id, name, status, away_from, away_until, joined, joined_at, updated_at, version]
+      required: [id, name, status, away_from, away_until, joined, logins, joined_at, updated_at, version]
       properties:
         id:
           type: string
@@ -1695,6 +1714,10 @@ components:
         joined:
           type: boolean
           description: False for a flatmate added by name who hasn't opened the invite yet.
+        logins:
+          type: integer
+          minimum: 0
+          description: How many devices are signed in as this member.
         joined_at:
           description: When the member was added to the flat.
           type: string
@@ -1793,7 +1816,7 @@ components:
           $ref: '#/components/schemas/JoinString'
         member_id:
           type: string
-          description: Join as this flatmate (one of JoinPreview.open_members).
+          description: Join as this flatmate (one of JoinPreview.members).
         member_name:
           type: string
           minLength: 1
@@ -1809,24 +1832,27 @@ components:
 
     JoinPreview:
       type: object
-      required: [flat_name, open_members]
+      required: [flat_name, members]
       properties:
         flat_name:
           type: string
-        open_members:
+        members:
           type: array
-          description: Flatmates added by name who haven't joined yet, by name.
+          description: The flat's members, by name.
           items:
-            $ref: '#/components/schemas/OpenMember'
+            $ref: '#/components/schemas/JoinMember'
 
-    OpenMember:
+    JoinMember:
       type: object
-      required: [id, name]
+      required: [id, name, joined]
       properties:
         id:
           type: string
         name:
           type: string
+        joined:
+          type: boolean
+          description: Already uses the app on a device (false = added by name only).
 
     AddMemberRequest:
       type: object

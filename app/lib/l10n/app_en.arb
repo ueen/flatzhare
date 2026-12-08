@@ -126,7 +126,7 @@
   "awayDialogBody": "With an end date, you're back automatically on that day.",
   "leaveAction": "Leave flat",
   "leaveConfirmTitle": "Leave this flat?",
-  "leaveConfirmBody": "This device loses access. You can join again with the invitation code.",
+  "leaveConfirmBody": "You leave the flat on all your devices. You can join again with the invitation code.",
   "leaveConfirm": "Leave",
   "todosEmptyTitle": "Nothing to do",
   "todosEmptyBody": "Tap + to add the first to-do for the flat.",
@@ -744,7 +744,7 @@
   "joinWhoAreYou": "Who are you?",
   "joinSomeoneNew": "Someone new",
   "joinPickYourself": "Pick your name, or Someone new.",
-  "joinAlreadyJoined": "Someone already joined with that name. Pick again.",
+  "joinMemberGone": "That flatmate is no longer in the flat. Pick again.",
   "memberNotJoined": "Hasn't joined yet",
   "addFlatmate": "Add flatmate",
   "splitTitle": "How it's split",
@@ -1245,5 +1245,26 @@
   },
   "fairActualMore": "you did more than your share",
   "fairActualFair": "you did about your fair share",
-  "fairActualLess": "you did less than your share"
+  "fairActualLess": "you did less than your share",
+  "joinSignInHint": "This device signs in as {name}. You stay signed in on your other devices.",
+  "@joinSignInHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "signOutAction": "Sign out on this device",
+  "signOutHint": "You stay in the flat and on your other devices.",
+  "signOutConfirmTitle": "Sign out on this device?",
+  "signOutConfirmBody": "This device forgets the flat and its flat info. You stay in the flat and signed in on your other devices. To sign in here again, open the invitation and pick your name.",
+  "signOutConfirm": "Sign out",
+  "memberLogins": "{count, plural, =1{Signed in on 1 device} other{Signed in on {count} devices}}",
+  "@memberLogins": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

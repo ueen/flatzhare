@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$JoinFlatRequest {
 
- JoinString get join;/// Join as this flatmate (one of JoinPreview.open_members).
+ JoinString get join;/// Join as this flatmate (one of JoinPreview.members).
 @JsonKey(name: 'member_id') String? get memberId;/// Required without member_id.
 @JsonKey(name: 'member_name') String? get memberName;
 /// Create a copy of JoinFlatRequest
@@ -217,7 +217,7 @@ class _JoinFlatRequest implements JoinFlatRequest {
   factory _JoinFlatRequest.fromJson(Map<String, dynamic> json) => _$JoinFlatRequestFromJson(json);
 
 @override final  JoinString join;
-/// Join as this flatmate (one of JoinPreview.open_members).
+/// Join as this flatmate (one of JoinPreview.members).
 @override@JsonKey(name: 'member_id') final  String? memberId;
 /// Required without member_id.
 @override@JsonKey(name: 'member_name') final  String? memberName;

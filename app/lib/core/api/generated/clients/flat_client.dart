@@ -35,17 +35,18 @@ abstract class FlatClient {
 
   /// The flat behind a code, before joining.
   ///
-  /// The flat's name and the flatmates who were added by name but haven't joined yet, so the.
-  /// newcomer can pick themselves. Rate-limited per IP.
+  /// The flat's name and its flatmates, so the newcomer can pick themselves (also someone who.
+  /// already uses the app on another device and signs in here too). Rate-limited per IP.
   @POST('/flats/join/preview')
   Future<JoinPreview> previewJoin({@Body() required JoinPreviewRequest body});
 
   /// Join a flat with its invitation code.
   ///
   /// Joins the flat whose invitation code gives `join` (derived on the device), either as a new.
-  /// member (`member_name`) or as a flatmate who was added by name and hasn't joined yet.
-  /// (`member_id` from previewJoin; `member_name` then optionally renames them). Claiming a.
-  /// member that already joined answers 409 `already_joined`. Rate-limited per IP and per flat.
+  /// member (`member_name`) or as a flatmate from previewJoin (`member_id`; `member_name` then.
+  /// optionally renames them). Picking a flatmate who already joined signs them in on this.
+  /// device too: a member can use several devices, each with its own token. Rate-limited per IP.
+  /// and per flat.
   @POST('/flats/join')
   Future<Session> joinFlat({@Body() required JoinFlatRequest body});
 

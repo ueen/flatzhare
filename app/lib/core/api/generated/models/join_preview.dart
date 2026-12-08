@@ -4,7 +4,7 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-import 'open_member.dart';
+import 'join_member.dart';
 
 part 'join_preview.freezed.dart';
 part 'join_preview.g.dart';
@@ -14,8 +14,8 @@ abstract class JoinPreview with _$JoinPreview {
   const factory JoinPreview({
     @JsonKey(name: 'flat_name') required String flatName,
 
-    /// Flatmates added by name who haven't joined yet, by name.
-    @JsonKey(name: 'open_members') required List<OpenMember> openMembers,
+    /// The flat's members, by name.
+    required List<JoinMember> members,
   }) = _JoinPreview;
 
   factory JoinPreview.fromJson(Map<String, Object?> json) =>

@@ -155,7 +155,20 @@ class SessionController extends AsyncNotifier<FlatState?> {
     );
   });
 
-  /// Leaves the flat: revokes this device's token on the server and forgets the flat.
+  /// Signs this device out and forgets the flat here; the member stays in the
+  /// flat and signed in on their other devices.
+  Future<void> signOut() async {
+    try {
+      await _repo.signOut();
+    } on ApiException catch (e) {
+      if (e.kind != ApiErrorKind.unauthorized) rethrow;
+    }
+    await _repo.forget();
+    state = const AsyncData(null);
+  }
+
+  /// Leaves the flat: removes this member, which signs out all their devices,
+  /// and forgets the flat here.
   Future<void> leave() async {
     final me = _current?.meId;
     if (me != null) {

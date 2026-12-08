@@ -29,7 +29,7 @@ export 'models/update_flat_request.dart';
 export 'models/join_flat_request.dart';
 export 'models/join_preview_request.dart';
 export 'models/join_preview.dart';
-export 'models/open_member.dart';
+export 'models/join_member.dart';
 export 'models/add_member_request.dart';
 export 'models/update_member_request.dart';
 export 'models/date.dart';
