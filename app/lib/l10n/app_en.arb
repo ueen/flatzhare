@@ -1209,5 +1209,32 @@
       }
     }
   },
-  "errorNameTaken": "Someone in the flat already has this name. Add an initial or a nickname so you can be told apart."
+  "errorNameTaken": "Someone in the flat already has this name. Add an initial or a nickname so you can be told apart.",
+  "fairGuessTitle": "Before you look",
+  "fairGuessQuestion": "Over the last 4 weeks, how much of the cleaning do you think you did?",
+  "fairGuessMore": "More than my share",
+  "fairGuessFair": "About my fair share",
+  "fairGuessLess": "Less than my share",
+  "fairGuessNote": "Only this phone keeps your guess. We'll ask again in about a month.",
+  "fairGuessSkip": "Skip",
+  "fairGuessYours": "Your guess: {guess}",
+  "@fairGuessYours": {
+    "placeholders": {
+      "guess": {
+        "type": "String"
+      }
+    }
+  },
+  "fairGuessRight": "Spot on",
+  "fairGuessWrong": "Not quite: {actual}",
+  "@fairGuessWrong": {
+    "placeholders": {
+      "actual": {
+        "type": "String"
+      }
+    }
+  },
+  "fairActualMore": "you did more than your share",
+  "fairActualFair": "you did about your fair share",
+  "fairActualLess": "you did less than your share"
 }

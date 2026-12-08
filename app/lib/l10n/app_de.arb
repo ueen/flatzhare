@@ -424,5 +424,18 @@
   "nameTaken": "{name} gibt es schon. Ergänze einen Anfangsbuchstaben oder einen Spitznamen, damit man euch auseinanderhält.",
   "nameIsYours": "Das ist dein eigener Name. Trag hier eine andere Mitbewohnerin oder einen anderen Mitbewohner ein.",
   "nameUnclaimed": "{name} steht schon auf der Liste. Wenn du das bist, wähl oben deinen Namen; sonst ergänze einen Anfangsbuchstaben oder einen Spitznamen.",
-  "errorNameTaken": "Diesen Namen hat schon jemand in der WG. Ergänze einen Anfangsbuchstaben oder einen Spitznamen, damit man euch auseinanderhält."
+  "errorNameTaken": "Diesen Namen hat schon jemand in der WG. Ergänze einen Anfangsbuchstaben oder einen Spitznamen, damit man euch auseinanderhält.",
+  "fairGuessTitle": "Bevor du nachschaust",
+  "fairGuessQuestion": "Was schätzt du: Wie viel vom Putzen hast du in den letzten 4 Wochen gemacht?",
+  "fairGuessMore": "Mehr als meinen Anteil",
+  "fairGuessFair": "Ungefähr meinen Anteil",
+  "fairGuessLess": "Weniger als meinen Anteil",
+  "fairGuessNote": "Deine Schätzung bleibt nur auf diesem Gerät. Wir fragen in etwa einem Monat wieder.",
+  "fairGuessSkip": "Überspringen",
+  "fairGuessYours": "Deine Schätzung: {guess}",
+  "fairGuessRight": "Richtig geschätzt",
+  "fairGuessWrong": "Nicht ganz: {actual}",
+  "fairActualMore": "du hast mehr als deinen Anteil gemacht",
+  "fairActualFair": "du hast ungefähr deinen Anteil gemacht",
+  "fairActualLess": "du hast weniger als deinen Anteil gemacht"
 }

@@ -17,6 +17,7 @@ class SessionStorage {
   static const _stateKey = 'flat_state';
   static const _inviteKey = 'invite';
   static const _vaultDeviceKey = 'vault_device';
+  static const _fairGuessesKey = 'fair_guesses';
 
   /// The flat info (Wi-Fi, codes …); written by the info feature, but it goes
   /// with the session: leaving the flat deletes it.
@@ -83,12 +84,31 @@ class SessionStorage {
   Future<void> saveVaultDevice(Map<String, Object?> json) =>
       _storage.write(key: _vaultDeviceKey, value: jsonEncode(json));
 
+  /// The member's guesses of their Putzplan share (see FairGuess), as JSON.
+  /// Only this device keeps them; they go with the session.
+  Future<List<Map<String, Object?>>> readFairGuesses() async {
+    final raw = await _storage.read(key: _fairGuessesKey);
+    if (raw == null) return const [];
+    try {
+      return [
+        for (final e in jsonDecode(raw) as List<Object?>)
+          e! as Map<String, Object?>,
+      ];
+    } on Object {
+      return const [];
+    }
+  }
+
+  Future<void> saveFairGuesses(List<Map<String, Object?>> json) =>
+      _storage.write(key: _fairGuessesKey, value: jsonEncode(json));
+
   Future<void> clear() async {
     await _storage.delete(key: _tokenKey);
     await _storage.delete(key: _stateKey);
     await _storage.delete(key: _inviteKey);
     await _storage.delete(key: infoKey);
     await _storage.delete(key: _vaultDeviceKey);
+    await _storage.delete(key: _fairGuessesKey);
     _token = null;
     _tokenLoaded = true;
   }

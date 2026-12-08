@@ -2662,6 +2662,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Someone in the flat already has this name. Add an initial or a nickname so you can be told apart.'**
   String get errorNameTaken;
+
+  /// No description provided for @fairGuessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Before you look'**
+  String get fairGuessTitle;
+
+  /// No description provided for @fairGuessQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Over the last 4 weeks, how much of the cleaning do you think you did?'**
+  String get fairGuessQuestion;
+
+  /// No description provided for @fairGuessMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More than my share'**
+  String get fairGuessMore;
+
+  /// No description provided for @fairGuessFair.
+  ///
+  /// In en, this message translates to:
+  /// **'About my fair share'**
+  String get fairGuessFair;
+
+  /// No description provided for @fairGuessLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Less than my share'**
+  String get fairGuessLess;
+
+  /// No description provided for @fairGuessNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this phone keeps your guess. We\'ll ask again in about a month.'**
+  String get fairGuessNote;
+
+  /// No description provided for @fairGuessSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get fairGuessSkip;
+
+  /// No description provided for @fairGuessYours.
+  ///
+  /// In en, this message translates to:
+  /// **'Your guess: {guess}'**
+  String fairGuessYours(String guess);
+
+  /// No description provided for @fairGuessRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Spot on'**
+  String get fairGuessRight;
+
+  /// No description provided for @fairGuessWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Not quite: {actual}'**
+  String fairGuessWrong(String actual);
+
+  /// No description provided for @fairActualMore.
+  ///
+  /// In en, this message translates to:
+  /// **'you did more than your share'**
+  String get fairActualMore;
+
+  /// No description provided for @fairActualFair.
+  ///
+  /// In en, this message translates to:
+  /// **'you did about your fair share'**
+  String get fairActualFair;
+
+  /// No description provided for @fairActualLess.
+  ///
+  /// In en, this message translates to:
+  /// **'you did less than your share'**
+  String get fairActualLess;
 }
 
 class _AppLocalizationsDelegate

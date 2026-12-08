@@ -1618,4 +1618,49 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get errorNameTaken =>
       'Diesen Namen hat schon jemand in der WG. Ergänze einen Anfangsbuchstaben oder einen Spitznamen, damit man euch auseinanderhält.';
+
+  @override
+  String get fairGuessTitle => 'Bevor du nachschaust';
+
+  @override
+  String get fairGuessQuestion =>
+      'Was schätzt du: Wie viel vom Putzen hast du in den letzten 4 Wochen gemacht?';
+
+  @override
+  String get fairGuessMore => 'Mehr als meinen Anteil';
+
+  @override
+  String get fairGuessFair => 'Ungefähr meinen Anteil';
+
+  @override
+  String get fairGuessLess => 'Weniger als meinen Anteil';
+
+  @override
+  String get fairGuessNote =>
+      'Deine Schätzung bleibt nur auf diesem Gerät. Wir fragen in etwa einem Monat wieder.';
+
+  @override
+  String get fairGuessSkip => 'Überspringen';
+
+  @override
+  String fairGuessYours(String guess) {
+    return 'Deine Schätzung: $guess';
+  }
+
+  @override
+  String get fairGuessRight => 'Richtig geschätzt';
+
+  @override
+  String fairGuessWrong(String actual) {
+    return 'Nicht ganz: $actual';
+  }
+
+  @override
+  String get fairActualMore => 'du hast mehr als deinen Anteil gemacht';
+
+  @override
+  String get fairActualFair => 'du hast ungefähr deinen Anteil gemacht';
+
+  @override
+  String get fairActualLess => 'du hast weniger als deinen Anteil gemacht';
 }

@@ -1,5 +1,6 @@
 import 'package:flatzhare/app.dart';
 import 'package:flatzhare/core/api/generated/export.dart';
+import 'package:flatzhare/features/cleaning/domain/fair_guess.dart';
 import 'package:flatzhare/features/cleaning/presentation/cleaning_format.dart';
 import 'package:flatzhare/features/cleaning/presentation/cleaning_history_screen.dart';
 import 'package:flatzhare/l10n/app_localizations.dart';
@@ -57,7 +58,10 @@ void main() {
     when(() => repo.fetch()).thenAnswer((_) async => flatState());
   });
 
-  Future<void> openHistory(WidgetTester tester) async {
+  Future<void> openHistory(
+    WidgetTester tester, {
+    MemoryFairGuessStore? fairGuesses,
+  }) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -72,6 +76,7 @@ void main() {
             ],
           ),
           cleaningRepo: cleaningRepo,
+          fairGuesses: fairGuesses,
         ),
         child: const FlatzhareApp(),
       ),
@@ -167,6 +172,158 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(find.text('Bathroom'), findsOneWidget);
+    });
+  });
+
+  group('fair share guess', () {
+    // I did 3 of the effort with a fair share of 2: more than my share.
+    final threeTasks = history(
+      entries: [
+        entry('c1', 'Bathroom', 'me'),
+        entry('c2', 'Kitchen', 'me', doneOn: '2026-11-25'),
+        entry('c3', 'Trash', 'jonas', doneOn: '2026-11-24'),
+      ],
+      shares: const [
+        CleaningShare(memberId: 'me', done: 2, effort: 3, fairEffort: 2),
+        CleaningShare(memberId: 'jonas', done: 1, effort: 1, fairEffort: 2),
+      ],
+    );
+    final hidden = find.byKey(const ValueKey('share-hidden'));
+    final result = find.byKey(const ValueKey('fair-guess'));
+    FairGuess asked(int daysAgo, FairShare? guess) => FairGuess(
+      at: DateTime.now().subtract(Duration(days: daysAgo)),
+      guess: guess,
+      days: 28,
+    );
+
+    testWidgets('asks first, then shows a wrong guess with a cross', (
+      tester,
+    ) async {
+      when(() => cleaningRepo.history(28)).thenAnswer((_) async => threeTasks);
+      final store = MemoryFairGuessStore([]);
+      await openHistory(tester, fairGuesses: store);
+
+      expect(find.text('Before you look'), findsOneWidget);
+      expect(hidden, findsOneWidget);
+      await tester.tap(find.text('About my fair share'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Before you look'), findsNothing);
+      expect(hidden, findsNothing);
+      expect(store.saved.single.guess, FairShare.fair);
+      expect(store.saved.single.days, 28);
+      expect(find.text('Your guess: About my fair share'), findsOneWidget);
+      expect(
+        find.text('Not quite: you did more than your share'),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: result, matching: find.byIcon(Icons.cancel)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a right guess gets a tick', (tester) async {
+      when(() => cleaningRepo.history(28)).thenAnswer((_) async => threeTasks);
+      await openHistory(tester, fairGuesses: MemoryFairGuessStore([]));
+      await tester.tap(find.text('More than my share'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Your guess: More than my share'), findsOneWidget);
+      expect(find.text('Spot on'), findsOneWidget);
+      expect(
+        find.descendant(of: result, matching: find.byIcon(Icons.check_circle)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the X skips it and shows the pie', (tester) async {
+      when(() => cleaningRepo.history(28)).thenAnswer((_) async => threeTasks);
+      final store = MemoryFairGuessStore([]);
+      await openHistory(tester, fairGuesses: store);
+      await tester.tap(find.byTooltip('Skip'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Before you look'), findsNothing);
+      expect(hidden, findsNothing);
+      expect(result, findsNothing);
+      expect(store.saved.single.guess, isNull);
+    });
+
+    testWidgets('within a month it shows the last guess without asking', (
+      tester,
+    ) async {
+      when(() => cleaningRepo.history(28)).thenAnswer((_) async => threeTasks);
+      await openHistory(
+        tester,
+        fairGuesses: MemoryFairGuessStore([asked(10, FairShare.less)]),
+      );
+
+      expect(find.text('Before you look'), findsNothing);
+      expect(find.text('Your guess: Less than my share'), findsOneWidget);
+      expect(
+        find.text('Not quite: you did more than your share'),
+        findsOneWidget,
+      );
+
+      // Not on the longer periods, the guess was about 4 weeks.
+      when(() => cleaningRepo.history(91)).thenAnswer((_) async => threeTasks);
+      await tester.tap(find.text('3 months'));
+      await tester.pumpAndSettle();
+      expect(result, findsNothing);
+    });
+
+    testWidgets('a month later it asks again', (tester) async {
+      when(() => cleaningRepo.history(28)).thenAnswer((_) async => threeTasks);
+      final store = MemoryFairGuessStore([asked(31, FairShare.more)]);
+      await openHistory(tester, fairGuesses: store);
+
+      expect(find.text('Before you look'), findsOneWidget);
+      // The old guess doesn't show while the new question is open.
+      expect(result, findsNothing);
+      await tester.tap(find.text('Less than my share'));
+      await tester.pumpAndSettle();
+      expect(store.saved.map((g) => g.guess), [FairShare.more, FairShare.less]);
+    });
+
+    testWidgets('not asked with fewer than 3 tasks done', (tester) async {
+      when(() => cleaningRepo.history(28)).thenAnswer((_) async => twoTasks);
+      await openHistory(tester, fairGuesses: MemoryFairGuessStore([]));
+      expect(find.text('Before you look'), findsNothing);
+      expect(hidden, findsNothing);
+    });
+  });
+
+  group('fairShareOf', () {
+    test('within 20% of the fair share is about fair', () {
+      expect(fairShareOf(10, 10), FairShare.fair);
+      expect(fairShareOf(12, 10), FairShare.fair);
+      expect(fairShareOf(8, 10), FairShare.fair);
+      expect(fairShareOf(13, 10), FairShare.more);
+      expect(fairShareOf(7, 10), FairShare.less);
+      expect(fairShareOf(3, 2), FairShare.more);
+    });
+
+    test('without a fair share, anything done is more', () {
+      expect(fairShareOf(0, 0), FairShare.fair);
+      expect(fairShareOf(1, 0), FairShare.more);
+    });
+
+    test('asks again after 30 days; a guess survives JSON', () {
+      final now = DateTime.utc(2026, 12, 8);
+      final g = FairGuess(
+        at: now.subtract(const Duration(days: 29)),
+        guess: FairShare.less,
+        days: 28,
+      );
+      expect(guessDue(const [], now), isTrue);
+      expect(guessDue([g], now), isFalse);
+      expect(guessDue([g], now.add(const Duration(days: 1))), isTrue);
+      final back = FairGuess.fromJson(g.toJson());
+      expect(back.guess, FairShare.less);
+      expect(back.at, g.at);
+      expect(back.days, 28);
+      expect(FairGuess.fromJson({...g.toJson(), 'guess': null}).guess, isNull);
     });
   });
 

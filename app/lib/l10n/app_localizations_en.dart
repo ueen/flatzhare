@@ -1609,4 +1609,49 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorNameTaken =>
       'Someone in the flat already has this name. Add an initial or a nickname so you can be told apart.';
+
+  @override
+  String get fairGuessTitle => 'Before you look';
+
+  @override
+  String get fairGuessQuestion =>
+      'Over the last 4 weeks, how much of the cleaning do you think you did?';
+
+  @override
+  String get fairGuessMore => 'More than my share';
+
+  @override
+  String get fairGuessFair => 'About my fair share';
+
+  @override
+  String get fairGuessLess => 'Less than my share';
+
+  @override
+  String get fairGuessNote =>
+      'Only this phone keeps your guess. We\'ll ask again in about a month.';
+
+  @override
+  String get fairGuessSkip => 'Skip';
+
+  @override
+  String fairGuessYours(String guess) {
+    return 'Your guess: $guess';
+  }
+
+  @override
+  String get fairGuessRight => 'Spot on';
+
+  @override
+  String fairGuessWrong(String actual) {
+    return 'Not quite: $actual';
+  }
+
+  @override
+  String get fairActualMore => 'you did more than your share';
+
+  @override
+  String get fairActualFair => 'you did about your fair share';
+
+  @override
+  String get fairActualLess => 'you did less than your share';
 }

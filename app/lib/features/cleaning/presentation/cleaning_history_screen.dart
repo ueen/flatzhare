@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +10,9 @@ import '../../../core/ui/errors.dart';
 import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
+import '../application/fair_guesses.dart';
 import '../data/cleaning_repository.dart';
+import '../domain/fair_guess.dart';
 import 'cleaning_format.dart';
 
 /// Who did which task, and a pie of the effort per member next to their fair
@@ -25,11 +28,49 @@ class CleaningHistoryScreen extends ConsumerStatefulWidget {
 class _CleaningHistoryScreenState extends ConsumerState<CleaningHistoryScreen> {
   int _days = 28;
 
+  /// The guess question was shown (or is showing) on this visit.
+  bool _prompted = false;
+
+  /// It was answered or skipped; the pie shows even if saving that failed.
+  bool _answered = false;
+
+  /// The period the guess question is about.
+  static const _guessDays = 28;
+
+  /// Asks for the member's guess first, at most once in [askEvery]. Only when
+  /// there is something to guess: a few tasks done and a fair share of theirs.
+  bool _shouldAsk(CleaningHistory h, CleaningShare? mine, List<FairGuess>? g) =>
+      !_answered &&
+      g != null &&
+      _days == _guessDays &&
+      mine != null &&
+      mine.fairEffort > 0 &&
+      h.entries.length >= 3 &&
+      guessDue(g, DateTime.now());
+
+  Future<void> _ask() async {
+    if (!mounted) return;
+    final guess = await showDialog<FairShare>(
+      context: context,
+      builder: (_) => const _GuessDialog(),
+    );
+    if (!mounted) return;
+    setState(() => _answered = true);
+    try {
+      await ref
+          .read(fairGuessesProvider.notifier)
+          .add(FairGuess(at: DateTime.now(), guess: guess, days: _guessDays));
+    } on Object {
+      // Not saved: it simply asks again next time.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final history = ref.watch(cleaningHistoryProvider(_days));
     final meId = ref.watch(sessionControllerProvider).value?.meId ?? '';
+    final guesses = ref.watch(fairGuessesProvider).value;
 
     final periods = SegmentedButton<int>(
       segments: [
@@ -52,8 +93,25 @@ class _CleaningHistoryScreenState extends ConsumerState<CleaningHistoryScreen> {
       today = h.to;
       entries = h.entries;
       manyPlans = entries.map((e) => e.planName).toSet().length > 1;
+      final mine = h.shares.where((s) => s.memberId == meId).firstOrNull;
+      final ask = _shouldAsk(h, mine, guesses);
+      if (ask && !_prompted) {
+        _prompted = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _ask());
+      }
+      // The latest answer, next to the share it was about.
+      final last = guesses?.lastOrNull;
+      final guess = last?.guess;
+      final result =
+          !ask &&
+              guess != null &&
+              mine != null &&
+              last!.days == _days &&
+              last.isRecent(DateTime.now())
+          ? (guess: guess, actual: fairShareOf(mine.effort, mine.fairEffort))
+          : null;
       top = [
-        _ShareCard(history: h, names: names),
+        _ShareCard(history: h, names: names, hidden: ask, guess: result),
         if (entries.isEmpty)
           Padding(
             padding: const EdgeInsets.all(32),
@@ -236,10 +294,21 @@ List<Slice> slicesOf(
 }
 
 class _ShareCard extends StatelessWidget {
-  const _ShareCard({required this.history, required this.names});
+  const _ShareCard({
+    required this.history,
+    required this.names,
+    this.hidden = false,
+    this.guess,
+  });
 
   final CleaningHistory history;
   final CleaningNames names;
+
+  /// Blurred while the guess question is open, so it doesn't give it away.
+  final bool hidden;
+
+  /// The member's guess and how they really did.
+  final ({FairShare guess, FairShare actual})? guess;
 
   @override
   Widget build(BuildContext context) {
@@ -254,7 +323,7 @@ class _ShareCard extends StatelessWidget {
     );
     String pct(num part) => percent.format(total == 0 ? 0 : part / total);
 
-    return Card(
+    final card = Card(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 8, 16),
@@ -348,8 +417,146 @@ class _ShareCard extends StatelessWidget {
                   ],
                 ),
               ),
+            if (guess case (:final guess, :final actual)) ...[
+              const Divider(height: 28),
+              _GuessResult(guess: guess, actual: actual),
+            ],
           ],
         ),
+      ),
+    );
+    if (!hidden) return card;
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: ImageFiltered(
+          key: const ValueKey('share-hidden'),
+          imageFilter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: card,
+        ),
+      ),
+    );
+  }
+}
+
+extension on FairShare {
+  IconData get icon => switch (this) {
+    FairShare.more => Icons.trending_up,
+    FairShare.fair => Icons.balance,
+    FairShare.less => Icons.trending_down,
+  };
+
+  String guessText(AppLocalizations l) => switch (this) {
+    FairShare.more => l.fairGuessMore,
+    FairShare.fair => l.fairGuessFair,
+    FairShare.less => l.fairGuessLess,
+  };
+
+  String actualText(AppLocalizations l) => switch (this) {
+    FairShare.more => l.fairActualMore,
+    FairShare.fair => l.fairActualFair,
+    FairShare.less => l.fairActualLess,
+  };
+}
+
+/// "Your guess: ..." with a tick when it matches the real share (within
+/// [fairMargin]), otherwise a cross and how it really was.
+class _GuessResult extends StatelessWidget {
+  const _GuessResult({required this.guess, required this.actual});
+
+  final FairShare guess;
+  final FairShare actual;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final right = guess == actual;
+    return Padding(
+      key: const ValueKey('fair-guess'),
+      padding: const EdgeInsets.only(right: 8),
+      child: Row(
+        children: [
+          Icon(
+            right ? Icons.check_circle : Icons.cancel,
+            color: right ? scheme.primary : scheme.error,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l.fairGuessYours(guess.guessText(l))),
+                Text(
+                  right
+                      ? l.fairGuessRight
+                      : l.fairGuessWrong(actual.actualText(l)),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(guess.icon, size: 20, color: scheme.onSurfaceVariant),
+        ],
+      ),
+    );
+  }
+}
+
+/// Asks how much of the cleaning the member thinks they did. Closing it with
+/// the X skips it; either way it asks again in about a month.
+class _GuessDialog extends StatelessWidget {
+  const _GuessDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return AlertDialog(
+      scrollable: true,
+      titlePadding: const EdgeInsets.fromLTRB(24, 12, 12, 0),
+      title: Row(
+        children: [
+          Expanded(child: Text(l.fairGuessTitle)),
+          IconButton(
+            tooltip: l.fairGuessSkip,
+            icon: const Icon(Icons.close),
+            onPressed: () => Navigator.pop(context),
+          ),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l.fairGuessQuestion, style: theme.textTheme.bodyLarge),
+          const SizedBox(height: 16),
+          for (final share in FairShare.values)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                ),
+                icon: Icon(share.icon),
+                label: Text(share.guessText(l)),
+                onPressed: () => Navigator.pop(context, share),
+              ),
+            ),
+          const SizedBox(height: 8),
+          Text(
+            l.fairGuessNote,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     );
   }

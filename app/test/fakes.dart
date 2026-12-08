@@ -1,6 +1,8 @@
 import 'package:flatzhare/core/api/generated/export.dart';
 import 'package:flatzhare/core/storage/session_storage.dart';
+import 'package:flatzhare/features/cleaning/application/fair_guesses.dart';
 import 'package:flatzhare/features/cleaning/data/cleaning_repository.dart';
+import 'package:flatzhare/features/cleaning/domain/fair_guess.dart';
 import 'package:flatzhare/features/flat/application/session_controller.dart';
 import 'package:flatzhare/features/flat/data/flat_repository.dart';
 import 'package:flatzhare/features/flat/data/invite_key_deriver.dart';
@@ -24,6 +26,27 @@ class MockCleaningRepository extends Mock implements CleaningRepository {}
 
 class MockSyncController extends Mock implements SyncController {}
 
+/// Fair-share guesses kept in memory; [saved] is what was stored last.
+class MemoryFairGuessStore implements FairGuessStore {
+  MemoryFairGuessStore([List<FairGuess>? guesses])
+    : saved = guesses ?? [recentSkip()];
+
+  List<FairGuess> saved;
+
+  /// A question skipped yesterday: the history doesn't ask again.
+  static FairGuess recentSkip() => FairGuess(
+    at: DateTime.now().subtract(const Duration(days: 1)),
+    guess: null,
+    days: 28,
+  );
+
+  @override
+  Future<List<FairGuess>> read() async => saved;
+
+  @override
+  Future<void> save(List<FairGuess> guesses) async => saved = guesses;
+}
+
 /// Overrides for pumping the whole app: [repo] for the flat, no network sync,
 /// and an empty to-do list (or [todos]). New invitation codes come from
 /// [codes] in order; this device knows [inviteCode] (null: it doesn't).
@@ -38,6 +61,7 @@ List<Override> appOverrides(
   CleaningOverview? cleaning,
   CleaningRepository? cleaningRepo,
   FakeVaultController Function()? vault,
+  FairGuessStore? fairGuesses,
 }) {
   final sync = MockSyncController();
   when(sync.sync).thenAnswer((_) async {});
@@ -67,6 +91,9 @@ List<Override> appOverrides(
     if (cleaningRepo != null)
       cleaningRepositoryProvider.overrideWithValue(cleaningRepo),
     vaultControllerProvider.overrideWith(vault ?? FakeVaultController.new),
+    fairGuessStoreProvider.overrideWithValue(
+      fairGuesses ?? MemoryFairGuessStore(),
+    ),
   ];
 }
 
