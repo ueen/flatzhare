@@ -13,6 +13,7 @@ import '../application/session_controller.dart';
 import '../domain/flat_code.dart';
 import 'add_flatmate_link.dart';
 import 'away.dart';
+import 'deletion.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -111,6 +112,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final me = state.members.firstWhere((m) => m.id == state.meId);
     final others = state.members.where((m) => m.id != state.meId).toList()
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final deletion = openDeletion(state);
 
     return Scaffold(
       appBar: AppBar(
@@ -195,6 +197,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     onPressed: _leave,
                   ),
                 ),
+                const SizedBox(height: 12),
+                if (deletion != null)
+                  // Answered on the card, which every tab shows too.
+                  const DeletionCard(
+                    margin: EdgeInsets.symmetric(horizontal: 16),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: theme.colorScheme.errorContainer,
+                        foregroundColor: theme.colorScheme.onErrorContainer,
+                      ),
+                      icon: const Icon(Icons.delete_outline),
+                      label: Text(
+                        needsApproval(state)
+                            ? l.deleteFlatAskAction
+                            : l.deleteFlatAction,
+                      ),
+                      onPressed: () =>
+                          startDeletion(context, state, _session, _do),
+                    ),
+                  ),
               ],
             ),
           ),

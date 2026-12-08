@@ -574,6 +574,102 @@ final class ApiTest extends TestCase
         self::assertError(self::call('GET', '/v1/flat', null, $owner['token']), 401, 'unauthorized');
     }
 
+    // ------------------------------------------------------------------ delete flat
+
+    private static function rowsOf(string $table, string $flatId): int
+    {
+        $stmt = self::pdo()->prepare("SELECT COUNT(*) FROM {$table} WHERE flat_id = ?");
+        $stmt->execute([$flatId]);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function testDeleteFlatAloneRemovesEverything(): void
+    {
+        $owner = self::createFlat();
+        $flatId = (string) $owner['state']['flat']['id'];
+        self::addTodo($owner['token'], 'Buy milk');
+        self::assertSame(201, self::call('POST', '/v1/members', ['name' => 'Placeholder'], $owner['token'])['status']);
+        $flat = self::call('GET', '/v1/flat', null, $owner['token']);
+        self::assertMatches('FlatState', $flat, 200);
+        self::assertIsArray($flat['body']);
+        self::assertNull($flat['body']['flat']['deletion']);
+
+        self::assertSame(204, self::call('DELETE', '/v1/flat', null, $owner['token'])['status']);
+
+        self::assertError(self::call('GET', '/v1/flat', null, $owner['token']), 410, 'flat_deleted');
+        foreach (['members', 'todos', 'audit_log'] as $table) {
+            self::assertSame(0, self::rowsOf($table, $flatId), $table);
+        }
+        $stmt = self::pdo()->prepare('SELECT COUNT(*) FROM flats WHERE id = ?');
+        $stmt->execute([$flatId]);
+        self::assertSame(0, (int) $stmt->fetchColumn());
+        // The invitation code is free again.
+        self::assertError(self::call('POST', '/v1/flats/join', ['join' => $owner['join'], 'member_name' => 'Jonas']), 404, 'not_found');
+    }
+
+    public function testDeleteFlatWithFlatmatesNeedsApproval(): void
+    {
+        $owner = self::createFlat();
+        $jonas = self::join($owner['join'], 'Jonas');
+        $mia = self::join($owner['join'], 'Mia');
+        self::assertError(self::call('DELETE', '/v1/flat', null, $owner['token']), 409, 'deletion_needs_approval');
+
+        $req = self::call('POST', '/v1/flat/deletion', null, $owner['token']);
+        self::assertMatches('Flat', $req, 200);
+        self::assertIsArray($req['body']);
+        self::assertSame($owner['state']['me_id'], $req['body']['deletion']['requested_by']);
+        // Renewing your own request is fine; others can't start a second one.
+        self::assertSame(200, self::call('POST', '/v1/flat/deletion', null, $owner['token'])['status']);
+        self::assertError(self::call('POST', '/v1/flat/deletion', null, $jonas['token']), 409, 'deletion_pending');
+        // The requester can't confirm their own request.
+        self::assertError(self::call('DELETE', '/v1/flat', null, $owner['token']), 409, 'deletion_needs_approval');
+
+        // Jonas declines; the request is gone.
+        $declined = self::call('DELETE', '/v1/flat/deletion', null, $jonas['token']);
+        self::assertMatches('Flat', $declined, 200);
+        self::assertIsArray($declined['body']);
+        self::assertNull($declined['body']['deletion']);
+        self::assertError(self::call('DELETE', '/v1/flat', null, $mia['token']), 409, 'deletion_needs_approval');
+
+        // Asked again, Mia confirms: the flat is gone for everyone.
+        self::assertSame(200, self::call('POST', '/v1/flat/deletion', null, $owner['token'])['status']);
+        self::assertSame(204, self::call('DELETE', '/v1/flat', null, $mia['token'])['status']);
+        foreach ([$owner, $jonas, $mia] as $m) {
+            self::assertError(self::call('GET', '/v1/flat', null, $m['token']), 410, 'flat_deleted');
+        }
+    }
+
+    public function testDeletionRequestLapses(): void
+    {
+        $owner = self::createFlat();
+        $jonas = self::join($owner['join'], 'Jonas');
+        self::assertSame(200, self::call('POST', '/v1/flat/deletion', null, $owner['token'])['status']);
+        self::pdo()->prepare('UPDATE flats SET deletion_expires_at = ? WHERE id = ?')
+            ->execute(['2020-01-01T00:00:00Z', $owner['state']['flat']['id']]);
+
+        $flat = self::call('GET', '/v1/flat', null, $jonas['token']);
+        self::assertIsArray($flat['body']);
+        self::assertNull($flat['body']['flat']['deletion']);
+        self::assertError(self::call('DELETE', '/v1/flat', null, $jonas['token']), 409, 'deletion_needs_approval');
+        // Jonas may start his own request now.
+        self::assertSame(200, self::call('POST', '/v1/flat/deletion', null, $jonas['token'])['status']);
+    }
+
+    public function testRemovingTheRequesterClearsTheRequest(): void
+    {
+        $owner = self::createFlat();
+        $jonas = self::join($owner['join'], 'Jonas');
+        self::assertSame(200, self::call('POST', '/v1/flat/deletion', null, $jonas['token'])['status']);
+        self::assertSame(204, self::call('DELETE', '/v1/members/' . $jonas['state']['me_id'], null, $owner['token'])['status']);
+
+        $flat = self::call('GET', '/v1/flat', null, $owner['token']);
+        self::assertIsArray($flat['body']);
+        self::assertNull($flat['body']['flat']['deletion']);
+        // Alone again, the owner may delete straight away.
+        self::assertSame(204, self::call('DELETE', '/v1/flat', null, $owner['token'])['status']);
+    }
+
     public function testCannotRemoveMemberOfAnotherFlat(): void
     {
         $a = self::createFlat();

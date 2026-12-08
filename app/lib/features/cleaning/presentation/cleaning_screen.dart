@@ -44,7 +44,7 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
       await action();
     } on Object catch (e) {
       if (ApiException.from(e).kind == ApiErrorKind.unauthorized) {
-        await _session.expire();
+        await _session.expire(e);
         return;
       }
       if (mounted) showError(context, e);

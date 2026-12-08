@@ -158,6 +158,16 @@ class FlatRepository {
   Future<void> removeMember(String memberId) =>
       _guard(() => _api.members.removeMember(memberId: memberId));
 
+  /// Deletes the flat for everyone (alone, or confirming a flatmate's request).
+  Future<void> deleteFlat() => _guard(() => _api.flat.deleteFlat());
+
+  /// Asks the flatmates to delete the flat; the first who confirms deletes it.
+  Future<Flat> requestDeletion() =>
+      _guard(() => _api.flat.requestFlatDeletion());
+
+  /// Withdraws (own) or declines (someone else's) request to delete the flat.
+  Future<Flat> cancelDeletion() => _guard(() => _api.flat.cancelFlatDeletion());
+
   Future<void> saveState(FlatState state) => _storage.saveState(state);
 
   /// Forgets the flat on this device (after leaving, or when the token was

@@ -1142,5 +1142,53 @@
   "cleaningHistoryInfoSmall": "A small task counts a third of a normal one.",
   "cleaningHistoryInfoTie": "On a tie, it goes to whoever did that task longest ago, so every task takes turns.",
   "cleaningHistoryInfoForget": "Anything older than 4 weeks no longer counts. A missed or covered month evens out, then everyone starts fresh.",
-  "cleaningHistoryInfoChart": "This chart can look further back: it shows how much each person did next to their fair share, and who helped out for others. Pool plans have no assignments, but they count here too."
+  "cleaningHistoryInfoChart": "This chart can look further back: it shows how much each person did next to their fair share, and who helped out for others. Pool plans have no assignments, but they count here too.",
+  "errorFlatDeleted": "This flat was deleted.",
+  "deleteFlatAction": "Delete flat",
+  "deleteFlatAskAction": "Ask to delete the flat",
+  "deleteFlatConfirmTitle": "Delete {name}?",
+  "@deleteFlatConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteFlatConfirmBody": "Everything in it is deleted: to-dos, money, Putzplan and flat info.",
+  "deleteFlatContinue": "Continue",
+  "deleteFlatPermanentTitle": "This is permanent",
+  "deleteFlatPermanentBody": "The flat is deleted for everyone and can't be restored. Export the flat info first if you want to keep it.",
+  "deleteFlatForGood": "Delete for good",
+  "deleteFlatAskTitle": "Ask your flatmates?",
+  "deleteFlatAskBody": "The flat is deleted as soon as one flatmate confirms. If nobody does within 7 days, the request lapses.",
+  "deleteFlatAsk": "Ask",
+  "deletionTheirsTitle": "{name} wants to delete the flat",
+  "@deletionTheirsTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deletionTheirsBody": "Everything is deleted for everyone: to-dos, money, Putzplan and flat info. If nobody confirms, the request lapses on {date}.",
+  "@deletionTheirsBody": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deletionMineTitle": "You asked to delete the flat",
+  "deletionMineBody": "It is deleted as soon as a flatmate confirms. Otherwise the request lapses on {date}.",
+  "@deletionMineBody": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deletionKeep": "Keep the flat",
+  "deletionWithdraw": "Withdraw",
+  "deletionConfirm": "Delete",
+  "deletionSomeone": "A flatmate"
 }

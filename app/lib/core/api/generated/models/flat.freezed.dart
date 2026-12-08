@@ -23,7 +23,8 @@ mixin _$Flat {
 /// remember it with this number, and a different number means the remembered code is out.
 /// of date. 0 means the flat has no code yet (flats from before codes were made on the device).
 ///
-@JsonKey(name: 'code_rev') int get codeRev;@JsonKey(name: 'created_at') DateTime get createdAt;@JsonKey(name: 'updated_at') DateTime get updatedAt; int get version;
+@JsonKey(name: 'code_rev') int get codeRev;/// An open request to delete the flat, or null.
+ FlatDeletion? get deletion;@JsonKey(name: 'created_at') DateTime get createdAt;@JsonKey(name: 'updated_at') DateTime get updatedAt; int get version;
 /// Create a copy of Flat
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -36,16 +37,16 @@ $FlatCopyWith<Flat> get copyWith => _$FlatCopyWithImpl<Flat>(this as Flat, _$ide
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Flat&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.codeRev, codeRev) || other.codeRev == codeRev)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.version, version) || other.version == version));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Flat&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.codeRev, codeRev) || other.codeRev == codeRev)&&(identical(other.deletion, deletion) || other.deletion == deletion)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.version, version) || other.version == version));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,codeRev,createdAt,updatedAt,version);
+int get hashCode => Object.hash(runtimeType,id,name,codeRev,deletion,createdAt,updatedAt,version);
 
 @override
 String toString() {
-  return 'Flat(id: $id, name: $name, codeRev: $codeRev, createdAt: $createdAt, updatedAt: $updatedAt, version: $version)';
+  return 'Flat(id: $id, name: $name, codeRev: $codeRev, deletion: $deletion, createdAt: $createdAt, updatedAt: $updatedAt, version: $version)';
 }
 
 
@@ -56,11 +57,11 @@ abstract mixin class $FlatCopyWith<$Res>  {
   factory $FlatCopyWith(Flat value, $Res Function(Flat) _then) = _$FlatCopyWithImpl;
 @useResult
 $Res call({
- String id, String name,@JsonKey(name: 'code_rev') int codeRev,@JsonKey(name: 'created_at') DateTime createdAt,@JsonKey(name: 'updated_at') DateTime updatedAt, int version
+ String id, String name,@JsonKey(name: 'code_rev') int codeRev, FlatDeletion? deletion,@JsonKey(name: 'created_at') DateTime createdAt,@JsonKey(name: 'updated_at') DateTime updatedAt, int version
 });
 
 
-
+$FlatDeletionCopyWith<$Res>? get deletion;
 
 }
 /// @nodoc
@@ -73,18 +74,31 @@ class _$FlatCopyWithImpl<$Res>
 
 /// Create a copy of Flat
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? codeRev = null,Object? createdAt = null,Object? updatedAt = null,Object? version = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? codeRev = null,Object? deletion = freezed,Object? createdAt = null,Object? updatedAt = null,Object? version = null,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,codeRev: null == codeRev ? _self.codeRev : codeRev // ignore: cast_nullable_to_non_nullable
-as int,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as int,deletion: freezed == deletion ? _self.deletion : deletion // ignore: cast_nullable_to_non_nullable
+as FlatDeletion?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,version: null == version ? _self.version : version // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }
+/// Create a copy of Flat
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$FlatDeletionCopyWith<$Res>? get deletion {
+    if (_self.deletion == null) {
+    return null;
+  }
 
+  return $FlatDeletionCopyWith<$Res>(_self.deletion!, (value) {
+    return _then(_self.copyWith(deletion: value));
+  });
+}
 }
 
 
@@ -166,10 +180,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(name: 'code_rev')  int codeRev, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(name: 'code_rev')  int codeRev,  FlatDeletion? deletion, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Flat() when $default != null:
-return $default(_that.id,_that.name,_that.codeRev,_that.createdAt,_that.updatedAt,_that.version);case _:
+return $default(_that.id,_that.name,_that.codeRev,_that.deletion,_that.createdAt,_that.updatedAt,_that.version);case _:
   return orElse();
 
 }
@@ -187,10 +201,10 @@ return $default(_that.id,_that.name,_that.codeRev,_that.createdAt,_that.updatedA
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(name: 'code_rev')  int codeRev, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(name: 'code_rev')  int codeRev,  FlatDeletion? deletion, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)  $default,) {final _that = this;
 switch (_that) {
 case _Flat():
-return $default(_that.id,_that.name,_that.codeRev,_that.createdAt,_that.updatedAt,_that.version);case _:
+return $default(_that.id,_that.name,_that.codeRev,_that.deletion,_that.createdAt,_that.updatedAt,_that.version);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -207,10 +221,10 @@ return $default(_that.id,_that.name,_that.codeRev,_that.createdAt,_that.updatedA
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name, @JsonKey(name: 'code_rev')  int codeRev, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name, @JsonKey(name: 'code_rev')  int codeRev,  FlatDeletion? deletion, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)?  $default,) {final _that = this;
 switch (_that) {
 case _Flat() when $default != null:
-return $default(_that.id,_that.name,_that.codeRev,_that.createdAt,_that.updatedAt,_that.version);case _:
+return $default(_that.id,_that.name,_that.codeRev,_that.deletion,_that.createdAt,_that.updatedAt,_that.version);case _:
   return null;
 
 }
@@ -222,7 +236,7 @@ return $default(_that.id,_that.name,_that.codeRev,_that.createdAt,_that.updatedA
 @JsonSerializable()
 
 class _Flat implements Flat {
-  const _Flat({required this.id, required this.name, @JsonKey(name: 'code_rev') required this.codeRev, @JsonKey(name: 'created_at') required this.createdAt, @JsonKey(name: 'updated_at') required this.updatedAt, required this.version});
+  const _Flat({required this.id, required this.name, @JsonKey(name: 'code_rev') required this.codeRev, required this.deletion, @JsonKey(name: 'created_at') required this.createdAt, @JsonKey(name: 'updated_at') required this.updatedAt, required this.version});
   factory _Flat.fromJson(Map<String, dynamic> json) => _$FlatFromJson(json);
 
 @override final  String id;
@@ -236,6 +250,8 @@ class _Flat implements Flat {
 /// of date. 0 means the flat has no code yet (flats from before codes were made on the device).
 ///
 @override@JsonKey(name: 'code_rev') final  int codeRev;
+/// An open request to delete the flat, or null.
+@override final  FlatDeletion? deletion;
 @override@JsonKey(name: 'created_at') final  DateTime createdAt;
 @override@JsonKey(name: 'updated_at') final  DateTime updatedAt;
 @override final  int version;
@@ -253,16 +269,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Flat&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.codeRev, codeRev) || other.codeRev == codeRev)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.version, version) || other.version == version));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Flat&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.codeRev, codeRev) || other.codeRev == codeRev)&&(identical(other.deletion, deletion) || other.deletion == deletion)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.version, version) || other.version == version));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,codeRev,createdAt,updatedAt,version);
+int get hashCode => Object.hash(runtimeType,id,name,codeRev,deletion,createdAt,updatedAt,version);
 
 @override
 String toString() {
-  return 'Flat(id: $id, name: $name, codeRev: $codeRev, createdAt: $createdAt, updatedAt: $updatedAt, version: $version)';
+  return 'Flat(id: $id, name: $name, codeRev: $codeRev, deletion: $deletion, createdAt: $createdAt, updatedAt: $updatedAt, version: $version)';
 }
 
 
@@ -273,11 +289,11 @@ abstract mixin class _$FlatCopyWith<$Res> implements $FlatCopyWith<$Res> {
   factory _$FlatCopyWith(_Flat value, $Res Function(_Flat) _then) = __$FlatCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name,@JsonKey(name: 'code_rev') int codeRev,@JsonKey(name: 'created_at') DateTime createdAt,@JsonKey(name: 'updated_at') DateTime updatedAt, int version
+ String id, String name,@JsonKey(name: 'code_rev') int codeRev, FlatDeletion? deletion,@JsonKey(name: 'created_at') DateTime createdAt,@JsonKey(name: 'updated_at') DateTime updatedAt, int version
 });
 
 
-
+@override $FlatDeletionCopyWith<$Res>? get deletion;
 
 }
 /// @nodoc
@@ -290,19 +306,32 @@ class __$FlatCopyWithImpl<$Res>
 
 /// Create a copy of Flat
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? codeRev = null,Object? createdAt = null,Object? updatedAt = null,Object? version = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? codeRev = null,Object? deletion = freezed,Object? createdAt = null,Object? updatedAt = null,Object? version = null,}) {
   return _then(_Flat(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,codeRev: null == codeRev ? _self.codeRev : codeRev // ignore: cast_nullable_to_non_nullable
-as int,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as int,deletion: freezed == deletion ? _self.deletion : deletion // ignore: cast_nullable_to_non_nullable
+as FlatDeletion?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,version: null == version ? _self.version : version // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }
 
+/// Create a copy of Flat
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$FlatDeletionCopyWith<$Res>? get deletion {
+    if (_self.deletion == null) {
+    return null;
+  }
 
+  return $FlatDeletionCopyWith<$Res>(_self.deletion!, (value) {
+    return _then(_self.copyWith(deletion: value));
+  });
+}
 }
 
 // dart format on

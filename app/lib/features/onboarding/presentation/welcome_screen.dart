@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../flat/application/session_controller.dart';
 
-class WelcomeScreen extends StatelessWidget {
+class WelcomeScreen extends ConsumerWidget {
   const WelcomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final ended = ref.watch(sessionEndProvider);
     return Scaffold(
       body: SafeArea(
         child: ContentWidth(
@@ -20,6 +23,30 @@ class WelcomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (ended != null)
+                  Card(
+                    key: const ValueKey('session-ended'),
+                    margin: EdgeInsets.zero,
+                    color: theme.colorScheme.secondaryContainer,
+                    child: ListTile(
+                      leading: Icon(
+                        ended == SessionEnd.flatDeleted
+                            ? Icons.delete_outline
+                            : Icons.person_off_outlined,
+                      ),
+                      title: Text(
+                        ended == SessionEnd.flatDeleted
+                            ? l.errorFlatDeleted
+                            : l.errorUnauthorized,
+                      ),
+                      trailing: IconButton(
+                        tooltip: l.ok,
+                        icon: const Icon(Icons.close),
+                        onPressed: () =>
+                            ref.read(sessionEndProvider.notifier).set(null),
+                      ),
+                    ),
+                  ),
                 const Spacer(),
                 Icon(
                   Icons.home_work_outlined,

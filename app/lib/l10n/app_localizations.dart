@@ -2518,6 +2518,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This chart can look further back: it shows how much each person did next to their fair share, and who helped out for others. Pool plans have no assignments, but they count here too.'**
   String get cleaningHistoryInfoChart;
+
+  /// No description provided for @errorFlatDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This flat was deleted.'**
+  String get errorFlatDeleted;
+
+  /// No description provided for @deleteFlatAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete flat'**
+  String get deleteFlatAction;
+
+  /// No description provided for @deleteFlatAskAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask to delete the flat'**
+  String get deleteFlatAskAction;
+
+  /// No description provided for @deleteFlatConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}?'**
+  String deleteFlatConfirmTitle(String name);
+
+  /// No description provided for @deleteFlatConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything in it is deleted: to-dos, money, Putzplan and flat info.'**
+  String get deleteFlatConfirmBody;
+
+  /// No description provided for @deleteFlatContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get deleteFlatContinue;
+
+  /// No description provided for @deleteFlatPermanentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This is permanent'**
+  String get deleteFlatPermanentTitle;
+
+  /// No description provided for @deleteFlatPermanentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The flat is deleted for everyone and can\'t be restored. Export the flat info first if you want to keep it.'**
+  String get deleteFlatPermanentBody;
+
+  /// No description provided for @deleteFlatForGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for good'**
+  String get deleteFlatForGood;
+
+  /// No description provided for @deleteFlatAskTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask your flatmates?'**
+  String get deleteFlatAskTitle;
+
+  /// No description provided for @deleteFlatAskBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The flat is deleted as soon as one flatmate confirms. If nobody does within 7 days, the request lapses.'**
+  String get deleteFlatAskBody;
+
+  /// No description provided for @deleteFlatAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask'**
+  String get deleteFlatAsk;
+
+  /// No description provided for @deletionTheirsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wants to delete the flat'**
+  String deletionTheirsTitle(String name);
+
+  /// No description provided for @deletionTheirsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything is deleted for everyone: to-dos, money, Putzplan and flat info. If nobody confirms, the request lapses on {date}.'**
+  String deletionTheirsBody(String date);
+
+  /// No description provided for @deletionMineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You asked to delete the flat'**
+  String get deletionMineTitle;
+
+  /// No description provided for @deletionMineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It is deleted as soon as a flatmate confirms. Otherwise the request lapses on {date}.'**
+  String deletionMineBody(String date);
+
+  /// No description provided for @deletionKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the flat'**
+  String get deletionKeep;
+
+  /// No description provided for @deletionWithdraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw'**
+  String get deletionWithdraw;
+
+  /// No description provided for @deletionConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get deletionConfirm;
+
+  /// No description provided for @deletionSomeone.
+  ///
+  /// In en, this message translates to:
+  /// **'A flatmate'**
+  String get deletionSomeone;
 }
 
 class _AppLocalizationsDelegate

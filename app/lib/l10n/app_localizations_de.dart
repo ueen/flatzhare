@@ -1529,4 +1529,75 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get cleaningHistoryInfoChart =>
       'Dieses Diagramm kann weiter zurückschauen: Es zeigt, wie viel jede Person im Vergleich zum fairen Anteil gemacht hat und wer für andere eingesprungen ist. Pool-Pläne verteilen nichts, zählen hier aber auch mit.';
+
+  @override
+  String get errorFlatDeleted => 'Diese WG wurde gelöscht.';
+
+  @override
+  String get deleteFlatAction => 'WG löschen';
+
+  @override
+  String get deleteFlatAskAction => 'Löschen der WG anfragen';
+
+  @override
+  String deleteFlatConfirmTitle(String name) {
+    return '$name löschen?';
+  }
+
+  @override
+  String get deleteFlatConfirmBody =>
+      'Alles darin wird gelöscht: To-dos, Geld, Putzplan und WG-Infos.';
+
+  @override
+  String get deleteFlatContinue => 'Weiter';
+
+  @override
+  String get deleteFlatPermanentTitle => 'Das ist endgültig';
+
+  @override
+  String get deleteFlatPermanentBody =>
+      'Die WG wird für alle gelöscht und lässt sich nicht wiederherstellen. Exportiere vorher die WG-Infos, wenn du sie behalten willst.';
+
+  @override
+  String get deleteFlatForGood => 'Endgültig löschen';
+
+  @override
+  String get deleteFlatAskTitle => 'Mitbewohner fragen?';
+
+  @override
+  String get deleteFlatAskBody =>
+      'Die WG wird gelöscht, sobald eine Person zustimmt. Stimmt innerhalb von 7 Tagen niemand zu, verfällt die Anfrage.';
+
+  @override
+  String get deleteFlatAsk => 'Fragen';
+
+  @override
+  String deletionTheirsTitle(String name) {
+    return '$name möchte die WG löschen';
+  }
+
+  @override
+  String deletionTheirsBody(String date) {
+    return 'Alles wird für alle gelöscht: To-dos, Geld, Putzplan und WG-Infos. Stimmt niemand zu, verfällt die Anfrage am $date.';
+  }
+
+  @override
+  String get deletionMineTitle => 'Du hast angefragt, die WG zu löschen';
+
+  @override
+  String deletionMineBody(String date) {
+    return 'Sie wird gelöscht, sobald jemand zustimmt. Sonst verfällt die Anfrage am $date.';
+  }
+
+  @override
+  String get deletionKeep => 'WG behalten';
+
+  @override
+  String get deletionWithdraw => 'Zurückziehen';
+
+  @override
+  String get deletionConfirm => 'Löschen';
+
+  @override
+  String get deletionSomeone => 'Jemand';
 }

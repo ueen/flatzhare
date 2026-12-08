@@ -1520,4 +1520,75 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cleaningHistoryInfoChart =>
       'This chart can look further back: it shows how much each person did next to their fair share, and who helped out for others. Pool plans have no assignments, but they count here too.';
+
+  @override
+  String get errorFlatDeleted => 'This flat was deleted.';
+
+  @override
+  String get deleteFlatAction => 'Delete flat';
+
+  @override
+  String get deleteFlatAskAction => 'Ask to delete the flat';
+
+  @override
+  String deleteFlatConfirmTitle(String name) {
+    return 'Delete $name?';
+  }
+
+  @override
+  String get deleteFlatConfirmBody =>
+      'Everything in it is deleted: to-dos, money, Putzplan and flat info.';
+
+  @override
+  String get deleteFlatContinue => 'Continue';
+
+  @override
+  String get deleteFlatPermanentTitle => 'This is permanent';
+
+  @override
+  String get deleteFlatPermanentBody =>
+      'The flat is deleted for everyone and can\'t be restored. Export the flat info first if you want to keep it.';
+
+  @override
+  String get deleteFlatForGood => 'Delete for good';
+
+  @override
+  String get deleteFlatAskTitle => 'Ask your flatmates?';
+
+  @override
+  String get deleteFlatAskBody =>
+      'The flat is deleted as soon as one flatmate confirms. If nobody does within 7 days, the request lapses.';
+
+  @override
+  String get deleteFlatAsk => 'Ask';
+
+  @override
+  String deletionTheirsTitle(String name) {
+    return '$name wants to delete the flat';
+  }
+
+  @override
+  String deletionTheirsBody(String date) {
+    return 'Everything is deleted for everyone: to-dos, money, Putzplan and flat info. If nobody confirms, the request lapses on $date.';
+  }
+
+  @override
+  String get deletionMineTitle => 'You asked to delete the flat';
+
+  @override
+  String deletionMineBody(String date) {
+    return 'It is deleted as soon as a flatmate confirms. Otherwise the request lapses on $date.';
+  }
+
+  @override
+  String get deletionKeep => 'Keep the flat';
+
+  @override
+  String get deletionWithdraw => 'Withdraw';
+
+  @override
+  String get deletionConfirm => 'Delete';
+
+  @override
+  String get deletionSomeone => 'A flatmate';
 }

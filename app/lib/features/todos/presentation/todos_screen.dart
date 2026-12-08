@@ -43,7 +43,7 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
       await action();
     } on Object catch (e) {
       if (ApiException.from(e).kind == ApiErrorKind.unauthorized) {
-        await ref.read(sessionControllerProvider.notifier).expire();
+        await ref.read(sessionControllerProvider.notifier).expire(e);
         return;
       }
       if (mounted) showError(context, e);

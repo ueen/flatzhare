@@ -736,6 +736,17 @@ function migrations(Config $config): array
             },
             'CREATE INDEX vault_envelopes_device ON vault_envelopes (device_id)',
         ],
+        15 => [
+            // Deleting a flat: with flatmates it takes a request that another member confirms
+            // (it lapses after 7 days). A deleted flat leaves only the hashes of its members'
+            // tokens behind for 30 days, so their other devices hear "deleted", not "removed".
+            'ALTER TABLE flats ADD COLUMN deletion_requested_by VARCHAR(26) NULL',
+            'ALTER TABLE flats ADD COLUMN deletion_expires_at VARCHAR(20) NULL',
+            'CREATE TABLE flat_tombstones (
+                token_hash CHAR(64) NOT NULL PRIMARY KEY,
+                deleted_at VARCHAR(20) NOT NULL
+            ) {opts}',
+        ],
     ];
 }
 
@@ -950,6 +961,9 @@ final class Ctx
             [token_hash($m[1])],
         );
         if ($row === null) {
+            if ($this->db->one('SELECT token_hash FROM flat_tombstones WHERE token_hash = ?', [token_hash($m[1])]) !== null) {
+                throw new ApiError(410, 'flat_deleted', 'This flat was deleted.');
+            }
             throw new ApiError(401, 'unauthorized', 'Unknown or revoked member token.');
         }
 
@@ -1065,6 +1079,10 @@ function flat_json(array $row, Config $config): array
         'name' => as_string($row['name']),
         // The server never knows the code; members' phones do. 0 = no code yet.
         'code_rev' => $row['join_lookup'] === null ? 0 : as_int($row['code_rev']),
+        'deletion' => pending_deletion($row) === null ? null : [
+            'requested_by' => as_string($row['deletion_requested_by']),
+            'expires_at' => as_string($row['deletion_expires_at']),
+        ],
         'created_at' => as_string($row['created_at']),
         'updated_at' => as_string($row['updated_at']),
         'version' => as_int($row['version']),
@@ -1443,6 +1461,135 @@ function rotate_code(Ctx $ctx): Response
     return new Response(200, ['code_rev' => $rev]);
 }
 
+/** How long a request to delete the flat waits for a flatmate. */
+const DELETION_TTL_SECONDS = 7 * 86400;
+
+/** How long a deleted flat's token hashes are kept, so its devices learn it is gone. */
+const TOMBSTONE_TTL_SECONDS = 30 * 86400;
+
+/**
+ * Who asked to delete the flat, while that request is open.
+ *
+ * @param array<string, mixed> $flat
+ */
+function pending_deletion(array $flat): ?string
+{
+    $by = $flat['deletion_requested_by'] ?? null;
+    $until = $flat['deletion_expires_at'] ?? null;
+    if ($by === null || $until === null || as_string($until) <= now_iso()) {
+        return null;
+    }
+
+    return as_string($by);
+}
+
+/** @return array<string, mixed> */
+function load_flat(Ctx $ctx, string $flatId): array
+{
+    $flat = $ctx->db->one('SELECT * FROM flats WHERE id = ?', [$flatId]);
+    if ($flat === null) {
+        throw new ApiError(404, 'not_found', 'Flat not found.');
+    }
+
+    return $flat;
+}
+
+/** Members other than $memberId who joined on a device (named flatmates don't count). */
+function other_joined_members(Db $db, string $flatId, string $memberId): int
+{
+    return as_int($db->one(
+        'SELECT COUNT(*) AS n FROM members WHERE flat_id = ? AND id <> ? AND removed_at IS NULL AND claimed_at IS NOT NULL',
+        [$flatId, $memberId],
+    )['n'] ?? 0);
+}
+
+/** Sets or clears the deletion request; bumps the flat so everyone's app sees it. */
+function set_deletion(Ctx $ctx, string $flatId, ?string $by, ?string $until): void
+{
+    $ctx->db->run(
+        'UPDATE flats SET deletion_requested_by = ?, deletion_expires_at = ?, updated_at = ?, version = version + 1 WHERE id = ?',
+        [$by, $until, now_iso(), $flatId],
+    );
+    touch($ctx->db, $flatId, 'flat');
+}
+
+/**
+ * Asks the flatmates to delete the flat; the first one to confirm deletes it. Asking again
+ * renews your own request; someone else's open request has to be answered instead.
+ */
+function request_flat_deletion(Ctx $ctx): Response
+{
+    $flatId = $ctx->flatId();
+    $me = $ctx->memberId();
+    $ctx->db->tx(static function () use ($ctx, $flatId, $me): void {
+        $by = pending_deletion(load_flat($ctx, $flatId));
+        if ($by !== null && $by !== $me) {
+            throw new ApiError(409, 'deletion_pending', 'A flatmate already asked to delete the flat.');
+        }
+        set_deletion($ctx, $flatId, $me, gmdate('Y-m-d\TH:i:s\Z', time() + DELETION_TTL_SECONDS));
+        audit($ctx->db, $flatId, $me, 'flat.deletion_request', 'flat', $flatId);
+    });
+
+    return new Response(200, flat_json(load_flat($ctx, $flatId), $ctx->config));
+}
+
+/** Withdraws the request (the one who asked) or turns it down (anyone else): the flat stays. */
+function cancel_flat_deletion(Ctx $ctx): Response
+{
+    $flatId = $ctx->flatId();
+    $me = $ctx->memberId();
+    $ctx->db->tx(static function () use ($ctx, $flatId, $me): void {
+        $by = pending_deletion(load_flat($ctx, $flatId));
+        if ($by === null) {
+            return;
+        }
+        set_deletion($ctx, $flatId, null, null);
+        audit($ctx->db, $flatId, $me, $by === $me ? 'flat.deletion_cancel' : 'flat.deletion_decline', 'flat', $flatId);
+    });
+
+    return new Response(200, flat_json(load_flat($ctx, $flatId), $ctx->config));
+}
+
+/**
+ * Deletes the flat and everything in it, for good. Allowed for the only member who joined on a
+ * device, or to confirm a flatmate's open request. Members' devices then get 410 flat_deleted.
+ */
+function delete_flat(Ctx $ctx): Response
+{
+    $flatId = $ctx->flatId();
+    $me = $ctx->memberId();
+    $ctx->db->tx(static function () use ($ctx, $flatId, $me): void {
+        $db = $ctx->db;
+        $by = pending_deletion(load_flat($ctx, $flatId));
+        if (($by === null || $by === $me) && other_joined_members($db, $flatId, $me) > 0) {
+            throw new ApiError(409, 'deletion_needs_approval', 'A flatmate has to confirm deleting the flat.');
+        }
+        $now = now_iso();
+        $db->run('DELETE FROM flat_tombstones WHERE deleted_at < ?', [gmdate('Y-m-d\TH:i:s\Z', time() - TOMBSTONE_TTL_SECONDS)]);
+        foreach ($db->all('SELECT token_hash FROM members WHERE flat_id = ? AND removed_at IS NULL', [$flatId]) as $m) {
+            $db->run('INSERT INTO flat_tombstones (token_hash, deleted_at) VALUES (?, ?)', [$m['token_hash'], $now]);
+        }
+        foreach ($db->all('SELECT id FROM vault_devices WHERE flat_id = ?', [$flatId]) as $d) {
+            delete_vault_device($db, as_string($d['id']));
+        }
+        foreach ($db->all('SELECT id FROM vault_requests WHERE flat_id = ?', [$flatId]) as $r) {
+            delete_vault_request($db, as_string($r['id']));
+        }
+        $db->run('DELETE FROM expense_shares WHERE expense_id IN (SELECT id FROM expenses WHERE flat_id = ?)', [$flatId]);
+        // Children before parents (foreign keys); the flat's audit log goes too.
+        foreach ([
+            'tally_marks', 'tallies', 'cleaning_completions', 'cleaning_tasks', 'cleaning_plans',
+            'settlements', 'expenses', 'fixed_costs', 'fixed_splits', 'todos', 'flat_scopes',
+            'audit_log', 'members',
+        ] as $table) {
+            $db->run("DELETE FROM $table WHERE flat_id = ?", [$flatId]);
+        }
+        $db->run('DELETE FROM flats WHERE id = ?', [$flatId]);
+    });
+
+    return new Response(204);
+}
+
 /**
  * Any member may edit any member of the flat (name, away status): flatmates trust each other,
  * and every change is in the audit log.
@@ -1529,6 +1676,11 @@ function remove_member(Ctx $ctx, array $params): Response
         }
         $self = $targetId === $ctx->memberId();
         audit($db, $flatId, $ctx->memberId(), $self ? 'member.leave' : 'member.remove', 'member', $targetId, ['name' => $target['name']]);
+        // A request to delete the flat leaves with the one who asked.
+        $db->run(
+            'UPDATE flats SET deletion_requested_by = NULL, deletion_expires_at = NULL, version = version + 1 WHERE id = ? AND deletion_requested_by = ?',
+            [$flatId, $targetId],
+        );
         touch($db, $flatId, 'flat');
         if ($todos > 0) {
             touch($db, $flatId, 'todos');
@@ -4497,7 +4649,10 @@ function routes(): array
         ['POST', '#^/v1/flats/join/preview$#', join_preview(...), true],
         ['GET', '#^/v1/flat$#', get_flat(...), true],
         ['PATCH', '#^/v1/flat$#', update_flat(...), true],
+        ['DELETE', '#^/v1/flat$#', delete_flat(...), true],
         ['PUT', '#^/v1/flat/code$#', rotate_code(...), true],
+        ['POST', '#^/v1/flat/deletion$#', request_flat_deletion(...), true],
+        ['DELETE', '#^/v1/flat/deletion$#', cancel_flat_deletion(...), true],
         ['POST', '#^/v1/members$#', add_member(...), true],
         ['PATCH', '#^/v1/members/(?<memberId>[0-9A-Za-z]{26})$#', update_member(...), true],
         ['DELETE', '#^/v1/members/(?<memberId>[0-9A-Za-z]{26})$#', remove_member(...), true],

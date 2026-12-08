@@ -25,6 +25,7 @@ class SessionController extends AsyncNotifier<FlatState?> {
     } on ApiException catch (e) {
       if (e.kind == ApiErrorKind.unauthorized) {
         await repo.forget();
+        ref.read(sessionEndProvider.notifier).set(SessionEnd.of(e));
         return null;
       }
       if (cached != null && e.kind != ApiErrorKind.updateRequired) {
@@ -48,6 +49,7 @@ class SessionController extends AsyncNotifier<FlatState?> {
       memberName: memberName,
       flatmates: flatmates,
     );
+    ref.read(sessionEndProvider.notifier).set(null);
     state = AsyncData(next);
   }
 
@@ -62,6 +64,7 @@ class SessionController extends AsyncNotifier<FlatState?> {
       memberName: memberName,
       memberId: memberId,
     );
+    ref.read(sessionEndProvider.notifier).set(null);
     state = AsyncData(next);
   }
 
@@ -166,10 +169,39 @@ class SessionController extends AsyncNotifier<FlatState?> {
     state = const AsyncData(null);
   }
 
-  /// This device was removed from the flat (a call came back 401): forget it.
-  Future<void> expire() async {
+  /// This device was removed from the flat, or the flat was deleted (a call
+  /// came back 401/410, the [cause]): forget it and say why on the welcome
+  /// screen.
+  Future<void> expire([Object? cause]) async {
     await _repo.forget();
+    ref
+        .read(sessionEndProvider.notifier)
+        .set(cause == null ? SessionEnd.removed : SessionEnd.of(cause));
     state = const AsyncData(null);
+  }
+
+  /// Asks the flatmates to delete the flat (or renews this device's request).
+  Future<void> requestDeletion() => _run(() async {
+    await _applyFlat(await _repo.requestDeletion());
+  });
+
+  /// Withdraws this member's request, or declines a flatmate's.
+  Future<void> cancelDeletion() => _run(() async {
+    await _applyFlat(await _repo.cancelDeletion());
+  });
+
+  /// Deletes the flat for everyone: when this member is the only one who
+  /// joined, or to confirm a flatmate's request.
+  Future<void> deleteFlat() => _run(() async {
+    await _repo.deleteFlat();
+    await _repo.forget();
+    ref.read(sessionEndProvider.notifier).set(SessionEnd.flatDeleted);
+    state = const AsyncData(null);
+  });
+
+  Future<void> _applyFlat(Flat flat) async {
+    final current = _current!;
+    await _apply(current.copyWith(flat: flat));
   }
 
   Future<void> _updateMember(String memberId, UpdateMemberRequest body) =>
@@ -202,7 +234,7 @@ class SessionController extends AsyncNotifier<FlatState?> {
       await action();
     } on ApiException catch (e) {
       if (e.kind == ApiErrorKind.unauthorized) {
-        await expire();
+        await expire(e);
       } else if (e.kind == ApiErrorKind.conflict) {
         try {
           state = AsyncData(await _repo.fetch());
@@ -214,6 +246,29 @@ class SessionController extends AsyncNotifier<FlatState?> {
     }
   }
 }
+
+/// Why this device is no longer in a flat, for the welcome screen. `null`
+/// when it never was or the user left on purpose.
+enum SessionEnd {
+  removed,
+  flatDeleted;
+
+  static SessionEnd of(Object error) => ApiException.from(error).isFlatDeleted
+      ? SessionEnd.flatDeleted
+      : SessionEnd.removed;
+}
+
+class SessionEndNotifier extends Notifier<SessionEnd?> {
+  @override
+  SessionEnd? build() => null;
+
+  // ignore: use_setters_to_change_properties
+  void set(SessionEnd? value) => state = value;
+}
+
+final sessionEndProvider = NotifierProvider<SessionEndNotifier, SessionEnd?>(
+  SessionEndNotifier.new,
+);
 
 final sessionControllerProvider =
     AsyncNotifierProvider<SessionController, FlatState?>(SessionController.new);

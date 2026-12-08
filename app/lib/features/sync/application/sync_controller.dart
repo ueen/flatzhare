@@ -57,7 +57,7 @@ class SyncController {
     } on ApiException catch (e) {
       if (e.kind == ApiErrorKind.unauthorized) {
         _cursor = null;
-        await _ref.read(sessionControllerProvider.notifier).expire();
+        await _ref.read(sessionControllerProvider.notifier).expire(e);
       }
       rethrow;
     }

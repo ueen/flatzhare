@@ -224,6 +224,74 @@ paths:
         '426':
           $ref: '#/components/responses/UpdateRequired'
 
+    delete:
+      tags: [flat]
+      operationId: deleteFlat
+      summary: Delete the flat for everyone
+      description: |
+        Deletes the flat and everything in it: members, to-dos, money, cleaning plans, flat info
+        envelopes and the audit log. Allowed when the caller is the only member who has joined, or
+        when another member has asked to delete it (`POST /flat/deletion`) and the request has not
+        expired: the first other member who confirms deletes the flat. Afterwards every former
+        member's token gets `410 flat_deleted` for 30 days, then the usual 401.
+      responses:
+        '204':
+          description: The flat is gone.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/DeletionConflict'
+        '410':
+          $ref: '#/components/responses/FlatDeleted'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+  /flat/deletion:
+    post:
+      tags: [flat]
+      operationId: requestFlatDeletion
+      summary: Ask the flatmates to delete the flat
+      description: |
+        Starts (or renews) the caller's request to delete the flat. It shows up as `deletion` on the
+        flat for everyone and lapses after 7 days. Another member deletes the flat by confirming
+        (`DELETE /flat`) or declines (`DELETE /flat/deletion`). Logged.
+      responses:
+        '200':
+          description: The flat with the open request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flat'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/DeletionConflict'
+        '410':
+          $ref: '#/components/responses/FlatDeleted'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
+    delete:
+      tags: [flat]
+      operationId: cancelFlatDeletion
+      summary: Withdraw or decline the request to delete the flat
+      description: |
+        Clears the open request: the requester withdraws it, anyone else declines it. Does nothing
+        when no request is open. Logged.
+      responses:
+        '200':
+          description: The flat without a request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flat'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '410':
+          $ref: '#/components/responses/FlatDeleted'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
   /flat/code:
     put:
       tags: [flat]
@@ -1481,6 +1549,20 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorBody'
+    DeletionConflict:
+      description: >-
+        `deletion_needs_approval` (others have joined: ask them first) or `deletion_pending`
+        (another member's request is open: confirm or decline it).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    FlatDeleted:
+      description: The flat this token belonged to was deleted (`flat_deleted`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
     UpdateRequired:
       description: The app is older than the server's minimum version (`error.min_app_version`).
       content:
@@ -1532,7 +1614,7 @@ components:
 
     Flat:
       type: object
-      required: [id, name, code_rev, created_at, updated_at, version]
+      required: [id, name, code_rev, deletion, created_at, updated_at, version]
       description: The flat's display name is free text; its 4-word code is only the invite.
       properties:
         id:
@@ -1551,6 +1633,11 @@ components:
             Counts invitation code changes. The server never knows the code itself; members' devices
             remember it with this number, and a different number means the remembered code is out
             of date. 0 means the flat has no code yet (flats from before codes were made on the device).
+        deletion:
+          description: An open request to delete the flat, or null.
+          oneOf:
+            - $ref: '#/components/schemas/FlatDeletion'
+            - type: 'null'
         created_at:
           type: string
           format: date-time
@@ -1559,6 +1646,18 @@ components:
           format: date-time
         version:
           type: integer
+
+    FlatDeletion:
+      type: object
+      required: [requested_by, expires_at]
+      properties:
+        requested_by:
+          type: string
+          description: Member id of the member who asked.
+        expires_at:
+          type: string
+          format: date-time
+          description: The request lapses at this time unless someone confirms it.
 
     MemberStatus:
       type: string

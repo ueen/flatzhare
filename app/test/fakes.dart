@@ -156,17 +156,20 @@ FlatState flatState({
   int codeRev = 1,
   String name = 'Sunny Side',
   int version = 1,
+  FlatDeletion? deletion,
+  List<Member>? members,
 }) => FlatState(
   meId: 'me',
   flat: Flat(
     id: 'flat',
     name: name,
     codeRev: codeRev,
+    deletion: deletion,
     createdAt: _t,
     updatedAt: _t,
     version: version,
   ),
-  members: [member('me', 'Anna'), member('jonas', 'Jonas')],
+  members: members ?? [member('me', 'Anna'), member('jonas', 'Jonas')],
 );
 
 JoinPreview joinPreview(String flatName, [List<OpenMember> open = const []]) =>

@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
+import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
+import '../../flat/presentation/deletion.dart';
 import '../../sync/application/sync_controller.dart';
 
 enum HomeTab { todos, cleaning, money, info }
@@ -111,7 +113,14 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           ),
         ],
       ),
-      body: widget.shell,
+      body: Column(
+        children: [
+          const ContentWidth(
+            child: DeletionCard(margin: EdgeInsets.fromLTRB(12, 4, 12, 8)),
+          ),
+          Expanded(child: widget.shell),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: widget.shell.currentIndex,
         onDestinationSelected: (i) => widget.shell.goBranch(

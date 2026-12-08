@@ -4,6 +4,8 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'flat_deletion.dart';
+
 part 'flat.freezed.dart';
 part 'flat.g.dart';
 
@@ -24,6 +26,9 @@ abstract class Flat with _$Flat {
     /// of date. 0 means the flat has no code yet (flats from before codes were made on the device).
     ///
     @JsonKey(name: 'code_rev') required int codeRev,
+
+    /// An open request to delete the flat, or null.
+    required FlatDeletion? deletion,
     @JsonKey(name: 'created_at') required DateTime createdAt,
     @JsonKey(name: 'updated_at') required DateTime updatedAt,
     required int version,

@@ -37,7 +37,8 @@ class ApiException implements Exception {
         ? (data['error'] as Map).cast<String, Object?>()
         : const <String, Object?>{};
     final kind = switch (status) {
-      401 => ApiErrorKind.unauthorized,
+      // 410: the whole flat was deleted; for the app that ends the session too.
+      401 || 410 => ApiErrorKind.unauthorized,
       404 => ApiErrorKind.notFound,
       409 => ApiErrorKind.conflict,
       400 || 422 => ApiErrorKind.validation,
@@ -69,6 +70,9 @@ class ApiException implements Exception {
 
   /// Another flat already has this invitation code: make new words.
   bool get isCodeTaken => code == 'code_taken';
+
+  /// The flat this device belonged to was deleted.
+  bool get isFlatDeleted => code == 'flat_deleted';
 
   @override
   String toString() => 'ApiException($kind, $status, $code: $message)';

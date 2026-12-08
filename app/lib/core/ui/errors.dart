@@ -10,6 +10,7 @@ String errorText(AppLocalizations l, Object error) {
   final e = ApiException.from(error);
   return switch (e.kind) {
     ApiErrorKind.network => l.errorNetwork,
+    ApiErrorKind.unauthorized when e.isFlatDeleted => l.errorFlatDeleted,
     ApiErrorKind.unauthorized => l.errorUnauthorized,
     ApiErrorKind.notFound => l.errorNotFound,
     ApiErrorKind.conflict when e.isCodeTaken => l.createCodeTaken,

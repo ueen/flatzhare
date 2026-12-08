@@ -16,6 +16,7 @@ export 'models/error_body.dart';
 export 'models/error_detail.dart';
 export 'models/health.dart';
 export 'models/flat.dart';
+export 'models/flat_deletion.dart';
 export 'models/member_status.dart';
 export 'models/member.dart';
 export 'models/flat_state.dart';

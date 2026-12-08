@@ -66,6 +66,31 @@ abstract class FlatClient {
     @Header('If-Match') String? ifMatch,
   });
 
+  /// Delete the flat for everyone.
+  ///
+  /// Deletes the flat and everything in it: members, to-dos, money, cleaning plans, flat info.
+  /// envelopes and the audit log. Allowed when the caller is the only member who has joined, or.
+  /// when another member has asked to delete it (`POST /flat/deletion`) and the request has not.
+  /// expired: the first other member who confirms deletes the flat. Afterwards every former.
+  /// member's token gets `410 flat_deleted` for 30 days, then the usual 401.
+  @DELETE('/flat')
+  Future<void> deleteFlat();
+
+  /// Ask the flatmates to delete the flat.
+  ///
+  /// Starts (or renews) the caller's request to delete the flat. It shows up as `deletion` on the.
+  /// flat for everyone and lapses after 7 days. Another member deletes the flat by confirming.
+  /// (`DELETE /flat`) or declines (`DELETE /flat/deletion`). Logged.
+  @POST('/flat/deletion')
+  Future<Flat> requestFlatDeletion();
+
+  /// Withdraw or decline the request to delete the flat.
+  ///
+  /// Clears the open request: the requester withdraws it, anyone else declines it. Does nothing.
+  /// when no request is open. Logged.
+  @DELETE('/flat/deletion')
+  Future<Flat> cancelFlatDeletion();
+
   /// Set a new invitation code.
   ///
   /// Replaces the invitation code with one the app picked (only `join` is sent). Old invites stop.
