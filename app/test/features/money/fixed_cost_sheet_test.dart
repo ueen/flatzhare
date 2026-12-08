@@ -190,6 +190,30 @@ void main() {
     );
   });
 
+  testWidgets('equally: every flatmate is listed with their share', (
+    tester,
+  ) async {
+    await openSplit(tester);
+    expect(find.byKey(const ValueKey('equal-row-me')), findsOneWidget);
+    expect(find.byKey(const ValueKey('equal-row-jonas')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('equal-row-jonas')),
+        matching: find.text('Jonas'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('750.00'), findsNWidgets(2));
+    // Adding someone stays possible below the list.
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Add flatmate'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a flatmate added in the split sheet gets their own row', (
     tester,
   ) async {

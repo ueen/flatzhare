@@ -518,6 +518,19 @@ class CostSplitEditor extends StatelessWidget {
       ),
     );
 
+    /// Equal mode: just the name and what they pay.
+    Widget equalRow(String id) => Padding(
+      key: ValueKey('equal-row-$id'),
+      padding: const EdgeInsets.only(top: 12),
+      child: Row(
+        children: [
+          Expanded(child: name(id)),
+          const SizedBox(width: 12),
+          SizedBox(width: 96, child: shareText(shares?[id])),
+        ],
+      ),
+    );
+
     final showError = check.error != null && (showErrors || check.errorNow);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -546,6 +559,9 @@ class CostSplitEditor extends StatelessWidget {
             const SizedBox(height: 8),
             picker,
           ],
+          // Everyone who shares, so a missing flatmate stands out.
+          const SizedBox(height: 4),
+          for (final id in names.keys) equalRow(id),
         ] else ...[
           if (mode == CostSplitMode.area) ...[
             const SizedBox(height: 16),
