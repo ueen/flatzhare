@@ -1,12 +1,16 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
+import '../../../core/settings/device_prefs.dart';
 import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../cleaning/application/cleaning_notifications.dart';
+import '../../cleaning/data/cleaning_repository.dart';
 import '../../flat/application/session_controller.dart';
 import '../../flat/presentation/deletion.dart';
 import '../../sync/application/sync_controller.dart';
@@ -45,6 +49,10 @@ class HomeShell extends ConsumerStatefulWidget {
 
   static const pollInterval = Duration(seconds: 30);
 
+  /// On the web with notifications on, a hidden tab still checks this
+  /// often, so thank-yous arrive while another tab is in front.
+  static const hiddenPollInterval = Duration(minutes: 2);
+
   @override
   ConsumerState<HomeShell> createState() => _HomeShellState();
 }
@@ -63,10 +71,26 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         _refresh();
         _startTimer();
       },
-      onHide: _stopTimer,
+      onHide: _onHide,
     );
+    // Every new Putzplan state goes past the notifications (thank-yous and
+    // the next reminders).
+    ref.listenManual(cleaningOverviewProvider, (_, next) {
+      final overview = next.value;
+      if (overview != null) {
+        unawaited(ref.read(cleaningNotificationsProvider).check(overview));
+      }
+    }, fireImmediately: true);
     _refresh();
     _startTimer();
+  }
+
+  void _onHide() {
+    if (kIsWeb && ref.read(devicePrefsProvider).notifications) {
+      _startTimer(HomeShell.hiddenPollInterval);
+    } else {
+      _stopTimer();
+    }
   }
 
   @override
@@ -76,9 +100,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     super.dispose();
   }
 
-  void _startTimer() {
+  void _startTimer([Duration every = HomeShell.pollInterval]) {
     _timer?.cancel();
-    _timer = Timer.periodic(HomeShell.pollInterval, (_) => _refresh());
+    _timer = Timer.periodic(every, (_) => _refresh());
   }
 
   void _stopTimer() {

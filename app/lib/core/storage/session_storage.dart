@@ -18,6 +18,7 @@ class SessionStorage {
   static const _inviteKey = 'invite';
   static const _vaultDeviceKey = 'vault_device';
   static const _fairGuessesKey = 'fair_guesses';
+  static const _cleaningSeenKey = 'cleaning_seen';
 
   /// Language and colour (DevicePrefs). Not part of the session: they stay
   /// when the member leaves the flat.
@@ -106,6 +107,21 @@ class SessionStorage {
   Future<void> saveFairGuesses(List<Map<String, Object?>> json) =>
       _storage.write(key: _fairGuessesKey, value: jsonEncode(json));
 
+  /// What the Putzplan notifications last saw (see SeenTask), as JSON, or
+  /// null before the first check. Goes with the session.
+  Future<Map<String, Object?>?> readCleaningSeen() async {
+    try {
+      final raw = await _storage.read(key: _cleaningSeenKey);
+      if (raw == null) return null;
+      return jsonDecode(raw) as Map<String, Object?>;
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> saveCleaningSeen(Map<String, Object?> json) =>
+      _storage.write(key: _cleaningSeenKey, value: jsonEncode(json));
+
   Future<Map<String, Object?>> readDevicePrefs() async {
     try {
       final raw = await _storage.read(key: _devicePrefsKey);
@@ -126,6 +142,7 @@ class SessionStorage {
     await _storage.delete(key: infoKey);
     await _storage.delete(key: _vaultDeviceKey);
     await _storage.delete(key: _fairGuessesKey);
+    await _storage.delete(key: _cleaningSeenKey);
     _token = null;
     _tokenLoaded = true;
   }

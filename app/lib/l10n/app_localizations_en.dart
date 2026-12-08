@@ -147,9 +147,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get languageLabel => 'Language';
 
   @override
-  String get languageDevice => 'Device language';
-
-  @override
   String get colorLabel => 'Colour';
 
   @override
@@ -162,7 +159,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paletteViolet => 'Violet';
 
   @override
-  String get paletteOrange => 'Orange';
+  String get palettePink => 'Pink';
+
+  @override
+  String get paletteCoral => 'Coral';
 
   @override
   String get save => 'Save';
@@ -1733,5 +1733,76 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String fixedChartSegment(String cost, String amount) {
     return '$cost: $amount';
+  }
+
+  @override
+  String get notifySetting => 'Putzplan notifications';
+
+  @override
+  String get notifySettingHint =>
+      'A morning reminder when a task is due, and a thank-you when someone else finishes one.';
+
+  @override
+  String get notifySettingHintWeb =>
+      'A thank-you when someone else finishes a task, while this tab is open. Reminders work in the Android and iOS app.';
+
+  @override
+  String get notifyDenied =>
+      'Notifications are blocked. Allow them in your device or browser settings.';
+
+  @override
+  String get notifyChannel => 'Putzplan';
+
+  @override
+  String get notifyReminderTitle => 'Putzplan';
+
+  @override
+  String notifyDueToday(String tasks) {
+    return 'Your turn today: $tasks';
+  }
+
+  @override
+  String notifyOverdue(String tasks) {
+    return 'Still open: $tasks';
+  }
+
+  @override
+  String notifyUpForGrabs(String tasks) {
+    return 'Up for grabs: $tasks';
+  }
+
+  @override
+  String notifyDoneTitle(String task) {
+    return '$task is done';
+  }
+
+  @override
+  String notifyThanks1(String name) {
+    return 'Thanks to $name, that\'s off the list.';
+  }
+
+  @override
+  String notifyThanks2(String name) {
+    return '$name took care of it. Nice teamwork!';
+  }
+
+  @override
+  String notifyThanks3(String name) {
+    return 'Done by $name. The flat says thank you.';
+  }
+
+  @override
+  String notifyThanks4(String name) {
+    return '$name did it. One less thing for everyone.';
+  }
+
+  @override
+  String notifyThanks5(String name) {
+    return 'Big thanks to $name!';
+  }
+
+  @override
+  String notifyDidItForYou(String name) {
+    return '$name did it for you. Maybe say thanks?';
   }
 }

@@ -350,12 +350,6 @@ abstract class AppLocalizations {
   /// **'Language'**
   String get languageLabel;
 
-  /// No description provided for @languageDevice.
-  ///
-  /// In en, this message translates to:
-  /// **'Device language'**
-  String get languageDevice;
-
   /// No description provided for @colorLabel.
   ///
   /// In en, this message translates to:
@@ -380,11 +374,17 @@ abstract class AppLocalizations {
   /// **'Violet'**
   String get paletteViolet;
 
-  /// No description provided for @paletteOrange.
+  /// No description provided for @palettePink.
   ///
   /// In en, this message translates to:
-  /// **'Orange'**
-  String get paletteOrange;
+  /// **'Pink'**
+  String get palettePink;
+
+  /// No description provided for @paletteCoral.
+  ///
+  /// In en, this message translates to:
+  /// **'Coral'**
+  String get paletteCoral;
 
   /// No description provided for @save.
   ///
@@ -2866,6 +2866,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{cost}: {amount}'**
   String fixedChartSegment(String cost, String amount);
+
+  /// No description provided for @notifySetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Putzplan notifications'**
+  String get notifySetting;
+
+  /// No description provided for @notifySettingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A morning reminder when a task is due, and a thank-you when someone else finishes one.'**
+  String get notifySettingHint;
+
+  /// No description provided for @notifySettingHintWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'A thank-you when someone else finishes a task, while this tab is open. Reminders work in the Android and iOS app.'**
+  String get notifySettingHintWeb;
+
+  /// No description provided for @notifyDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are blocked. Allow them in your device or browser settings.'**
+  String get notifyDenied;
+
+  /// No description provided for @notifyChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Putzplan'**
+  String get notifyChannel;
+
+  /// No description provided for @notifyReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Putzplan'**
+  String get notifyReminderTitle;
+
+  /// No description provided for @notifyDueToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Your turn today: {tasks}'**
+  String notifyDueToday(String tasks);
+
+  /// No description provided for @notifyOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Still open: {tasks}'**
+  String notifyOverdue(String tasks);
+
+  /// No description provided for @notifyUpForGrabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Up for grabs: {tasks}'**
+  String notifyUpForGrabs(String tasks);
+
+  /// No description provided for @notifyDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{task} is done'**
+  String notifyDoneTitle(String task);
+
+  /// No description provided for @notifyThanks1.
+  ///
+  /// In en, this message translates to:
+  /// **'Thanks to {name}, that\'s off the list.'**
+  String notifyThanks1(String name);
+
+  /// No description provided for @notifyThanks2.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} took care of it. Nice teamwork!'**
+  String notifyThanks2(String name);
+
+  /// No description provided for @notifyThanks3.
+  ///
+  /// In en, this message translates to:
+  /// **'Done by {name}. The flat says thank you.'**
+  String notifyThanks3(String name);
+
+  /// No description provided for @notifyThanks4.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} did it. One less thing for everyone.'**
+  String notifyThanks4(String name);
+
+  /// No description provided for @notifyThanks5.
+  ///
+  /// In en, this message translates to:
+  /// **'Big thanks to {name}!'**
+  String notifyThanks5(String name);
+
+  /// No description provided for @notifyDidItForYou.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} did it for you. Maybe say thanks?'**
+  String notifyDidItForYou(String name);
 }
 
 class _AppLocalizationsDelegate

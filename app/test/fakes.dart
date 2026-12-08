@@ -1,6 +1,8 @@
 import 'package:flatzhare/core/api/generated/export.dart';
+import 'package:flatzhare/core/notifications/local_notifications.dart';
 import 'package:flatzhare/core/settings/device_prefs.dart';
 import 'package:flatzhare/core/storage/session_storage.dart';
+import 'package:flatzhare/features/cleaning/application/background_check.dart';
 import 'package:flatzhare/features/cleaning/application/fair_guesses.dart';
 import 'package:flatzhare/features/cleaning/data/cleaning_repository.dart';
 import 'package:flatzhare/features/cleaning/domain/fair_guess.dart';
@@ -73,6 +75,7 @@ List<Override> appOverrides(
   FairGuessStore? fairGuesses,
   DevicePrefs prefs = const DevicePrefs(language: 'en'),
   DevicePrefsStore? prefsStore,
+  LocalNotifications? notifications,
 }) {
   final sync = MockSyncController();
   when(sync.sync).thenAnswer((_) async {});
@@ -90,6 +93,10 @@ List<Override> appOverrides(
           : StoredInvite(code: inviteCode, codeRev: 1, flatKey: const [1]),
     ),
     syncControllerProvider.overrideWithValue(sync),
+    localNotificationsProvider.overrideWithValue(
+      notifications ?? FakeNotifications(),
+    ),
+    cleaningBackgroundProvider.overrideWithValue(const NoBackground()),
     todoListProvider.overrideWith(
       (ref) => Stream.value(TodoList(items: todos, doneRetentionDays: 7)),
     ),
@@ -435,3 +442,59 @@ Tally tally(
   updatedAt: _t,
   version: version,
 );
+
+/// Records what the app would show or schedule.
+/// The background check isn't there in tests.
+class NoBackground implements CleaningBackground {
+  const NoBackground();
+
+  @override
+  Future<void> register() async {}
+
+  @override
+  Future<void> cancel() async {}
+}
+
+class FakeNotifications implements LocalNotifications {
+  FakeNotifications({this.allowed = true, this.canSchedule = true});
+
+  bool allowed;
+  @override
+  final bool canSchedule;
+  final shown = <({int id, String title, String body})>[];
+  final scheduled = <({int id, DateTime at, String title, String body})>[];
+  int cancelledAll = 0;
+
+  @override
+  Future<bool> requestPermission() async => allowed;
+
+  @override
+  Future<bool> isAllowed() async => allowed;
+
+  @override
+  Future<void> show(
+    int id, {
+    required String title,
+    required String body,
+    required String channel,
+  }) async => shown.add((id: id, title: title, body: body));
+
+  @override
+  Future<void> schedule(
+    int id,
+    DateTime at, {
+    required String title,
+    required String body,
+    required String channel,
+  }) async => scheduled.add((id: id, at: at, title: title, body: body));
+
+  @override
+  Future<void> cancelScheduled() async => scheduled.clear();
+
+  @override
+  Future<void> cancelAll() async {
+    cancelledAll++;
+    shown.clear();
+    scheduled.clear();
+  }
+}

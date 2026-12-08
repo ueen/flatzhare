@@ -66,12 +66,12 @@
   "settingsDevice": "This device",
   "settingsDeviceHint": "Only on this device. Your flatmates keep their own.",
   "languageLabel": "Language",
-  "languageDevice": "Device language",
   "colorLabel": "Colour",
   "paletteTeal": "Teal",
   "paletteBlue": "Blue",
   "paletteViolet": "Violet",
-  "paletteOrange": "Orange",
+  "palettePink": "Pink",
+  "paletteCoral": "Coral",
   "save": "Save",
   "cancel": "Cancel",
   "inviteAction": "Invite flatmates",
@@ -1291,6 +1291,92 @@
         "type": "String"
       },
       "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "notifySetting": "Putzplan notifications",
+  "notifySettingHint": "A morning reminder when a task is due, and a thank-you when someone else finishes one.",
+  "notifySettingHintWeb": "A thank-you when someone else finishes a task, while this tab is open. Reminders work in the Android and iOS app.",
+  "notifyDenied": "Notifications are blocked. Allow them in your device or browser settings.",
+  "notifyChannel": "Putzplan",
+  "notifyReminderTitle": "Putzplan",
+  "notifyDueToday": "Your turn today: {tasks}",
+  "@notifyDueToday": {
+    "placeholders": {
+      "tasks": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyOverdue": "Still open: {tasks}",
+  "@notifyOverdue": {
+    "placeholders": {
+      "tasks": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyUpForGrabs": "Up for grabs: {tasks}",
+  "@notifyUpForGrabs": {
+    "placeholders": {
+      "tasks": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyDoneTitle": "{task} is done",
+  "@notifyDoneTitle": {
+    "placeholders": {
+      "task": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyThanks1": "Thanks to {name}, that's off the list.",
+  "@notifyThanks1": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyThanks2": "{name} took care of it. Nice teamwork!",
+  "@notifyThanks2": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyThanks3": "Done by {name}. The flat says thank you.",
+  "@notifyThanks3": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyThanks4": "{name} did it. One less thing for everyone.",
+  "@notifyThanks4": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyThanks5": "Big thanks to {name}!",
+  "@notifyThanks5": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyDidItForYou": "{name} did it for you. Maybe say thanks?",
+  "@notifyDidItForYou": {
+    "placeholders": {
+      "name": {
         "type": "String"
       }
     }

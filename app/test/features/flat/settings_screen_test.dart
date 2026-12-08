@@ -26,6 +26,7 @@ void main() {
     WidgetTester tester, {
     FlatState? state,
     DevicePrefsStore? prefsStore,
+    FakeNotifications? notifications,
   }) async {
     if (state != null) {
       when(() => repo.cachedState()).thenAnswer((_) async => state);
@@ -36,7 +37,11 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: appOverrides(repo, prefsStore: prefsStore),
+        overrides: appOverrides(
+          repo,
+          prefsStore: prefsStore,
+          notifications: notifications,
+        ),
         retry: (_, _) => null,
         child: const FlatzhareApp(),
       ),
@@ -134,6 +139,47 @@ void main() {
       final after = Theme.of(tester.element(find.text('Language')));
       expect(after.colorScheme.primary, isNot(before.colorScheme.primary));
       expect(find.text('Violet'), findsOne);
+    });
+  });
+
+  group('notifications', () {
+    final toggle = find.byKey(const ValueKey('notifications-switch'));
+
+    testWidgets('turning them on asks, stores and plans reminders', (
+      tester,
+    ) async {
+      final store = MemoryDevicePrefsStore();
+      final n = FakeNotifications();
+      await openSettings(tester, prefsStore: store, notifications: n);
+      await tester.scrollUntilVisible(toggle, 200);
+      expect(find.text('Putzplan notifications'), findsOne);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+
+      expect(store.saved?.notifications, isTrue);
+      expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+      expect(find.textContaining('blocked'), findsNothing);
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(store.saved?.notifications, isFalse);
+      expect(n.cancelledAll, 1);
+    });
+
+    testWidgets('a no from the OS shows a hint and stays off', (tester) async {
+      final store = MemoryDevicePrefsStore();
+      await openSettings(
+        tester,
+        prefsStore: store,
+        notifications: FakeNotifications(allowed: false),
+      );
+      await tester.scrollUntilVisible(toggle, 200);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+
+      expect(store.saved, isNull);
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+      expect(find.textContaining('Notifications are blocked'), findsOne);
     });
   });
 
