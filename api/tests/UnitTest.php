@@ -30,6 +30,8 @@ use function Flatzhare\ulid;
 use function Flatzhare\weighted_split;
 use function Flatzhare\grid_start;
 
+use const Flatzhare\BALANCE_WINDOW_DAYS;
+
 final class UnitTest extends TestCase
 {
     public function testJoinLookupMatchesTheProtocolVector(): void
@@ -383,35 +385,40 @@ final class UnitTest extends TestCase
     }
 
     /**
-     * 4 people, 5 tasks (one small, a mix of intervals and weekdays), 8 weeks; D is away for days 14–27. Runs the same
-     * rules as the API: assign ahead to whoever is home on the due date, done on the due date.
+     * Runs the API's rotation rules day by day: tasks are assigned ahead to whoever is home on the
+     * due date, by the balance over the last BALANCE_WINDOW_DAYS days.
+     *
+     * @param list<string> $members
+     * @param list<array{0: string, 1: int, 2: ?int, 3: ?int}> $tasks [id, weight, weekday, interval days]
+     * @param (callable(string, int): bool)|null $home whether a member is home on a day
+     * @param (callable(string, string, int, int): ?string)|null $doer (task, assignee, day, due day) → who does it today, or null
+     * @return list<array{day: int, task: string, member_id: string, weight: int, present_ids: list<string>}>
      */
-    public function testRotationSimulationIsFair(): void
+    private static function simulate(array $members, array $tasks, int $days, ?callable $home = null, ?callable $doer = null): array
     {
-        $members = ['A', 'B', 'C', 'D'];
-        $home = static fn(string $m, int $day): bool => $m !== 'D' || $day < 14 || $day > 27;
+        $home ??= static fn(string $m, int $day): bool => true;
+        $doer ??= static fn(string $t, string $a, int $day, int $due): ?string => $day >= $due ? $a : null;
         $start = '2026-01-05';
-        $tasks = [];
-        foreach ([['bath', 3, null, 7], ['kitchen', 3, 1, null], ['trash', 1, 4, 3], ['vacuum', 3, null, 7], ['floors', 3, 6, 14]] as [$id, $w, $wd, $n]) {
+        $dayOf = static fn(string $date): int => (int) ((strtotime($date . ' UTC') - strtotime($start . ' UTC')) / 86400);
+        $open = [];
+        foreach ($tasks as [$id, $w, $wd, $n]) {
             $s = new Schedule($wd, $n, $start);
-            $tasks[$id] = ['w' => $w, 's' => $s, 'due' => first_due_on($s, $start), 'who' => null];
+            $open[$id] = ['w' => $w, 's' => $s, 'due' => first_due_on($s, $start), 'who' => null];
         }
-        $completions = [];
+        $log = [];
         /** @var array<string, array<string, string>> $lastDone task => member => last day done */
         $lastDone = [];
-        $doneBy = array_fill_keys($members, 0);
-        $dayOf = static fn(string $date): int => (int) ((strtotime($date . ' UTC') - strtotime($start . ' UTC')) / 86400);
 
-        $assign = static function (int $today) use (&$tasks, &$completions, &$lastDone, $members, $home, $dayOf): void {
-            uasort($tasks, static fn(array $x, array $y): int => $x['due'] <=> $y['due']);
+        $assign = static function (int $today) use (&$open, &$log, &$lastDone, $members, $home, $dayOf): void {
+            uasort($open, static fn(array $x, array $y): int => $x['due'] <=> $y['due']);
             $pending = [];
-            foreach ($tasks as $t) {
+            foreach ($open as $t) {
                 if ($t['who'] !== null && $home($t['who'], max($today, $dayOf($t['due'])))) {
                     $pending[$t['who']] = ($pending[$t['who']] ?? 0.0) + $t['w'];
                 }
             }
-            $balances = cleaning_balances($completions);
-            foreach ($tasks as $id => $t) {
+            $balances = cleaning_balances(array_filter($log, static fn(array $c): bool => $c['day'] > $today - BALANCE_WINDOW_DAYS));
+            foreach ($open as $id => $t) {
                 $on = max($today, $dayOf($t['due']));
                 if ($t['who'] !== null && $home($t['who'], $on)) {
                     continue;
@@ -419,40 +426,142 @@ final class UnitTest extends TestCase
                 $candidates = array_values(array_filter($members, static fn(string $m): bool => $home($m, $on)));
                 $pick = pick_assignee($candidates, $balances, $pending, $lastDone[$id] ?? [], $id);
                 self::assertNotNull($pick);
-                $tasks[$id]['who'] = $pick;
+                $open[$id]['who'] = $pick;
                 $pending[$pick] = ($pending[$pick] ?? 0.0) + $t['w'];
             }
         };
 
-        for ($day = 0; $day < 56; $day++) {
+        for ($day = 0; $day < $days; $day++) {
             $date = add_days($start, $day);
             $assign($day);
-            foreach ($tasks as $id => $t) {
-                if ($t['due'] > $date) {
+            foreach (array_keys($open) as $id) {
+                $t = $open[$id];
+                $due = $dayOf($t['due']);
+                if ($due > $day || $t['who'] === null) {
                     continue;
                 }
-                $who = (string) $t['who'];
-                self::assertTrue($home($who, $day), "$who got $id on day $day while away");
-                $completions[] = [
-                    'member_id' => $who,
-                    'weight' => $t['w'],
+                self::assertTrue($home($t['who'], $day), "{$t['who']} got $id on day $day while away");
+                $who = $doer($id, $t['who'], $day, $due);
+                if ($who === null) {
+                    continue;
+                }
+                $log[] = [
+                    'day' => $day, 'task' => $id, 'member_id' => $who, 'weight' => $t['w'],
                     'present_ids' => array_values(array_filter($members, static fn(string $m): bool => $home($m, $day))),
                 ];
-                $doneBy[$who] += $t['w'];
                 $lastDone[$id][$who] = $date;
-                $tasks[$id]['due'] = next_due_on($t['s'], $date, $t['due']);
-                $tasks[$id]['who'] = null;
+                $open[$id]['due'] = next_due_on($t['s'], $date, $t['due']);
+                $open[$id]['who'] = null;
                 $assign($day);
             }
         }
 
-        // Everyone's balance (effort done minus fair share of days at home) ends close to 0.
-        foreach (cleaning_balances($completions) as $m => $balance) {
-            self::assertLessThanOrEqual(3.0, abs($balance), "$m is off by $balance");
+        return $log;
+    }
+
+    /**
+     * Effort done minus fair share (shared among who was home) per member, for tasks done in [$from, $to).
+     *
+     * @param list<array{day: int, task: string, member_id: string, weight: int, present_ids: list<string>}> $log
+     * @return array<string, float>
+     */
+    private static function balanceBetween(array $log, int $from, int $to): array
+    {
+        return cleaning_balances(array_filter($log, static fn(array $c): bool => $c['day'] >= $from && $c['day'] < $to));
+    }
+
+    /** @return list<array{0: string, 1: int, 2: ?int, 3: ?int}> */
+    private static function usualPlan(): array
+    {
+        // Saturdays, 7 days after last done, small every 3 days, Wednesdays, every other Sunday.
+        return [['bath', 3, 6, null], ['kitchen', 3, null, 7], ['trash', 1, null, 3], ['vacuum', 3, 3, null], ['floors', 3, 7, 14]];
+    }
+
+    /** 4 people, 5 tasks (one small, a mix of intervals and weekdays), 8 weeks; D is away for days 14–27. */
+    public function testRotationSimulationIsFair(): void
+    {
+        $home = static fn(string $m, int $day): bool => $m !== 'D' || $day < 14 || $day > 27;
+        $log = self::simulate(['A', 'B', 'C', 'D'], self::usualPlan(), 56, $home);
+        $doneBy = array_fill_keys(['A', 'B', 'C', 'D'], 0);
+        foreach ($log as $c) {
+            $doneBy[$c['member_id']] += $c['weight'];
         }
-        // D did less in total (two weeks away), the others about the same.
+
+        // Everyone's balance (effort done minus fair share of days at home) ends close to 0.
+        foreach (self::balanceBetween($log, 0, 56) as $m => $balance) {
+            self::assertLessThanOrEqual(4.5, abs($balance), "$m is off by $balance");
+        }
+        // D did less in total (two weeks away), the others within 2 tasks of each other.
         self::assertLessThan(min($doneBy['A'], $doneBy['B'], $doneBy['C']), $doneBy['D']);
-        self::assertLessThanOrEqual(4, max($doneBy['A'], $doneBy['B'], $doneBy['C']) - min($doneBy['A'], $doneBy['B'], $doneBy['C']));
+        self::assertLessThanOrEqual(6, max($doneBy['A'], $doneBy['B'], $doneBy['C']) - min($doneBy['A'], $doneBy['B'], $doneBy['C']));
+    }
+
+    /**
+     * Ben is always 3 days late with his tasks. Late doesn't change the share: in every 4 weeks,
+     * everyone stays within 1½ tasks (4.5 effort points) of their fair share.
+     */
+    public function testLateMemberStillGetsAnEqualShare(): void
+    {
+        $late = static fn(string $t, string $a, int $day, int $due): ?string => $day >= $due + ($a === 'B' ? 3 : 0) ? $a : null;
+        $log = self::simulate(['A', 'B', 'C', 'D'], self::usualPlan(), 168, null, $late);
+        for ($from = 0; $from < 168; $from += 28) {
+            foreach (self::balanceBetween($log, $from, $from + 28) as $m => $balance) {
+                self::assertLessThanOrEqual(4.5, abs($balance), "$m is off by $balance in the month from day $from");
+            }
+        }
+    }
+
+    /**
+     * Chris skips weeks 1–4 and Anna does his tasks. The next month Chris gets more than usual, and
+     * Anna less; after that, the old month is forgotten and everyone is within a task of an equal share.
+     */
+    public function testSkippedMonthEvensOutAndIsThenForgotten(): void
+    {
+        $skip = static function (string $t, string $a, int $day, int $due): ?string {
+            if ($day < $due) {
+                return null;
+            }
+            if ($a === 'C' && $day < 28) {
+                return $day >= $due + 2 ? 'A' : null;
+            }
+
+            return $a;
+        };
+        $log = self::simulate(['A', 'B', 'C', 'D'], self::usualPlan(), 168, null, $skip);
+        $month = static fn(int $i): array => self::balanceBetween($log, $i * 28, ($i + 1) * 28);
+
+        self::assertLessThan(-9.0, $month(0)['C']);
+        // Month 2: Chris makes up for part of it, Anna gets a break.
+        self::assertGreaterThan(3.0, $month(1)['C']);
+        self::assertLessThan(-3.0, $month(1)['A']);
+        // Months 3 to 6: forgotten, everyone even again.
+        foreach ([2, 3, 4, 5] as $i) {
+            foreach ($month($i) as $m => $balance) {
+                self::assertLessThanOrEqual(3.0, abs($balance), "$m is off by $balance in month " . ($i + 1));
+            }
+        }
+    }
+
+    /**
+     * A calm plan with long intervals (every other Saturday, every 14, 21, 30 and 60 days), 3 people,
+     * 24 weeks: the 4 weeks still keep the load even, and a monthly task rotates between everyone
+     * because it goes to whoever did that task longest ago.
+     */
+    public function testOddIntervalsRotateEveryTask(): void
+    {
+        $plan = [['bath', 3, 6, 14], ['kitchen', 3, null, 14], ['floors', 3, null, 21], ['windows', 3, null, 30], ['balcony', 3, null, 60]];
+        $log = self::simulate(['A', 'B', 'C'], $plan, 168);
+
+        foreach (self::balanceBetween($log, 0, 168) as $m => $balance) {
+            self::assertLessThanOrEqual(4.5, abs($balance), "$m is off by $balance");
+        }
+        $windows = array_fill_keys(['A', 'B', 'C'], 0);
+        foreach ($log as $c) {
+            if ($c['task'] === 'windows') {
+                $windows[$c['member_id']]++;
+            }
+        }
+        self::assertSame(['A' => 2, 'B' => 2, 'C' => 2], $windows);
     }
 
     public function testTodoSortTimeBumpsWeekly(): void

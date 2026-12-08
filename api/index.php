@@ -2938,6 +2938,11 @@ const CLEANING_MODES = ['rotation', 'pool'];
 /** Fairness weight of a normal task; a small one counts a third. */
 const TASK_WEIGHT = 3;
 const TASK_WEIGHT_SMALL = 1;
+/**
+ * The fairness rule only remembers the last 4 weeks: a missed or covered month evens out over the
+ * next weeks and is then forgotten, so nobody pays back for ever. The history shows the long view.
+ */
+const BALANCE_WINDOW_DAYS = 28;
 const CLEANING_MAX_PLANS = 10;
 const CLEANING_MAX_TASKS = 30;
 const TALLY_PERIODS = ['week', 'month'];
@@ -3114,10 +3119,17 @@ function task_schedule(array $row): Schedule
     );
 }
 
-/** @return list<array{member_id: string, weight: int, present_ids: list<string>}> */
+/**
+ * Tasks done in the balance window: the last BALANCE_WINDOW_DAYS days, today included.
+ *
+ * @return list<array{member_id: string, weight: int, present_ids: list<string>}>
+ */
 function load_completions(Ctx $ctx, string $flatId): array
 {
-    $rows = $ctx->db->all('SELECT member_id, weight, present_ids FROM cleaning_completions WHERE flat_id = ? AND undone_at IS NULL', [$flatId]);
+    $rows = $ctx->db->all(
+        'SELECT member_id, weight, present_ids FROM cleaning_completions WHERE flat_id = ? AND undone_at IS NULL AND done_on > ?',
+        [$flatId, add_days($ctx->today(), -BALANCE_WINDOW_DAYS)],
+    );
 
     return array_map(static fn(array $r): array => [
         'member_id' => as_string($r['member_id']),

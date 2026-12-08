@@ -1594,6 +1594,30 @@ final class ApiTest extends TestCase
         self::assertSame([$a, $a, $a], array_column(self::cleaning($token)['plans'][0]['tasks'], 'assignee_id'));
     }
 
+    public function testFairnessOnlyCountsTheLastFourWeeks(): void
+    {
+        [$anna, $a, $b, $c] = self::flatOfThree();
+        $token = $anna['token'];
+        $plan = self::addPlan($token, ['name' => 'P', 'mode' => 'rotation', 'tasks' => [['name' => 'T', 'interval_days' => 7]]]);
+        $task = $plan['tasks'][0];
+        $find = self::pdo()->prepare('SELECT flat_id FROM cleaning_tasks WHERE id = ?');
+        $find->execute([$task['id']]);
+        $flatId = $find->fetchColumn();
+        $insert = self::pdo()->prepare(
+            "INSERT INTO cleaning_completions (id, flat_id, plan_id, task_id, member_id, weight, present_ids, round, done_on, prev_state, created_by, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, '{}', NULL, '2026-01-01T00:00:00Z')",
+        );
+        $all = (string) json_encode([$a, $b, $c]);
+        // Anna did a lot 29 days ago (forgotten), Chris a normal and Ben a small task this week.
+        foreach ([[$a, 30, 29], [$c, 3, 3], [$b, 1, 2]] as $i => [$who, $weight, $daysAgo]) {
+            $insert->execute([sprintf('01TESTCOMPLETION%010d', $i), $flatId, $plan['id'], 'other-task', $who, $weight, $all, date('Y-m-d', strtotime("-$daysAgo days"))]);
+        }
+        self::pdo()->prepare('UPDATE cleaning_tasks SET assignee_id = NULL WHERE id = ?')->execute([$task['id']]);
+
+        // Counting all time, Ben (least done) would be next; within 4 weeks it's Anna.
+        self::assertSame($a, self::cleaning($token)['plans'][0]['tasks'][0]['assignee_id']);
+    }
+
     public function testTallies(): void
     {
         [$anna, $a, $b, $c] = self::flatOfThree();
