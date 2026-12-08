@@ -8,6 +8,7 @@ import '../../../core/api/api_exception.dart';
 import '../../../core/api/generated/export.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/ui/errors.dart';
+import '../../../core/ui/member_colors.dart';
 import '../../../core/ui/message_view.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
@@ -370,7 +371,10 @@ class _BalanceTile extends StatelessWidget {
       _ => (l.balanceSettled, scheme.outline),
     };
     return ListTile(
-      leading: CircleAvatar(child: Text(name.characters.first.toUpperCase())),
+      leading: MemberAvatar(
+        name: names.of(balance.memberId),
+        slot: memberSlot(names.currentIds, balance.memberId),
+      ),
       title: Text(name),
       trailing: Text(
         text,

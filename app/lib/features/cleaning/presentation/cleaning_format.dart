@@ -79,6 +79,12 @@ class CleaningNames {
   /// Everyone's ids in the order of `people` (the order they joined).
   List<String> get ids => _people.keys.toList();
 
+  /// The current members' ids, in join order (for their colours).
+  List<String> get currentIds => [
+    for (final p in _people.values)
+      if (!p.removed) p.id,
+  ];
+
   String of(String? id) => _people[id]?.name ?? l.moneyFormerMember;
 
   /// "You" for me, else the name.

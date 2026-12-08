@@ -117,13 +117,16 @@ void main() {
       );
 
       expect(find.text('Bathroom'), findsOneWidget);
-      expect(find.text('You for Jonas'), findsOneWidget);
+      expect(find.text('Anna'), findsOneWidget); // only names, never "You"
+      expect(find.text('You for Jonas'), findsNothing);
+      expect(find.byTooltip('for Jonas'), findsOneWidget);
       expect(find.text('today'), findsOneWidget);
       expect(find.text('Trash'), findsOneWidget);
       expect(find.text('Jonas small'), findsOneWidget);
       expect(find.text('yesterday'), findsOneWidget);
 
-      // Only the task done for someone else carries the helping-hand badge.
+      // Only the task done for someone else carries the helping hand, after
+      // its title.
       expect(find.byKey(const ValueKey('helped-badge')), findsOneWidget);
       expect(find.byIcon(helpedIcon), findsNWidgets(2)); // + the legend
     });
@@ -205,11 +208,15 @@ void main() {
 
       expect(find.text('Before you look'), findsOneWidget);
       expect(hidden, findsOneWidget);
+      // Asked on the card itself, not in a dialog, and the list waits.
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.text('Bathroom'), findsNothing);
       await tester.tap(find.text('About my fair share'));
       await tester.pumpAndSettle();
 
       expect(find.text('Before you look'), findsNothing);
       expect(hidden, findsNothing);
+      expect(find.text('Bathroom'), findsOneWidget);
       expect(store.saved.single.guess, FairShare.fair);
       expect(store.saved.single.days, 28);
       expect(find.text('Your guess: About my fair share'), findsOneWidget);
@@ -247,6 +254,7 @@ void main() {
       expect(find.text('Before you look'), findsNothing);
       expect(hidden, findsNothing);
       expect(result, findsNothing);
+      expect(find.text('Bathroom'), findsOneWidget);
       expect(store.saved.single.guess, isNull);
     });
 

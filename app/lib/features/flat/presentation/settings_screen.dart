@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/api/generated/export.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/ui/errors.dart';
+import '../../../core/ui/member_colors.dart';
 import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/session_controller.dart';
@@ -116,6 +117,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final others = state.members.where((m) => m.id != state.meId).toList()
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     final deletion = openDeletion(state);
+    final ids = [for (final m in state.members) m.id];
 
     return Scaffold(
       appBar: AppBar(
@@ -168,6 +170,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _Header(l.settingsMembers),
                 _MemberTile(
                   member: me,
+                  slot: memberSlot(ids, me.id),
                   isMe: true,
                   onTap: () => _rename(
                     title: l.yourNameLabel,
@@ -180,6 +183,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 for (final m in others)
                   _MemberTile(
                     member: m,
+                    slot: memberSlot(ids, m.id),
                     onTap: () => _rename(
                       title: l.memberNameTitle,
                       current: m.name,
@@ -261,12 +265,14 @@ class _Header extends StatelessWidget {
 class _MemberTile extends StatelessWidget {
   const _MemberTile({
     required this.member,
+    required this.slot,
     required this.onTap,
     this.isMe = false,
     this.onRemove,
   });
 
   final Member member;
+  final int slot;
   final bool isMe;
   final VoidCallback onTap;
   final VoidCallback? onRemove;
@@ -275,10 +281,9 @@ class _MemberTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final away = member.status == MemberStatus.away;
-    final initial = member.name.isEmpty ? '?' : member.name.characters.first;
     return ListTile(
       onTap: onTap,
-      leading: CircleAvatar(child: Text(initial.toUpperCase())),
+      leading: MemberAvatar(name: member.name, slot: slot),
       title: Text(isMe ? '${member.name} (${l.memberYou})' : member.name),
       subtitle: switch ((member.joined, away)) {
         (false, true) => Text(

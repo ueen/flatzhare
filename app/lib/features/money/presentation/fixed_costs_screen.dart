@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/api/generated/export.dart';
+import '../../../core/ui/member_colors.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
 import '../../flat/presentation/add_flatmate_link.dart';
@@ -226,12 +227,10 @@ class _TotalTile extends StatelessWidget {
         l.fixedTotalBuffer(amountText(context, total.bufferCents)),
     ];
     return ListTile(
-      leading: CircleAvatar(
-        radius: 16,
-        child: Text(
-          names.of(id).characters.firstOrNull?.toUpperCase() ?? '?',
-          style: theme.textTheme.labelLarge,
-        ),
+      leading: MemberAvatar(
+        name: names.of(id),
+        slot: memberSlot(names.currentIds, id),
+        size: 32,
       ),
       title: Text(names.labelled(id)),
       subtitle: lines.isEmpty ? null : Text(lines.join('\n')),

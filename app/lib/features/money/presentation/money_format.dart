@@ -50,6 +50,12 @@ class MoneyNames {
     return name;
   }
 
+  /// The current members' ids, in join order (for their colours).
+  List<String> get currentIds => [
+    for (final p in _people.values)
+      if (!p.removed) p.id,
+  ];
+
   bool isRemoved(String id) => _people[id]?.removed ?? true;
 }
 

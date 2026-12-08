@@ -11,6 +11,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
 import '../../flat/presentation/add_flatmate_link.dart';
 import '../../flat/presentation/away.dart';
+import '../../flat/presentation/flat_member_avatar.dart';
 import '../../sync/application/sync_controller.dart';
 import '../data/cleaning_repository.dart';
 import 'cleaning_format.dart';
@@ -492,28 +493,6 @@ class _PlanCard extends StatelessWidget {
 }
 
 /// A round avatar with the first letter of [name].
-class _Initial extends StatelessWidget {
-  const _Initial({required this.name, this.size = 40, this.highlight = false});
-
-  final String name;
-  final double size;
-  final bool highlight;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final initial = name.isEmpty ? '?' : name.characters.first.toUpperCase();
-    return CircleAvatar(
-      radius: size / 2,
-      backgroundColor: highlight ? scheme.primary : scheme.secondaryContainer,
-      foregroundColor: highlight
-          ? scheme.onPrimary
-          : scheme.onSecondaryContainer,
-      child: Text(initial),
-    );
-  }
-}
-
 /// "Overdue by 2 days" in red, other due texts muted.
 /// The due date in a task's subtitle. After a name ("Jonas, due today") the
 /// first letter is lowercased; the due strings start with a plain word in
@@ -581,7 +560,7 @@ class _RotationTaskTile extends StatelessWidget {
                 backgroundColor: scheme.surfaceContainerHighest,
                 child: Icon(Icons.person_off_outlined, color: scheme.outline),
               )
-            : _Initial(name: names.of(assignee), highlight: mine),
+            : FlatMemberAvatar(id: assignee, name: names.of(assignee)),
       ),
       title: Text(
         task.name,
@@ -853,11 +832,7 @@ class _WhoDialog extends StatelessWidget {
                     tileColor: m.id == highlightId
                         ? scheme.secondaryContainer
                         : null,
-                    leading: _Initial(
-                      name: m.name,
-                      size: 32,
-                      highlight: m.id == highlightId,
-                    ),
+                    leading: FlatMemberAvatar(id: m.id, name: m.name, size: 32),
                     title: Text(m.name),
                     subtitle: m.id == highlightId ? Text(highlightHint) : null,
                     onTap: () => Navigator.pop(context, m.id),
@@ -894,13 +869,10 @@ class _PresenceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final away = member.status == MemberStatus.away;
-    final initial = member.name.isEmpty ? '?' : member.name.characters.first;
     return SwitchListTile(
-      secondary: CircleAvatar(
-        child: away
-            ? const Icon(Icons.luggage_outlined, size: 20)
-            : Text(initial.toUpperCase()),
-      ),
+      secondary: away
+          ? const CircleAvatar(child: Icon(Icons.luggage_outlined, size: 20))
+          : FlatMemberAvatar(id: member.id, name: member.name),
       title: Text(isMe ? '${member.name} (${l.memberYou})' : member.name),
       subtitle: Text(away ? awayLabel(context, member) : l.cleaningPresent),
       // On = in the flat and in the rotation.

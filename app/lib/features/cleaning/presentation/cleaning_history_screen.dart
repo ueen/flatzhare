@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/api/generated/export.dart';
 import '../../../core/ui/errors.dart';
+import '../../../core/ui/member_colors.dart';
 import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
@@ -28,9 +29,6 @@ class CleaningHistoryScreen extends ConsumerStatefulWidget {
 class _CleaningHistoryScreenState extends ConsumerState<CleaningHistoryScreen> {
   int _days = 28;
 
-  /// The guess question was shown (or is showing) on this visit.
-  bool _prompted = false;
-
   /// It was answered or skipped; the pie shows even if saving that failed.
   bool _answered = false;
 
@@ -48,13 +46,8 @@ class _CleaningHistoryScreenState extends ConsumerState<CleaningHistoryScreen> {
       h.entries.length >= 3 &&
       guessDue(g, DateTime.now());
 
-  Future<void> _ask() async {
-    if (!mounted) return;
-    final guess = await showDialog<FairShare>(
-      context: context,
-      builder: (_) => const _GuessDialog(),
-    );
-    if (!mounted) return;
+  /// The guess, or null when skipped with the X.
+  Future<void> _answer(FairShare? guess) async {
     setState(() => _answered = true);
     try {
       await ref
@@ -95,10 +88,8 @@ class _CleaningHistoryScreenState extends ConsumerState<CleaningHistoryScreen> {
       manyPlans = entries.map((e) => e.planName).toSet().length > 1;
       final mine = h.shares.where((s) => s.memberId == meId).firstOrNull;
       final ask = _shouldAsk(h, mine, guesses);
-      if (ask && !_prompted) {
-        _prompted = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) => _ask());
-      }
+      // The list would give the answer away, so it waits for the guess too.
+      if (ask) entries = const [];
       // The latest answer, next to the share it was about.
       final last = guesses?.lastOrNull;
       final guess = last?.guess;
@@ -111,7 +102,12 @@ class _CleaningHistoryScreenState extends ConsumerState<CleaningHistoryScreen> {
           ? (guess: guess, actual: fairShareOf(mine.effort, mine.fairEffort))
           : null;
       top = [
-        _ShareCard(history: h, names: names, hidden: ask, guess: result),
+        _ShareCard(
+          history: h,
+          names: names,
+          onGuess: ask ? _answer : null,
+          guess: result,
+        ),
         if (entries.isEmpty)
           Padding(
             padding: const EdgeInsets.all(32),
@@ -164,7 +160,7 @@ class _CleaningHistoryScreenState extends ConsumerState<CleaningHistoryScreen> {
                 entry: e,
                 names: names!,
                 today: today!,
-                color: memberColor(context, names.slot(e.memberId)),
+                slot: names.slot(e.memberId),
                 showPlan: manyPlans,
               );
             },
@@ -175,54 +171,12 @@ class _CleaningHistoryScreenState extends ConsumerState<CleaningHistoryScreen> {
   }
 }
 
-/// The eight categorical hues (validated for neighbouring slices, light and
-/// dark), one per member in the order they joined. A member keeps their colour
-/// whatever the ranking; from the ninth member on they share a grey.
-const _lightHues = [
-  Color(0xFF257DE0),
-  Color(0xFFF47230),
-  Color(0xFF00B894),
-  Color(0xFFF2A600),
-  Color(0xFFEE7FAC),
-  Color(0xFF008A17),
-  Color(0xFF6A4CE2),
-  Color(0xFFEC4647),
-];
-const _darkHues = [
-  Color(0xFF338CED),
-  Color(0xFFE76624),
-  Color(0xFF00A888),
-  Color(0xFFD28E05),
-  Color(0xFFE24D8B),
-  Color(0xFF0AAC23),
-  Color(0xFF9887EF),
-  Color(0xFFEB6263),
-];
-
-@visibleForTesting
-Color memberColor(BuildContext context, int slot) {
-  final theme = Theme.of(context);
-  final hues = theme.brightness == Brightness.dark ? _darkHues : _lightHues;
-  return slot < hues.length ? hues[slot] : theme.colorScheme.outline;
-}
-
-/// [color] as text: a little darker on light surfaces (lighter on dark ones),
-/// so a yellow or pink initial stays readable.
-@visibleForTesting
-Color memberInk(BuildContext context, Color color) =>
-    Theme.of(context).brightness == Brightness.dark
-    ? Color.lerp(color, Colors.white, 0.15)!
-    : Color.lerp(color, Colors.black, 0.25)!;
-
 /// Marks a task someone did for the flatmate it was assigned to.
 const helpedIcon = Icons.volunteer_activism;
 
 extension on CleaningNames {
-  /// The member's colour slot: their place in the flat's join order.
-  int slot(String id) {
-    final i = ids.indexOf(id);
-    return i < 0 ? ids.length : i;
-  }
+  /// The member's colour slot: their place among the current members.
+  int slot(String id) => memberSlot(currentIds, id);
 }
 
 /// One pie slice (or legend row).
@@ -265,9 +219,9 @@ List<Slice> slicesOf(
   final slices = <Slice>[];
   for (final s in shares) {
     final slot = names.slot(s.memberId);
-    if (slot >= _lightHues.length && slices.isNotEmpty) {
+    if (slot >= memberHueCount && slices.isNotEmpty) {
       final last = slices.last;
-      if (last.slot >= _lightHues.length) {
+      if (last.slot >= memberHueCount) {
         slices[slices.length - 1] = Slice(
           slot: last.slot,
           label: l.cleaningHistoryOthers,
@@ -297,15 +251,16 @@ class _ShareCard extends StatelessWidget {
   const _ShareCard({
     required this.history,
     required this.names,
-    this.hidden = false,
+    this.onGuess,
     this.guess,
   });
 
   final CleaningHistory history;
   final CleaningNames names;
 
-  /// Blurred while the guess question is open, so it doesn't give it away.
-  final bool hidden;
+  /// Set while asking for the member's guess: the card is blurred, so it
+  /// doesn't give the answer away, and the question sits on top of it.
+  final ValueChanged<FairShare?>? onGuess;
 
   /// The member's guess and how they really did.
   final ({FairShare guess, FairShare actual})? guess;
@@ -425,15 +380,22 @@ class _ShareCard extends StatelessWidget {
         ),
       ),
     );
-    if (!hidden) return card;
-    return IgnorePointer(
-      child: ExcludeSemantics(
-        child: ImageFiltered(
-          key: const ValueKey('share-hidden'),
-          imageFilter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-          child: card,
+    final onGuess = this.onGuess;
+    if (onGuess == null) return card;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        IgnorePointer(
+          child: ExcludeSemantics(
+            child: ImageFiltered(
+              key: const ValueKey('share-hidden'),
+              imageFilter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+              child: card,
+            ),
+          ),
         ),
-      ),
+        _GuessPanel(onGuess: onGuess),
+      ],
     );
   }
 }
@@ -505,58 +467,77 @@ class _GuessResult extends StatelessWidget {
   }
 }
 
-/// Asks how much of the cleaning the member thinks they did. Closing it with
-/// the X skips it; either way it asks again in about a month.
-class _GuessDialog extends StatelessWidget {
-  const _GuessDialog();
+/// Asks how much of the cleaning the member thinks they did, on top of the
+/// blurred pie. The X skips it; either way it asks again in about a month.
+class _GuessPanel extends StatelessWidget {
+  const _GuessPanel({required this.onGuess});
+
+  final ValueChanged<FairShare?> onGuess;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return AlertDialog(
-      scrollable: true,
-      titlePadding: const EdgeInsets.fromLTRB(24, 12, 12, 0),
-      title: Row(
-        children: [
-          Expanded(child: Text(l.fairGuessTitle)),
-          IconButton(
-            tooltip: l.fairGuessSkip,
-            icon: const Icon(Icons.close),
-            onPressed: () => Navigator.pop(context),
-          ),
-        ],
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(l.fairGuessQuestion, style: theme.textTheme.bodyLarge),
-          const SizedBox(height: 16),
-          for (final share in FairShare.values)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
+    return Card(
+      key: const ValueKey('guess-panel'),
+      elevation: 6,
+      margin: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 8, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l.fairGuessTitle,
+                    style: theme.textTheme.titleLarge,
                   ),
                 ),
-                icon: Icon(share.icon),
-                label: Text(share.guessText(l)),
-                onPressed: () => Navigator.pop(context, share),
+                IconButton(
+                  tooltip: l.fairGuessSkip,
+                  icon: const Icon(Icons.close),
+                  onPressed: () => onGuess(null),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(l.fairGuessQuestion, style: theme.textTheme.bodyLarge),
+                  const SizedBox(height: 16),
+                  for (final share in FairShare.values)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                        ),
+                        icon: Icon(share.icon),
+                        label: Text(share.guessText(l)),
+                        onPressed: () => onGuess(share),
+                      ),
+                    ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l.fairGuessNote,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
-          const SizedBox(height: 8),
-          Text(
-            l.fairGuessNote,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -668,14 +649,14 @@ class _EntryTile extends StatelessWidget {
     required this.entry,
     required this.names,
     required this.today,
-    required this.color,
+    required this.slot,
     required this.showPlan,
   });
 
   final CleaningHistoryEntry entry;
   final CleaningNames names;
   final String today;
-  final Color color;
+  final int slot;
   final bool showPlan;
 
   @override
@@ -684,63 +665,34 @@ class _EntryTile extends StatelessWidget {
     final theme = Theme.of(context);
     final name = names.of(entry.memberId);
     final forId = entry.forMemberId;
-    final avatar = Container(
-      width: 40,
-      height: 40,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: color.withValues(alpha: 0.16),
-        border: Border.all(color: color, width: 2.5),
-      ),
-      child: Text(
-        name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-        style: theme.textTheme.titleMedium?.copyWith(
-          color: memberInk(context, color),
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
+    final avatar = MemberAvatar(name: name, slot: slot);
+    final title = showPlan
+        ? '${entry.taskName} ${entry.planName}'
+        : entry.taskName;
     return ListTile(
-      leading: forId == null
-          ? avatar
-          : Stack(
-              clipBehavior: Clip.none,
+      leading: avatar,
+      title: forId == null
+          ? Text(title)
+          : Row(
               children: [
-                avatar,
-                Positioned(
-                  right: -6,
-                  bottom: -4,
-                  child: Tooltip(
-                    message: l.cleaningHistoryFor(names.short(forId)),
-                    child: Container(
-                      key: const ValueKey('helped-badge'),
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: theme.colorScheme.primary,
-                        border: Border.all(
-                          color: theme.colorScheme.surface,
-                          width: 2,
-                        ),
-                      ),
-                      child: Icon(
-                        helpedIcon,
-                        size: 12,
-                        color: theme.colorScheme.onPrimary,
-                      ),
-                    ),
+                Flexible(child: Text(title)),
+                const SizedBox(width: 6),
+                Tooltip(
+                  message: l.cleaningHistoryFor(names.of(forId)),
+                  child: Icon(
+                    helpedIcon,
+                    key: const ValueKey('helped-badge'),
+                    size: 16,
+                    color: theme.colorScheme.primary,
+                    semanticLabel: l.cleaningHistoryFor(names.of(forId)),
                   ),
                 ),
               ],
             ),
-      title: Text(
-        showPlan ? '${entry.taskName} ${entry.planName}' : entry.taskName,
-      ),
+      // Only names: "You" reads oddly next to them, in German even more.
       subtitle: Text(
         [
-          names.short(entry.memberId),
-          if (forId != null) l.cleaningHistoryFor(names.short(forId)),
+          names.of(entry.memberId),
           if (entry.small) l.cleaningHistorySmall,
         ].join(' '),
       ),
