@@ -148,6 +148,17 @@ Color memberColor(BuildContext context, int slot) {
   return slot < hues.length ? hues[slot] : theme.colorScheme.outline;
 }
 
+/// [color] as text: a little darker on light surfaces (lighter on dark ones),
+/// so a yellow or pink initial stays readable.
+@visibleForTesting
+Color memberInk(BuildContext context, Color color) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? Color.lerp(color, Colors.white, 0.15)!
+    : Color.lerp(color, Colors.black, 0.25)!;
+
+/// Marks a task someone did for the flatmate it was assigned to.
+const helpedIcon = Icons.volunteer_activism;
+
 extension on CleaningNames {
   /// The member's colour slot: their place in the flat's join order.
   int slot(String id) {
@@ -300,12 +311,29 @@ class _ShareCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(s.label, overflow: TextOverflow.ellipsis),
-                          Text(
-                            [
-                              l.cleaningHistoryTasks(s.done),
-                              if (s.helped > 0)
-                                l.cleaningHistoryHelped(s.helped),
-                            ].join(' · '),
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(text: l.cleaningHistoryTasks(s.done)),
+                                if (s.helped > 0) ...[
+                                  const TextSpan(text: ' · '),
+                                  WidgetSpan(
+                                    alignment: PlaceholderAlignment.middle,
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(right: 3),
+                                      child: Icon(
+                                        helpedIcon,
+                                        size: 14,
+                                        color: scheme.primary,
+                                      ),
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: l.cleaningHistoryHelped(s.helped),
+                                  ),
+                                ],
+                              ],
+                            ),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
@@ -449,21 +477,56 @@ class _EntryTile extends StatelessWidget {
     final theme = Theme.of(context);
     final name = names.of(entry.memberId);
     final forId = entry.forMemberId;
-    return ListTile(
-      leading: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: color.withValues(alpha: 0.16),
-          border: Border.all(color: color, width: 2.5),
-        ),
-        child: Text(
-          name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-          style: theme.textTheme.titleMedium,
+    final avatar = Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color.withValues(alpha: 0.16),
+        border: Border.all(color: color, width: 2.5),
+      ),
+      child: Text(
+        name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+        style: theme.textTheme.titleMedium?.copyWith(
+          color: memberInk(context, color),
+          fontWeight: FontWeight.w700,
         ),
       ),
+    );
+    return ListTile(
+      leading: forId == null
+          ? avatar
+          : Stack(
+              clipBehavior: Clip.none,
+              children: [
+                avatar,
+                Positioned(
+                  right: -6,
+                  bottom: -4,
+                  child: Tooltip(
+                    message: l.cleaningHistoryFor(names.short(forId)),
+                    child: Container(
+                      key: const ValueKey('helped-badge'),
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: theme.colorScheme.primary,
+                        border: Border.all(
+                          color: theme.colorScheme.surface,
+                          width: 2,
+                        ),
+                      ),
+                      child: Icon(
+                        helpedIcon,
+                        size: 12,
+                        color: theme.colorScheme.onPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
       title: Text(
         showPlan ? '${entry.taskName} · ${entry.planName}' : entry.taskName,
       ),

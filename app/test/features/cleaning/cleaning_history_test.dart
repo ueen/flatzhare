@@ -106,7 +106,10 @@ void main() {
       expect(find.text('Jonas'), findsOneWidget);
       expect(find.text('75% · fair 50%'), findsOneWidget);
       expect(find.text('25% · fair 50%'), findsOneWidget);
-      expect(find.text('1 task · helped out once'), findsOneWidget);
+      expect(
+        find.textContaining('helped out once', findRichText: true),
+        findsOneWidget,
+      );
 
       expect(find.text('Bathroom'), findsOneWidget);
       expect(find.text('You · for Jonas'), findsOneWidget);
@@ -114,6 +117,10 @@ void main() {
       expect(find.text('Trash'), findsOneWidget);
       expect(find.text('Jonas · small'), findsOneWidget);
       expect(find.text('yesterday'), findsOneWidget);
+
+      // Only the task done for someone else carries the helping-hand badge.
+      expect(find.byKey(const ValueKey('helped-badge')), findsOneWidget);
+      expect(find.byIcon(helpedIcon), findsNWidgets(2)); // + the legend
     });
 
     testWidgets('the period switch asks for a longer window', (tester) async {
