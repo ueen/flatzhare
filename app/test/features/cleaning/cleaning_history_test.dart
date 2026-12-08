@@ -104,18 +104,18 @@ void main() {
       expect(find.text('2 tasks'), findsOneWidget);
       expect(find.text('Anna (you)'), findsOneWidget);
       expect(find.text('Jonas'), findsOneWidget);
-      expect(find.text('75% · fair 50%'), findsOneWidget);
-      expect(find.text('25% · fair 50%'), findsOneWidget);
+      expect(find.text('75% fair 50%'), findsOneWidget);
+      expect(find.text('25% fair 50%'), findsOneWidget);
       expect(
         find.textContaining('helped out once', findRichText: true),
         findsOneWidget,
       );
 
       expect(find.text('Bathroom'), findsOneWidget);
-      expect(find.text('You · for Jonas'), findsOneWidget);
+      expect(find.text('You for Jonas'), findsOneWidget);
       expect(find.text('today'), findsOneWidget);
       expect(find.text('Trash'), findsOneWidget);
-      expect(find.text('Jonas · small'), findsOneWidget);
+      expect(find.text('Jonas small'), findsOneWidget);
       expect(find.text('yesterday'), findsOneWidget);
 
       // Only the task done for someone else carries the helping-hand badge.

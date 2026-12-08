@@ -88,7 +88,7 @@ POST /vault/requests {boxes} ────────▶ stores it (24 h)
                                                                          "Jonas asks for the flat info
                                                                           Address: «Bahnhofstr 12a»
                                                                           Ours:    «Bahnhofstr. 12a»
-                                                                          Device: 3F9A·C21B"
+                                                                          Device: 3F9A C21B"
                                                                          [Decline]  [Send]
                                                                        on Send: adds D to the trusted
                                                                        devices, then sends the info to

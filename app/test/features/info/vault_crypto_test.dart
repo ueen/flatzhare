@@ -55,7 +55,7 @@ void main() {
       hex(device.publicKey),
       '07a37cbc142093c8b755dc1b10e86cb426374ad16aa853ed0bdfc0b2b86d1c7c',
     );
-    expect(await fingerprint(device.publicKey), 'AAA8·FFF7');
+    expect(await fingerprint(device.publicKey), 'AAA8 FFF7');
     expect(device.pubkey, 'B6N8vBQgk8i3VdwbEOhstCY3StFqqFPtC9_AsrhtHHw');
     expect(b64uDecode(device.pubkey), device.publicKey);
 

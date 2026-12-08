@@ -2222,7 +2222,7 @@ abstract class AppLocalizations {
   /// No description provided for @infoImportSummary.
   ///
   /// In en, this message translates to:
-  /// **'New: {added} · Changed: {changed} · Removed: {removed}'**
+  /// **'New: {added} Changed: {changed} Removed: {removed}'**
   String infoImportSummary(int added, int changed, int removed);
 
   /// No description provided for @infoImportInvalid.
@@ -2366,7 +2366,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultReceived.
   ///
   /// In en, this message translates to:
-  /// **'Updated from flatmates. New: {added} · Changed: {changed} · Removed: {removed}'**
+  /// **'Updated from flatmates. New: {added} Changed: {changed} Removed: {removed}'**
   String vaultReceived(int added, int changed, int removed);
 
   /// No description provided for @vaultGetLatest.
@@ -2456,7 +2456,7 @@ abstract class AppLocalizations {
   /// No description provided for @cleaningHistoryShare.
   ///
   /// In en, this message translates to:
-  /// **'{share} · fair {fair}'**
+  /// **'{share} fair {fair}'**
   String cleaningHistoryShare(String share, String fair);
 
   /// No description provided for @cleaningHistoryFor.

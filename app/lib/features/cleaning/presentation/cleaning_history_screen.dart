@@ -316,7 +316,7 @@ class _ShareCard extends StatelessWidget {
                               children: [
                                 TextSpan(text: l.cleaningHistoryTasks(s.done)),
                                 if (s.helped > 0) ...[
-                                  const TextSpan(text: ' · '),
+                                  const TextSpan(text: ' '),
                                   WidgetSpan(
                                     alignment: PlaceholderAlignment.middle,
                                     child: Padding(
@@ -528,14 +528,14 @@ class _EntryTile extends StatelessWidget {
               ],
             ),
       title: Text(
-        showPlan ? '${entry.taskName} · ${entry.planName}' : entry.taskName,
+        showPlan ? '${entry.taskName} ${entry.planName}' : entry.taskName,
       ),
       subtitle: Text(
         [
           names.short(entry.memberId),
           if (forId != null) l.cleaningHistoryFor(names.short(forId)),
           if (entry.small) l.cleaningHistorySmall,
-        ].join(' · '),
+        ].join(' '),
       ),
       trailing: Text(
         pastDayText(context, today, entry.doneOn),

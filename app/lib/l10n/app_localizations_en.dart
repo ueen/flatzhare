@@ -1324,7 +1324,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String infoImportSummary(int added, int changed, int removed) {
-    return 'New: $added · Changed: $changed · Removed: $removed';
+    return 'New: $added Changed: $changed Removed: $removed';
   }
 
   @override
@@ -1414,7 +1414,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String vaultReceived(int added, int changed, int removed) {
-    return 'Updated from flatmates. New: $added · Changed: $changed · Removed: $removed';
+    return 'Updated from flatmates. New: $added Changed: $changed Removed: $removed';
   }
 
   @override
@@ -1480,7 +1480,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String cleaningHistoryShare(String share, String fair) {
-    return '$share · fair $fair';
+    return '$share fair $fair';
   }
 
   @override

@@ -1001,7 +1001,7 @@
   "infoExportBody": "The file is not encrypted: anyone who gets it can read the passwords.",
   "infoImport": "Import",
   "infoImportTitle": "Import flat info?",
-  "infoImportSummary": "New: {added} · Changed: {changed} · Removed: {removed}",
+  "infoImportSummary": "New: {added} Changed: {changed} Removed: {removed}",
   "@infoImportSummary": {
     "placeholders": {
       "added": {
@@ -1073,7 +1073,7 @@
   "vaultSend": "Send",
   "vaultDecline": "Decline",
   "vaultSomeone": "A flatmate",
-  "vaultReceived": "Updated from flatmates. New: {added} · Changed: {changed} · Removed: {removed}",
+  "vaultReceived": "Updated from flatmates. New: {added} Changed: {changed} Removed: {removed}",
   "@vaultReceived": {
     "placeholders": {
       "added": {
@@ -1115,7 +1115,7 @@
       }
     }
   },
-  "cleaningHistoryShare": "{share} · fair {fair}",
+  "cleaningHistoryShare": "{share} fair {fair}",
   "@cleaningHistoryShare": {
     "placeholders": {
       "share": {

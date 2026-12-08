@@ -133,14 +133,14 @@ Future<SecretKey> _key(
   return _hkdf.deriveKey(secretKey: shared, nonce: flatKey, info: info);
 }
 
-/// The first 4 bytes of SHA-256(D), as `AAA8·FFF7`: shown on approval cards
+/// The first 4 bytes of SHA-256(D), as `AAA8 FFF7`: shown on approval cards
 /// so a flatmate can compare it with the requester's screen.
 Future<String> fingerprint(List<int> publicKey) async {
   final hash = await Sha256().hash(publicKey);
   final hex = [
     for (final b in hash.bytes.take(4)) b.toRadixString(16).padLeft(2, '0'),
   ].join().toUpperCase();
-  return '${hex.substring(0, 4)}·${hex.substring(4)}';
+  return '${hex.substring(0, 4)} ${hex.substring(4)}';
 }
 
 /// base64url without padding, as the API uses it.
