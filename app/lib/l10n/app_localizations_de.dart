@@ -1445,4 +1445,88 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get vaultStaleWrong =>
       'Das ist nicht der aktuelle Einladungscode dieser WG.';
+
+  @override
+  String get cleaningHistoryTitle => 'Wer hat was gemacht';
+
+  @override
+  String get cleaningHistoryOpen => 'Verlauf';
+
+  @override
+  String get cleaningHistory4Weeks => '4 Wochen';
+
+  @override
+  String get cleaningHistory3Months => '3 Monate';
+
+  @override
+  String get cleaningHistoryYear => '1 Jahr';
+
+  @override
+  String get cleaningHistoryEmpty =>
+      'In diesem Zeitraum wurde noch nichts erledigt.';
+
+  @override
+  String cleaningHistoryTasks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Aufgaben',
+      one: '1 Aufgabe',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cleaningHistoryHelped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count× eingesprungen',
+      one: 'einmal eingesprungen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cleaningHistoryShare(String share, String fair) {
+    return '$share · fair $fair';
+  }
+
+  @override
+  String cleaningHistoryFor(String name) {
+    return 'für $name';
+  }
+
+  @override
+  String get cleaningHistorySmall => 'klein';
+
+  @override
+  String get cleaningHistoryOthers => 'Andere';
+
+  @override
+  String get cleaningHistoryInfo => 'So wird verteilt';
+
+  @override
+  String get cleaningHistoryInfoAssign =>
+      'Jede Aufgabe bekommt, wer in den letzten 4 Wochen am wenigsten im Vergleich zum fairen Anteil gemacht hat.';
+
+  @override
+  String get cleaningHistoryInfoFair =>
+      'Fairer Anteil: Jede erledigte Aufgabe wird gleichmäßig auf alle verteilt, die an dem Tag da waren. Tage, an denen du weg bist, zählen in keine Richtung.';
+
+  @override
+  String get cleaningHistoryInfoSmall =>
+      'Eine kleine Aufgabe zählt ein Drittel einer normalen.';
+
+  @override
+  String get cleaningHistoryInfoTie =>
+      'Bei Gleichstand bekommt sie, wer diese Aufgabe am längsten nicht gemacht hat. So kommt jede Aufgabe reihum.';
+
+  @override
+  String get cleaningHistoryInfoForget =>
+      'Was älter als 4 Wochen ist, zählt nicht mehr. Ein verpasster oder übernommener Monat gleicht sich aus, danach fangen alle neu an.';
+
+  @override
+  String get cleaningHistoryInfoChart =>
+      'Dieses Diagramm kann weiter zurückschauen: Es zeigt, wie viel jede Person im Vergleich zum fairen Anteil gemacht hat und wer für andere eingesprungen ist. Pool-Pläne verteilen nichts, zählen hier aber auch mit.';
 }

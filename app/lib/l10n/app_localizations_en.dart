@@ -1437,4 +1437,87 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get vaultStaleWrong =>
       'That isn\'t this flat\'s current invitation code.';
+
+  @override
+  String get cleaningHistoryTitle => 'Who did what';
+
+  @override
+  String get cleaningHistoryOpen => 'History';
+
+  @override
+  String get cleaningHistory4Weeks => '4 weeks';
+
+  @override
+  String get cleaningHistory3Months => '3 months';
+
+  @override
+  String get cleaningHistoryYear => '1 year';
+
+  @override
+  String get cleaningHistoryEmpty => 'Nothing done in this period yet.';
+
+  @override
+  String cleaningHistoryTasks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tasks',
+      one: '1 task',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cleaningHistoryHelped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'helped out $count×',
+      one: 'helped out once',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cleaningHistoryShare(String share, String fair) {
+    return '$share · fair $fair';
+  }
+
+  @override
+  String cleaningHistoryFor(String name) {
+    return 'for $name';
+  }
+
+  @override
+  String get cleaningHistorySmall => 'small';
+
+  @override
+  String get cleaningHistoryOthers => 'Others';
+
+  @override
+  String get cleaningHistoryInfo => 'How tasks are shared';
+
+  @override
+  String get cleaningHistoryInfoAssign =>
+      'Each task goes to whoever has done the least compared with their fair share over the last 4 weeks.';
+
+  @override
+  String get cleaningHistoryInfoFair =>
+      'Fair share: every task done is split equally among everyone who was home that day. Days you\'re away count neither way.';
+
+  @override
+  String get cleaningHistoryInfoSmall =>
+      'A small task counts a third of a normal one.';
+
+  @override
+  String get cleaningHistoryInfoTie =>
+      'On a tie, it goes to whoever did that task longest ago, so every task takes turns.';
+
+  @override
+  String get cleaningHistoryInfoForget =>
+      'Anything older than 4 weeks no longer counts. A missed or covered month evens out, then everyone starts fresh.';
+
+  @override
+  String get cleaningHistoryInfoChart =>
+      'This chart can look further back: it shows how much each person did next to their fair share, and who helped out for others. Pool plans have no assignments, but they count here too.';
 }

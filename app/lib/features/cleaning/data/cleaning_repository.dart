@@ -76,6 +76,11 @@ class CleaningRepository {
     () => _api.cleaning.undoCleaningCompletion(completionId: completionId),
   );
 
+  /// Who did what in the last [days] days, with each member's fair share.
+  /// Not cached: it is only shown on its own screen.
+  Future<CleaningHistory> history(int days) =>
+      guardApi(() => _api.cleaning.getCleaningHistory(days: days));
+
   /// Adds a tally list, or saves [before].
   Future<Tally> saveTally(Tally? before, TallyRequest request) => _change(
     () => before == null
@@ -159,3 +164,9 @@ final cleaningRepositoryProvider = Provider<CleaningRepository>(
 final cleaningOverviewProvider = StreamProvider<CleaningOverview?>(
   (ref) => ref.watch(cleaningRepositoryProvider).watch(),
 );
+
+/// The Putzplan history for the last N days (28, 91 or 365).
+final cleaningHistoryProvider = FutureProvider.autoDispose
+    .family<CleaningHistory, int>(
+      (ref, days) => ref.watch(cleaningRepositoryProvider).history(days),
+    );

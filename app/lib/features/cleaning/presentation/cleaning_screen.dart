@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/api/generated/export.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/ui/errors.dart';
 import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
@@ -245,10 +247,20 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
       plans = [
         header(
           l.cleaningPlansTitle,
-          action: IconButton(
-            tooltip: l.cleaningPlanAdd,
-            icon: const Icon(Icons.add),
-            onPressed: () => openPlanEditor(context, today: o.today),
+          action: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: l.cleaningHistoryOpen,
+                icon: const Icon(Icons.pie_chart_outline),
+                onPressed: () => context.push(Routes.cleaningHistory),
+              ),
+              IconButton(
+                tooltip: l.cleaningPlanAdd,
+                icon: const Icon(Icons.add),
+                onPressed: () => openPlanEditor(context, today: o.today),
+              ),
+            ],
           ),
         ),
         for (final plan in o.plans)

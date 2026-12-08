@@ -2404,6 +2404,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That isn\'t this flat\'s current invitation code.'**
   String get vaultStaleWrong;
+
+  /// No description provided for @cleaningHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Who did what'**
+  String get cleaningHistoryTitle;
+
+  /// No description provided for @cleaningHistoryOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get cleaningHistoryOpen;
+
+  /// No description provided for @cleaningHistory4Weeks.
+  ///
+  /// In en, this message translates to:
+  /// **'4 weeks'**
+  String get cleaningHistory4Weeks;
+
+  /// No description provided for @cleaningHistory3Months.
+  ///
+  /// In en, this message translates to:
+  /// **'3 months'**
+  String get cleaningHistory3Months;
+
+  /// No description provided for @cleaningHistoryYear.
+  ///
+  /// In en, this message translates to:
+  /// **'1 year'**
+  String get cleaningHistoryYear;
+
+  /// No description provided for @cleaningHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing done in this period yet.'**
+  String get cleaningHistoryEmpty;
+
+  /// No description provided for @cleaningHistoryTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 task} other{{count} tasks}}'**
+  String cleaningHistoryTasks(int count);
+
+  /// No description provided for @cleaningHistoryHelped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{helped out once} other{helped out {count}×}}'**
+  String cleaningHistoryHelped(int count);
+
+  /// No description provided for @cleaningHistoryShare.
+  ///
+  /// In en, this message translates to:
+  /// **'{share} · fair {fair}'**
+  String cleaningHistoryShare(String share, String fair);
+
+  /// No description provided for @cleaningHistoryFor.
+  ///
+  /// In en, this message translates to:
+  /// **'for {name}'**
+  String cleaningHistoryFor(String name);
+
+  /// No description provided for @cleaningHistorySmall.
+  ///
+  /// In en, this message translates to:
+  /// **'small'**
+  String get cleaningHistorySmall;
+
+  /// No description provided for @cleaningHistoryOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Others'**
+  String get cleaningHistoryOthers;
+
+  /// No description provided for @cleaningHistoryInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'How tasks are shared'**
+  String get cleaningHistoryInfo;
+
+  /// No description provided for @cleaningHistoryInfoAssign.
+  ///
+  /// In en, this message translates to:
+  /// **'Each task goes to whoever has done the least compared with their fair share over the last 4 weeks.'**
+  String get cleaningHistoryInfoAssign;
+
+  /// No description provided for @cleaningHistoryInfoFair.
+  ///
+  /// In en, this message translates to:
+  /// **'Fair share: every task done is split equally among everyone who was home that day. Days you\'re away count neither way.'**
+  String get cleaningHistoryInfoFair;
+
+  /// No description provided for @cleaningHistoryInfoSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'A small task counts a third of a normal one.'**
+  String get cleaningHistoryInfoSmall;
+
+  /// No description provided for @cleaningHistoryInfoTie.
+  ///
+  /// In en, this message translates to:
+  /// **'On a tie, it goes to whoever did that task longest ago, so every task takes turns.'**
+  String get cleaningHistoryInfoTie;
+
+  /// No description provided for @cleaningHistoryInfoForget.
+  ///
+  /// In en, this message translates to:
+  /// **'Anything older than 4 weeks no longer counts. A missed or covered month evens out, then everyone starts fresh.'**
+  String get cleaningHistoryInfoForget;
+
+  /// No description provided for @cleaningHistoryInfoChart.
+  ///
+  /// In en, this message translates to:
+  /// **'This chart can look further back: it shows how much each person did next to their fair share, and who helped out for others. Pool plans have no assignments, but they count here too.'**
+  String get cleaningHistoryInfoChart;
 }
 
 class _AppLocalizationsDelegate

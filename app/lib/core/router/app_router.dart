@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/cleaning/presentation/cleaning_history_screen.dart';
 import '../../features/cleaning/presentation/cleaning_screen.dart';
 import '../../features/flat/application/session_controller.dart';
 import '../../features/flat/presentation/invite_screen.dart';
@@ -28,6 +29,7 @@ abstract final class Routes {
   static const settings = '/settings';
   static const fixedCosts = '/fixed-costs';
   static const moneyHistory = '/money-history';
+  static const cleaningHistory = '/cleaning-history';
   static const todos = '/todos';
   static const cleaning = '/cleaning';
   static const money = '/money';
@@ -131,6 +133,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.moneyHistory,
         builder: (_, _) => const MoneyHistoryScreen(),
+      ),
+      GoRoute(
+        path: Routes.cleaningHistory,
+        builder: (_, _) => const CleaningHistoryScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => HomeShell(shell: shell),

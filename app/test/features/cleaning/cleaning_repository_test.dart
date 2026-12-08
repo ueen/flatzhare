@@ -151,4 +151,24 @@ void main() {
     );
     expect(await repo.watch().first, fresh);
   });
+
+  test('history asks for the period and is not cached', () async {
+    const h = CleaningHistory(
+      from: '2026-10-31',
+      to: '2026-11-27',
+      entries: [],
+      shares: [],
+      people: [],
+    );
+    when(
+      () => cleaning.getCleaningHistory(days: any(named: 'days')),
+    ).thenAnswer((_) async => h);
+    expect(await repo.history(91), h);
+    verify(() => cleaning.getCleaningHistory(days: 91)).called(1);
+
+    when(
+      () => cleaning.getCleaningHistory(days: any(named: 'days')),
+    ).thenThrow(_status(401));
+    await expectLater(repo.history(28), throwsA(isA<ApiException>()));
+  });
 }

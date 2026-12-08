@@ -76,6 +76,9 @@ class CleaningNames {
   final String meId;
   final Map<String, Person> _people;
 
+  /// Everyone's ids in the order of `people` (the order they joined).
+  List<String> get ids => _people.keys.toList();
+
   String of(String? id) => _people[id]?.name ?? l.moneyFormerMember;
 
   /// "You" for me, else the name.

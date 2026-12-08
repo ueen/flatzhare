@@ -1092,5 +1092,55 @@
   "vaultStaleTitle": "New invitation code",
   "vaultStaleBody": "A flatmate made a new invitation code. Type it here to keep the flat info in sync with everyone.",
   "vaultStaleUse": "Use code",
-  "vaultStaleWrong": "That isn't this flat's current invitation code."
+  "vaultStaleWrong": "That isn't this flat's current invitation code.",
+  "cleaningHistoryTitle": "Who did what",
+  "cleaningHistoryOpen": "History",
+  "cleaningHistory4Weeks": "4 weeks",
+  "cleaningHistory3Months": "3 months",
+  "cleaningHistoryYear": "1 year",
+  "cleaningHistoryEmpty": "Nothing done in this period yet.",
+  "cleaningHistoryTasks": "{count, plural, =1{1 task} other{{count} tasks}}",
+  "@cleaningHistoryTasks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cleaningHistoryHelped": "{count, plural, =1{helped out once} other{helped out {count}×}}",
+  "@cleaningHistoryHelped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cleaningHistoryShare": "{share} · fair {fair}",
+  "@cleaningHistoryShare": {
+    "placeholders": {
+      "share": {
+        "type": "String"
+      },
+      "fair": {
+        "type": "String"
+      }
+    }
+  },
+  "cleaningHistoryFor": "for {name}",
+  "@cleaningHistoryFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cleaningHistorySmall": "small",
+  "cleaningHistoryOthers": "Others",
+  "cleaningHistoryInfo": "How tasks are shared",
+  "cleaningHistoryInfoAssign": "Each task goes to whoever has done the least compared with their fair share over the last 4 weeks.",
+  "cleaningHistoryInfoFair": "Fair share: every task done is split equally among everyone who was home that day. Days you're away count neither way.",
+  "cleaningHistoryInfoSmall": "A small task counts a third of a normal one.",
+  "cleaningHistoryInfoTie": "On a tie, it goes to whoever did that task longest ago, so every task takes turns.",
+  "cleaningHistoryInfoForget": "Anything older than 4 weeks no longer counts. A missed or covered month evens out, then everyone starts fresh.",
+  "cleaningHistoryInfoChart": "This chart can look further back: it shows how much each person did next to their fair share, and who helped out for others. Pool plans have no assignments, but they count here too."
 }
