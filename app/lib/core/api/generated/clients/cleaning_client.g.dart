@@ -48,6 +48,34 @@ class _CleaningClient implements CleaningClient {
   }
 
   @override
+  Future<CleaningHistory> getCleaningHistory({int? days = 28}) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{r'days': days};
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<CleaningHistory>(
+      Options(method: 'GET', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/cleaning/history',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch<Map<String, Object?>>(_options);
+    late CleaningHistory _value;
+    try {
+      _value = CleaningHistory.fromJson(_result.data!);
+    } on Object catch (e, s) {
+      errorLogger?.logError(e, s, _options, response: _result);
+      rethrow;
+    }
+    return _value;
+  }
+
+  @override
   Future<CleaningPlan> createCleaningPlan({
     required CleaningPlanRequest body,
   }) async {

@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
 import '../models/assign_task_request.dart';
+import '../models/cleaning_history.dart';
 import '../models/cleaning_overview.dart';
 import '../models/cleaning_plan.dart';
 import '../models/cleaning_plan_request.dart';
@@ -38,6 +39,19 @@ abstract class CleaningClient {
   /// task of the plan is done (then a new round starts and all tasks are open again).
   @GET('/cleaning')
   Future<CleaningOverview> getCleaning();
+
+  /// Who did which cleaning task, and the share per member.
+  ///
+  /// The tasks done in the last `days` days (today included), newest first, at most 500, and.
+  /// per member the effort they did next to their fair share. The fair share uses the same.
+  /// rule as the rotation: each task's effort is divided among everyone who was home that day.
+  /// (a small task counts a third). Unlike the rotation, which only looks at the last 4 weeks,.
+  /// the history can cover up to a year, so it also shows who often helps out.
+  /// Tasks of deleted plans stay in the history; undone tasks don't count.
+  ///
+  /// [days] - How many days back, today included. Default 28.
+  @GET('/cleaning/history')
+  Future<CleaningHistory> getCleaningHistory({@Query('days') int? days = 28});
 
   /// Add a cleaning plan with its tasks.
   ///

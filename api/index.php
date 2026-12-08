@@ -3364,6 +3364,77 @@ function get_cleaning(Ctx $ctx): Response
     return new Response(200, ['today' => $today, 'plans' => $plans, 'tallies' => $tallies, 'people' => people_json($ctx, $flatId)]);
 }
 
+const HISTORY_MAX_ENTRIES = 500;
+
+/**
+ * Who did what in the last `days` days (default 28, today included), newest first, and per member
+ * the effort they did next to their fair share (the effort split among everyone home each day).
+ * A task done for its assignee says so ("for X"), so helping out shows.
+ */
+function get_cleaning_history(Ctx $ctx): Response
+{
+    $flatId = $ctx->flatId();
+    $raw = $ctx->req->query['days'] ?? null;
+    if ($raw !== null && (!is_string($raw) || preg_match('/^\d{1,3}$/', $raw) !== 1 || (int) $raw < 7 || (int) $raw > 366)) {
+        throw invalid('days', 'days must be a whole number from 7 to 366.');
+    }
+    $days = $raw === null ? BALANCE_WINDOW_DAYS : (int) $raw;
+    $today = $ctx->today();
+    $from = add_days($today, 1 - $days);
+
+    $rows = $ctx->db->all(
+        'SELECT c.id, c.member_id, c.weight, c.present_ids, c.done_on, c.prev_state, p.name AS plan_name, t.name AS task_name
+         FROM cleaning_completions c
+         JOIN cleaning_plans p ON p.id = c.plan_id
+         JOIN cleaning_tasks t ON t.id = c.task_id
+         WHERE c.flat_id = ? AND c.undone_at IS NULL AND c.done_on >= ?
+         ORDER BY c.done_on DESC, c.created_at DESC, c.id DESC',
+        [$flatId, $from],
+    );
+
+    $entries = [];
+    $done = [];
+    $effort = [];
+    $completions = [];
+    foreach ($rows as $r) {
+        $member = as_string($r['member_id']);
+        $weight = as_int($r['weight']);
+        $assignee = decode_json_object($r['prev_state'])['assignee_id'] ?? null;
+        if (count($entries) < HISTORY_MAX_ENTRIES) {
+            $entries[] = [
+                'id' => as_string($r['id']),
+                'plan_name' => as_string($r['plan_name']),
+                'task_name' => as_string($r['task_name']),
+                'member_id' => $member,
+                'done_on' => as_string($r['done_on']),
+                'small' => $weight < TASK_WEIGHT,
+                'for_member_id' => is_string($assignee) && $assignee !== $member ? $assignee : null,
+            ];
+        }
+        $done[$member] = ($done[$member] ?? 0) + 1;
+        $effort[$member] = ($effort[$member] ?? 0) + $weight;
+        $completions[] = ['member_id' => $member, 'weight' => $weight, 'present_ids' => decode_ids($r['present_ids']) ?? []];
+    }
+
+    $shares = [];
+    foreach (cleaning_balances($completions) as $member => $balance) {
+        $shares[] = [
+            'member_id' => $member,
+            'done' => $done[$member] ?? 0,
+            'effort' => $effort[$member] ?? 0,
+            'fair_effort' => round(($effort[$member] ?? 0) - $balance, 2),
+        ];
+    }
+
+    return new Response(200, [
+        'from' => $from,
+        'to' => $today,
+        'entries' => $entries,
+        'shares' => $shares,
+        'people' => people_json($ctx, $flatId),
+    ]);
+}
+
 /** @param array<string, mixed> $body */
 function body_int(array $body, string $field, int $min, int $max, ?int $default): int
 {
@@ -4447,6 +4518,7 @@ function routes(): array
         ['POST', '#^/v1/settlements$#', create_settlement(...), true],
         ['DELETE', '#^/v1/settlements/(?<settlementId>[0-9A-Za-z]{26})$#', delete_settlement(...), true],
         ['GET', '#^/v1/cleaning$#', get_cleaning(...), true],
+        ['GET', '#^/v1/cleaning/history$#', get_cleaning_history(...), true],
         ['POST', '#^/v1/cleaning/plans$#', create_cleaning_plan(...), true],
         ['PUT', '#^/v1/cleaning/plans/(?<planId>[0-9A-Za-z]{26})$#', update_cleaning_plan(...), true],
         ['DELETE', '#^/v1/cleaning/plans/(?<planId>[0-9A-Za-z]{26})$#', delete_cleaning_plan(...), true],

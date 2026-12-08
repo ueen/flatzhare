@@ -816,6 +816,42 @@ paths:
         '426':
           $ref: '#/components/responses/UpdateRequired'
 
+  /cleaning/history:
+    get:
+      tags: [cleaning]
+      operationId: getCleaningHistory
+      summary: Who did which cleaning task, and the share per member
+      description: |
+        The tasks done in the last `days` days (today included), newest first, at most 500, and
+        per member the effort they did next to their fair share. The fair share uses the same
+        rule as the rotation: each task's effort is divided among everyone who was home that day
+        (a small task counts a third). Unlike the rotation, which only looks at the last 4 weeks,
+        the history can cover up to a year, so it also shows who often helps out.
+        Tasks of deleted plans stay in the history; undone tasks don't count.
+      parameters:
+        - name: days
+          in: query
+          required: false
+          description: How many days back, today included. Default 28.
+          schema:
+            type: integer
+            minimum: 7
+            maximum: 366
+            default: 28
+      responses:
+        '200':
+          description: The history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CleaningHistory'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
   /cleaning/plans:
     post:
       tags: [cleaning]
@@ -2355,6 +2391,71 @@ components:
           description: Everyone who was ever in the flat, for names of past doers.
           items:
             $ref: '#/components/schemas/Person'
+
+    CleaningHistory:
+      type: object
+      required: [from, to, entries, shares, people]
+      properties:
+        from:
+          $ref: '#/components/schemas/Date'
+          description: First day covered.
+        to:
+          $ref: '#/components/schemas/Date'
+          description: Last day covered (today).
+        entries:
+          type: array
+          description: Newest first, at most 500.
+          items:
+            $ref: '#/components/schemas/CleaningHistoryEntry'
+        shares:
+          type: array
+          description: One per member who did a task or was home while one was done.
+          items:
+            $ref: '#/components/schemas/CleaningShare'
+        people:
+          type: array
+          description: Everyone who was ever in the flat, for names of past doers.
+          items:
+            $ref: '#/components/schemas/Person'
+
+    CleaningHistoryEntry:
+      type: object
+      required: [id, plan_name, task_name, member_id, done_on, small]
+      properties:
+        id:
+          type: string
+          description: The completion id.
+        plan_name:
+          type: string
+        task_name:
+          type: string
+        member_id:
+          type: string
+          description: Who did it.
+        done_on:
+          $ref: '#/components/schemas/Date'
+        small:
+          type: boolean
+          description: A small task (counts a third).
+        for_member_id:
+          type: [string, 'null']
+          description: Rotation only, set when someone did a task assigned to another member.
+
+    CleaningShare:
+      type: object
+      required: [member_id, done, effort, fair_effort]
+      properties:
+        member_id:
+          type: string
+        done:
+          type: integer
+          description: Tasks done.
+        effort:
+          type: integer
+          description: Effort done (a task is 3, a small task 1).
+        fair_effort:
+          type: number
+          description: The effort that would be their equal share of the days they were home.
 
     CleaningTaskInput:
       type: object

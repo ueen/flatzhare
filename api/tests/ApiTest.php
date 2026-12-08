@@ -1618,6 +1618,49 @@ final class ApiTest extends TestCase
         self::assertSame($a, self::cleaning($token)['plans'][0]['tasks'][0]['assignee_id']);
     }
 
+    public function testCleaningHistory(): void
+    {
+        [$anna, $a, $b, $c] = self::flatOfThree();
+        $token = $anna['token'];
+        $plan = self::addPlan($token, ['name' => 'Flat', 'mode' => 'rotation', 'tasks' => [
+            ['name' => 'Bathroom', 'interval_days' => 7],
+            ['name' => 'Trash', 'interval_days' => 3, 'small' => true],
+            ['name' => 'Kitchen', 'interval_days' => 7],
+        ]]);
+        $set = self::pdo()->prepare('UPDATE cleaning_tasks SET assignee_id = ? WHERE id = ?');
+        foreach ([[$b, 0], [$c, 1], [$a, 2]] as [$who, $i]) {
+            $set->execute([$who, $plan['tasks'][$i]['id']]);
+        }
+        $tasks = self::tasksByName(self::cleaning($token)['plans'][0]);
+        self::done($token, $tasks['Bathroom']); // Anna does Ben's bathroom
+        self::done($token, $tasks['Trash'], ['member_id' => $c]); // Cleo her own trash
+        $kitchen = self::tasksByName(self::done($token, $tasks['Kitchen']))['Kitchen'];
+        self::assertSame(200, self::call('DELETE', '/v1/cleaning/completions/' . $kitchen['last_completion_id'], null, $token)['status']);
+
+        $res = self::call('GET', '/v1/cleaning/history', null, $token);
+        self::assertMatches('CleaningHistory', $res, 200);
+        self::assertIsArray($res['body']);
+        $history = $res['body'];
+        self::assertSame([date('Y-m-d', strtotime('-27 days')), date('Y-m-d')], [$history['from'], $history['to']]);
+        $entries = $history['entries'];
+        usort($entries, static fn(array $x, array $y): int => strcmp($x['task_name'], $y['task_name']));
+        self::assertSame(
+            [['Flat', 'Bathroom', $a, false, $b], ['Flat', 'Trash', $c, true, null]],
+            array_map(static fn(array $e): array => [$e['plan_name'], $e['task_name'], $e['member_id'], $e['small'], $e['for_member_id'] ?? null], $entries),
+        );
+        $shares = array_column($history['shares'], null, 'member_id');
+        self::assertSame([$a => [1, 3], $b => [0, 0], $c => [1, 1]], array_map(static fn(array $s): array => [$s['done'], $s['effort']], $shares));
+        foreach ($shares as $share) {
+            self::assertEqualsWithDelta(4 / 3, $share['fair_effort'], 0.01);
+        }
+        self::assertCount(3, $history['people']);
+
+        self::assertMatches('CleaningHistory', self::call('GET', '/v1/cleaning/history?days=366', null, $token), 200);
+        foreach (['6', '367', 'week', '-1'] as $days) {
+            self::assertError(self::call('GET', '/v1/cleaning/history?days=' . $days, null, $token), 422, 'validation_failed');
+        }
+    }
+
     public function testTallies(): void
     {
         [$anna, $a, $b, $c] = self::flatOfThree();
