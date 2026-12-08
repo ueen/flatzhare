@@ -2836,6 +2836,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Signed in on 1 device} other{Signed in on {count} devices}}'**
   String memberLogins(int count);
+
+  /// No description provided for @fixedChartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How it adds up'**
+  String get fixedChartTitle;
+
+  /// No description provided for @fixedChartIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Each bar is one person\'s month. The costs are in the same order in every bar.'**
+  String get fixedChartIntro;
+
+  /// No description provided for @fixedChartBuffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Buffer'**
+  String get fixedChartBuffer;
+
+  /// No description provided for @fixedChartAreaParts.
+  ///
+  /// In en, this message translates to:
+  /// **'Of that, {room} for the room ({size} m²) and {common} for the common space.'**
+  String fixedChartAreaParts(String room, String size, String common);
+
+  /// No description provided for @fixedChartSegment.
+  ///
+  /// In en, this message translates to:
+  /// **'{cost}: {amount}'**
+  String fixedChartSegment(String cost, String amount);
 }
 
 class _AppLocalizationsDelegate

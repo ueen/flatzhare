@@ -141,6 +141,27 @@ void main() {
     expect(monthlyCents(2, FixedCostInterval.quarterly), 1);
   });
 
+  test('areaParts: common space and room per person', () {
+    final rooms = [room('a', 20), room('b', 15), room('c', 10)];
+    final parts = areaParts(150000, area(rooms), abc);
+    expect(parts, {
+      'a': (common: 25000, room: 33333),
+      'b': (common: 25000, room: 25000),
+      'c': (common: 25000, room: 16667),
+    });
+    // They add up to the shares the split gives.
+    final shares = splitShares(150000, area(rooms), abc);
+    parts.forEach((id, p) => expect(p.common + p.room, shares[id]));
+    // Set by hand: no parts for them.
+    final hand = [
+      room('a', 20),
+      const CostSplitMember(memberId: 'b', amountCents: 30000),
+      room('c', 10),
+    ];
+    expect(areaParts(150000, area(hand), abc).keys, ['a', 'c']);
+    expect(areaParts(150000, null, abc), isEmpty);
+  });
+
   test('fixedCostPlan', () {
     FixedCost cost(
       String id,

@@ -1266,5 +1266,33 @@
         "type": "int"
       }
     }
+  },
+  "fixedChartTitle": "How it adds up",
+  "fixedChartIntro": "Each bar is one person's month. The costs are in the same order in every bar.",
+  "fixedChartBuffer": "Buffer",
+  "fixedChartAreaParts": "Of that, {room} for the room ({size} m²) and {common} for the common space.",
+  "@fixedChartAreaParts": {
+    "placeholders": {
+      "room": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      },
+      "common": {
+        "type": "String"
+      }
+    }
+  },
+  "fixedChartSegment": "{cost}: {amount}",
+  "@fixedChartSegment": {
+    "placeholders": {
+      "cost": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -64,12 +64,16 @@ Map<String, int> splitShares(
 /// equally between the others and the rest by room m². If everyone is set by
 /// hand, a leftover (someone listed has left) goes in proportion to their
 /// shares.
+///
+/// [parts], when given, gets the common-space and room part of everyone who
+/// goes by room size (both sum to their share).
 Map<String, int> _areaShares(
   int amount,
   List<CostSplitMember> listed,
   int common,
-  int of,
-) {
+  int of, {
+  Map<String, AreaPart>? parts,
+}) {
   final fixed = <String, int>{};
   final percent = <String, int>{};
   final rooms = <String, int>{};
@@ -106,11 +110,37 @@ Map<String, int> _areaShares(
   }
   // Rounded half up: left × common ÷ of.
   final equalPart = of > 0 ? (2 * left * common + of) ~/ (2 * of) : 0;
-  shares.addAll(equalShares(equalPart, rooms.keys));
+  final commonShares = equalShares(equalPart, rooms.keys);
+  shares.addAll(commonShares);
   weightedShares(left - equalPart, rooms).forEach((id, c) {
     shares[id] = shares[id]! + c;
+    parts?[id] = (common: commonShares[id]!, room: c);
   });
   return shares;
+}
+
+/// Someone's share by room size: [common] for the common space, [room] for
+/// their own room.
+typedef AreaPart = ({int common, int room});
+
+/// For a room-size split: what each person who goes by room size pays of
+/// [amount] for the common space and for their room. Empty for other splits
+/// and for people whose share is set by hand.
+Map<String, AreaPart> areaParts(
+  int amount,
+  CostSplit? split,
+  List<String> current,
+) {
+  if (split == null || split.mode != CostSplitMode.area) return {};
+  final listed = [
+    for (final m in split.members)
+      if (current.contains(m.memberId)) m,
+  ];
+  if (listed.isEmpty) return {};
+  final (common, of) = commonSpace(split);
+  final parts = <String, AreaPart>{};
+  _areaShares(amount, listed, common, of, parts: parts);
+  return parts;
 }
 
 /// Months per period.
@@ -189,6 +219,13 @@ int monthlyCents(int amount, FixedCostInterval interval) {
   }
   return (shares: shares, totals: totals);
 }
+
+/// The monthly total of the costs the flat's split divides (those not split
+/// equally). [costs] are the active ones.
+int splitPoolCents(List<FixedCost> costs) => _sum([
+  for (final c in costs)
+    if (!c.splitEqually) monthlyCents(c.amountCents, c.interval),
+]);
 
 /// [basisPoints] (10000 = 100 %) of [amount], rounded to the cent.
 int handSetPercentCents(int amount, int basisPoints) =>

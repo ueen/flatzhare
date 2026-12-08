@@ -2,9 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/api/generated/export.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/ui/member_colors.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
@@ -66,7 +68,17 @@ class FixedCostsScreen extends ConsumerWidget {
       });
 
     return Scaffold(
-      appBar: AppBar(title: Text(l.fixedCostsTitle)),
+      appBar: AppBar(
+        title: Text(l.fixedCostsTitle),
+        actions: [
+          if (totals.any((t) => t.totalCents > 0))
+            IconButton(
+              tooltip: l.fixedChartTitle,
+              icon: const Icon(Icons.stacked_bar_chart),
+              onPressed: () => context.push(Routes.fixedCostsChart),
+            ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         heroTag: null,
         tooltip: l.fixedCostNew,

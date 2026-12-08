@@ -1714,4 +1714,24 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get fixedChartTitle => 'How it adds up';
+
+  @override
+  String get fixedChartIntro =>
+      'Each bar is one person\'s month. The costs are in the same order in every bar.';
+
+  @override
+  String get fixedChartBuffer => 'Buffer';
+
+  @override
+  String fixedChartAreaParts(String room, String size, String common) {
+    return 'Of that, $room for the room ($size m²) and $common for the common space.';
+  }
+
+  @override
+  String fixedChartSegment(String cost, String amount) {
+    return '$cost: $amount';
+  }
 }

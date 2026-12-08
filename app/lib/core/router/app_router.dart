@@ -8,6 +8,7 @@ import '../../features/flat/application/session_controller.dart';
 import '../../features/flat/presentation/invite_screen.dart';
 import '../../features/flat/presentation/settings_screen.dart';
 import '../../features/info/presentation/info_screen.dart';
+import '../../features/money/presentation/fixed_costs_chart_screen.dart';
 import '../../features/money/presentation/fixed_costs_screen.dart';
 import '../../features/money/presentation/money_history_screen.dart';
 import '../../features/money/presentation/money_screen.dart';
@@ -28,6 +29,7 @@ abstract final class Routes {
   static const invite = '/invite';
   static const settings = '/settings';
   static const fixedCosts = '/fixed-costs';
+  static const fixedCostsChart = '/fixed-costs/chart';
   static const moneyHistory = '/money-history';
   static const cleaningHistory = '/cleaning-history';
   static const todos = '/todos';
@@ -129,6 +131,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.fixedCosts,
         builder: (_, _) => const FixedCostsScreen(),
+      ),
+      GoRoute(
+        path: Routes.fixedCostsChart,
+        builder: (_, _) => const FixedCostsChartScreen(),
       ),
       GoRoute(
         path: Routes.moneyHistory,

@@ -453,5 +453,10 @@
   "signOutConfirmTitle": "Auf diesem Gerät abmelden?",
   "signOutConfirmBody": "Dieses Gerät vergisst die WG und die WG-Infos. Du bleibst in der WG und auf deinen anderen Geräten angemeldet. Um dich hier wieder anzumelden, öffne die Einladung und wähl deinen Namen.",
   "signOutConfirm": "Abmelden",
-  "memberLogins": "{count, plural, =1{Auf 1 Gerät angemeldet} other{Auf {count} Geräten angemeldet}}"
+  "memberLogins": "{count, plural, =1{Auf 1 Gerät angemeldet} other{Auf {count} Geräten angemeldet}}",
+  "fixedChartTitle": "So setzt es sich zusammen",
+  "fixedChartIntro": "Jeder Balken ist der Monat einer Person. Die Kosten stehen in jedem Balken in derselben Reihenfolge.",
+  "fixedChartBuffer": "Puffer",
+  "fixedChartAreaParts": "Davon {room} fürs Zimmer ({size} m²) und {common} für die Gemeinschaftsfläche.",
+  "fixedChartSegment": "{cost}: {amount}"
 }

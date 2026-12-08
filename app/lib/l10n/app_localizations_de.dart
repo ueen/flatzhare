@@ -1724,4 +1724,24 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get fixedChartTitle => 'So setzt es sich zusammen';
+
+  @override
+  String get fixedChartIntro =>
+      'Jeder Balken ist der Monat einer Person. Die Kosten stehen in jedem Balken in derselben Reihenfolge.';
+
+  @override
+  String get fixedChartBuffer => 'Puffer';
+
+  @override
+  String fixedChartAreaParts(String room, String size, String common) {
+    return 'Davon $room fürs Zimmer ($size m²) und $common für die Gemeinschaftsfläche.';
+  }
+
+  @override
+  String fixedChartSegment(String cost, String amount) {
+    return '$cost: $amount';
+  }
 }
