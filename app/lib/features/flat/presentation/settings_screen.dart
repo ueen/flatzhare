@@ -11,6 +11,7 @@ import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/session_controller.dart';
 import '../domain/flat_code.dart';
+import '../domain/member_names.dart';
 import 'add_flatmate_link.dart';
 import 'away.dart';
 import 'deletion.dart';
@@ -46,6 +47,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required int maxLength,
     required Future<void> Function(String) save,
     String? hint,
+    String? Function(String)? validate,
   }) async {
     final name = await showDialog<String>(
       context: context,
@@ -54,6 +56,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         initial: current,
         maxLength: maxLength,
         hint: hint,
+        validate: validate,
       ),
     );
     if (name == null || name.isEmpty || name == current) return;
@@ -171,6 +174,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     current: me.name,
                     maxLength: 40,
                     save: _session.renameMe,
+                    validate: (name) => _nameCheck(l, others, name),
                   ),
                 ),
                 for (final m in others)
@@ -181,6 +185,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       current: m.name,
                       maxLength: 40,
                       save: (name) => _session.renameMember(m.id, name),
+                      validate: (name) => _nameCheck(l, [
+                        me,
+                        ...others.where((o) => o.id != m.id),
+                      ], name),
                     ),
                     onRemove: () => _remove(m),
                   ),
@@ -297,6 +305,7 @@ class _TextDialog extends StatefulWidget {
     required this.initial,
     required this.maxLength,
     this.hint,
+    this.validate,
   });
 
   final String title;
@@ -304,12 +313,16 @@ class _TextDialog extends StatefulWidget {
   final int maxLength;
   final String? hint;
 
+  /// An error for the typed text, or null; the dialog stays open on errors.
+  final String? Function(String)? validate;
+
   @override
   State<_TextDialog> createState() => _TextDialogState();
 }
 
 class _TextDialogState extends State<_TextDialog> {
   late final _controller = TextEditingController(text: widget.initial);
+  String? _error;
 
   @override
   void dispose() {
@@ -317,7 +330,12 @@ class _TextDialogState extends State<_TextDialog> {
     super.dispose();
   }
 
-  void _submit() => Navigator.pop(context, _controller.text.trim());
+  void _submit() {
+    final text = _controller.text.trim();
+    final error = widget.validate?.call(text);
+    if (error != null) return setState(() => _error = error);
+    Navigator.pop(context, text);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -329,7 +347,15 @@ class _TextDialogState extends State<_TextDialog> {
         autofocus: true,
         maxLength: widget.maxLength,
         textCapitalization: TextCapitalization.words,
-        decoration: InputDecoration(helperText: widget.hint, helperMaxLines: 3),
+        decoration: InputDecoration(
+          helperText: widget.hint,
+          helperMaxLines: 3,
+          errorText: _error,
+          errorMaxLines: 3,
+        ),
+        onChanged: (_) {
+          if (_error != null) setState(() => _error = null);
+        },
         onSubmitted: (_) => _submit(),
       ),
       actions: [
@@ -342,6 +368,10 @@ class _TextDialogState extends State<_TextDialog> {
     );
   }
 }
+
+/// Renaming onto another flatmate's name isn't allowed.
+String? _nameCheck(AppLocalizations l, Iterable<Member> others, String name) =>
+    nameTaken(others.map((m) => m.name), name) ? l.nameTaken(name) : null;
 
 String _lowerFirst(String s) =>
     s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);

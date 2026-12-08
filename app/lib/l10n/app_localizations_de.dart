@@ -1600,4 +1600,22 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deletionSomeone => 'Jemand';
+
+  @override
+  String nameTaken(String name) {
+    return '$name gibt es schon. Ergänze einen Anfangsbuchstaben oder einen Spitznamen, damit man euch auseinanderhält.';
+  }
+
+  @override
+  String get nameIsYours =>
+      'Das ist dein eigener Name. Trag hier eine andere Mitbewohnerin oder einen anderen Mitbewohner ein.';
+
+  @override
+  String nameUnclaimed(String name) {
+    return '$name steht schon auf der Liste. Wenn du das bist, wähl oben deinen Namen; sonst ergänze einen Anfangsbuchstaben oder einen Spitznamen.';
+  }
+
+  @override
+  String get errorNameTaken =>
+      'Diesen Namen hat schon jemand in der WG. Ergänze einen Anfangsbuchstaben oder einen Spitznamen, damit man euch auseinanderhält.';
 }

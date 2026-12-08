@@ -99,7 +99,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Session'
         '409':
-          $ref: '#/components/responses/CodeTaken'
+          description: |
+            Another flat already has this invitation code (`code_taken`), or two of the names
+            are the same (`name_taken`, field `flatmates`; case and spaces don't count).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
         '422':
           $ref: '#/components/responses/ValidationFailed'
         '426':
@@ -165,7 +171,10 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: The flatmate already joined (`already_joined`) or the flat is full (`flat_full`).
+          description: |
+            The flatmate already joined (`already_joined`), the flat is full (`flat_full`), a
+            current member already has `member_name` (`name_taken`), or a flatmate who hasn't
+            joined yet has it (`name_unclaimed`: if that's the caller, they claim that member).
           content:
             application/json:
               schema:
@@ -348,7 +357,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '409':
-          description: The flat is full (`flat_full`).
+          description: The flat is full (`flat_full`) or someone already has this name (`name_taken`).
           content:
             application/json:
               schema:
@@ -393,7 +402,13 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          description: |
+            The member changed since the client's `If-Match` version (`conflict`), or another
+            current member already has the new name (`name_taken`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
         '422':
           $ref: '#/components/responses/ValidationFailed'
         '426':
@@ -1587,13 +1602,13 @@ components:
           description: >-
             Machine-readable code, e.g. unauthorized, not_found, validation_failed, conflict,
             code_taken, key_taken, no_device, own_request, request_closed, rate_limited,
-            app_update_required, server_error.
+            name_taken, name_unclaimed, app_update_required, server_error.
         message:
           type: string
           description: Human-readable message (English).
         field:
           type: string
-          description: For validation_failed, the offending field.
+          description: For validation_failed and name_taken, the offending field.
         min_app_version:
           type: string
           description: For app_update_required, the minimum supported app version.

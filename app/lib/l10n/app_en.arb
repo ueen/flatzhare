@@ -1190,5 +1190,24 @@
   "deletionKeep": "Keep the flat",
   "deletionWithdraw": "Withdraw",
   "deletionConfirm": "Delete",
-  "deletionSomeone": "A flatmate"
+  "deletionSomeone": "A flatmate",
+  "nameTaken": "Someone is already called {name}. Add an initial or a nickname so you can be told apart.",
+  "@nameTaken": {
+    "description": "Under a name field when another flatmate already has this name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "nameIsYours": "That's your own name. Enter another flatmate here.",
+  "nameUnclaimed": "{name} is already on the list. If that's you, pick your name above; otherwise add an initial or a nickname.",
+  "@nameUnclaimed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "errorNameTaken": "Someone in the flat already has this name. Add an initial or a nickname so you can be told apart."
 }

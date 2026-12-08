@@ -420,5 +420,9 @@
   "deletionKeep": "WG behalten",
   "deletionWithdraw": "Zurückziehen",
   "deletionConfirm": "Löschen",
-  "deletionSomeone": "Jemand"
+  "deletionSomeone": "Jemand",
+  "nameTaken": "{name} gibt es schon. Ergänze einen Anfangsbuchstaben oder einen Spitznamen, damit man euch auseinanderhält.",
+  "nameIsYours": "Das ist dein eigener Name. Trag hier eine andere Mitbewohnerin oder einen anderen Mitbewohner ein.",
+  "nameUnclaimed": "{name} steht schon auf der Liste. Wenn du das bist, wähl oben deinen Namen; sonst ergänze einen Anfangsbuchstaben oder einen Spitznamen.",
+  "errorNameTaken": "Diesen Namen hat schon jemand in der WG. Ergänze einen Anfangsbuchstaben oder einen Spitznamen, damit man euch auseinanderhält."
 }

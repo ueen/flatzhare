@@ -10,13 +10,13 @@ part 'error_detail.g.dart';
 @Freezed()
 abstract class ErrorDetail with _$ErrorDetail {
   const factory ErrorDetail({
-    /// Machine-readable code, e.g. unauthorized, not_found, validation_failed, conflict, code_taken, key_taken, no_device, own_request, request_closed, rate_limited, app_update_required, server_error.
+    /// Machine-readable code, e.g. unauthorized, not_found, validation_failed, conflict, code_taken, key_taken, no_device, own_request, request_closed, rate_limited, name_taken, name_unclaimed, app_update_required, server_error.
     required String code,
 
     /// Human-readable message (English).
     required String message,
 
-    /// For validation_failed, the offending field.
+    /// For validation_failed and name_taken, the offending field.
     String? field,
 
     /// For app_update_required, the minimum supported app version.

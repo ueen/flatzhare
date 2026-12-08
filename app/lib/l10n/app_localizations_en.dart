@@ -1591,4 +1591,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deletionSomeone => 'A flatmate';
+
+  @override
+  String nameTaken(String name) {
+    return 'Someone is already called $name. Add an initial or a nickname so you can be told apart.';
+  }
+
+  @override
+  String get nameIsYours =>
+      'That\'s your own name. Enter another flatmate here.';
+
+  @override
+  String nameUnclaimed(String name) {
+    return '$name is already on the list. If that\'s you, pick your name above; otherwise add an initial or a nickname.';
+  }
+
+  @override
+  String get errorNameTaken =>
+      'Someone in the flat already has this name. Add an initial or a nickname so you can be told apart.';
 }

@@ -147,20 +147,43 @@ void main() {
     final fields = find.widgetWithText(TextField, "A flatmate's name");
     expect(fields, findsNothing);
 
-    for (final name in [' Jonas ', 'jonas', 'Mia', 'Lea', '']) {
+    for (final name in [' Jonas ', 'jonas', 'Mia', 'anna ', 'Lea', '']) {
       await tester.tap(find.text('Add flatmate'));
       await tester.pumpAndSettle();
       if (name.isNotEmpty) await tester.enterText(fields.last, name);
     }
-    expect(find.byTooltip('Remove'), findsNWidgets(5));
+    expect(find.byTooltip('Remove'), findsNWidgets(6));
 
     // Remove Lea's field again.
-    await tester.tap(find.byTooltip('Remove').at(3));
+    await tester.tap(find.byTooltip('Remove').at(4));
     await tester.pumpAndSettle();
     expect(find.text('Lea'), findsNothing);
-    await tapCreate(tester);
 
-    // Repeats (any case) and empty fields are left out.
+    // Two flatmates can't share a name, and the user can't add themselves.
+    await tapCreate(tester);
+    expect(
+      find.textContaining('Someone is already called jonas.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text("That's your own name. Enter another flatmate here."),
+      findsOneWidget,
+    );
+    verifyNever(
+      () => repo.create(
+        code: any(named: 'code'),
+        name: any(named: 'name'),
+        memberName: any(named: 'memberName'),
+        flatmates: any(named: 'flatmates'),
+      ),
+    );
+
+    // Without the repeats it goes through; empty fields are left out.
+    await tester.tap(find.byTooltip('Remove').at(3));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove').at(1));
+    await tester.pumpAndSettle();
+    await tapCreate(tester);
     verify(
       () => repo.create(
         code: _first,
@@ -169,5 +192,24 @@ void main() {
         flatmates: ['Jonas', 'Mia'],
       ),
     ).called(1);
+  });
+
+  testWidgets('a name the server already has shows the hint', (tester) async {
+    when(
+      () => repo.create(
+        code: any(named: 'code'),
+        name: any(named: 'name'),
+        memberName: any(named: 'memberName'),
+      ),
+    ).thenThrow(const ApiException(ApiErrorKind.conflict, code: 'name_taken'));
+
+    await openCreate(tester);
+    await tester.enterText(find.byType(TextFormField).at(0), 'Home');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Anna');
+    await tapCreate(tester);
+    expect(
+      find.textContaining('Someone in the flat already has this name.'),
+      findsOneWidget,
+    );
   });
 }

@@ -2638,6 +2638,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A flatmate'**
   String get deletionSomeone;
+
+  /// Under a name field when another flatmate already has this name.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone is already called {name}. Add an initial or a nickname so you can be told apart.'**
+  String nameTaken(String name);
+
+  /// No description provided for @nameIsYours.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s your own name. Enter another flatmate here.'**
+  String get nameIsYours;
+
+  /// No description provided for @nameUnclaimed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is already on the list. If that\'s you, pick your name above; otherwise add an initial or a nickname.'**
+  String nameUnclaimed(String name);
+
+  /// No description provided for @errorNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone in the flat already has this name. Add an initial or a nickname so you can be told apart.'**
+  String get errorNameTaken;
 }
 
 class _AppLocalizationsDelegate

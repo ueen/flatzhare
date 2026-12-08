@@ -204,4 +204,76 @@ void main() {
     expect(find.text('Mia'), findsNothing);
     expect(find.text('Jonas'), findsOneWidget);
   });
+
+  testWidgets('someone new under an open name is pointed at that name', (
+    tester,
+  ) async {
+    when(() => repo.previewJoin(any())).thenAnswer(
+      (_) async => joinPreview('Sunny Side', [
+        const OpenMember(id: 'm2', name: 'Jonas'),
+      ]),
+    );
+
+    await openJoin(tester);
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'tulip-otter-mango-crane',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Someone new'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(1), ' jonas');
+    await tester.tap(find.text('Join flat'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining("jonas is already on the list. If that's you"),
+      findsOneWidget,
+    );
+    verifyNever(
+      () => repo.join(
+        code: any(named: 'code'),
+        memberName: any(named: 'memberName'),
+      ),
+    );
+  });
+
+  testWidgets('a name a joined flatmate has shows under the field', (
+    tester,
+  ) async {
+    when(
+      () => repo.join(
+        code: any(named: 'code'),
+        memberName: 'Anna',
+      ),
+    ).thenThrow(const ApiException(ApiErrorKind.conflict, code: 'name_taken'));
+    when(
+      () => repo.join(
+        code: any(named: 'code'),
+        memberName: 'Anna B.',
+      ),
+    ).thenAnswer((_) async => flatState());
+
+    await openJoin(tester);
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'tulip-otter-mango-crane',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'Anna');
+    await tester.tap(find.text('Join flat'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Someone is already called Anna.'),
+      findsOneWidget,
+    );
+
+    // Typing clears the hint; with an initial it goes through.
+    await tester.enterText(find.byType(TextFormField).at(1), 'Anna B.');
+    await tester.pump();
+    expect(find.textContaining('Someone is already called'), findsNothing);
+    await tester.tap(find.text('Join flat'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsOneWidget);
+  });
 }

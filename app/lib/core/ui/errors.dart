@@ -14,6 +14,8 @@ String errorText(AppLocalizations l, Object error) {
     ApiErrorKind.unauthorized => l.errorUnauthorized,
     ApiErrorKind.notFound => l.errorNotFound,
     ApiErrorKind.conflict when e.isCodeTaken => l.createCodeTaken,
+    ApiErrorKind.conflict when e.isNameTaken || e.isNameUnclaimed =>
+      l.errorNameTaken,
     ApiErrorKind.conflict => l.errorConflict,
     ApiErrorKind.validation when e.field == 'join' => l.flatCodeInvalid,
     ApiErrorKind.validation => l.errorValidation,

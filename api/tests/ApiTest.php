@@ -329,12 +329,12 @@ final class ApiTest extends TestCase
             'join' => $code,
             'name' => 'Sunny Side',
             'member_name' => 'Anna',
-            'flatmates' => ['Jonas', ' Mia ', 'jonas', 'anna'],
+            'flatmates' => ['Jonas', ' Mia '],
         ]);
         self::assertMatches('Session', $res, 201);
         self::assertIsArray($res['body']);
         $members = $res['body']['state']['members'];
-        // Duplicates and the creator's own name are dropped; everyone counts as present.
+        // Names are trimmed; everyone counts as present.
         self::assertSame(['Anna' => true, 'Jonas' => false, 'Mia' => false], self::joinedByName($members));
         self::assertSame(['present', 'present', 'present'], array_column($members, 'status'));
 
@@ -366,6 +366,50 @@ final class ApiTest extends TestCase
         self::assertMatches('Session', $mia, 200);
         self::assertIsArray($mia['body']);
         self::assertSame(['Anna' => true, 'Jonas' => true, 'Mia R.' => true], self::joinedByName($mia['body']['state']['members']));
+    }
+
+    public function testTwoFlatmatesCantShareAName(): void
+    {
+        // At creation: the creator twice, or the same flatmate twice (case and spaces don't matter).
+        foreach ([['Jonas', 'anna'], ['Jonas', ' jonas ']] as $flatmates) {
+            $res = self::call('POST', '/v1/flats', ['join' => self::newJoin(), 'name' => 'Home', 'member_name' => 'Anna', 'flatmates' => $flatmates]);
+            self::assertError($res, 409, 'name_taken');
+            self::assertIsArray($res['body']);
+            self::assertSame('flatmates', $res['body']['error']['field']);
+        }
+
+        $anna = self::createFlat();
+        $lea = self::call('POST', '/v1/members', ['name' => 'Lea'], $anna['token']);
+        self::assertIsArray($lea['body']);
+        // Adding someone who is already there.
+        self::assertError(self::call('POST', '/v1/members', ['name' => 'ANNA'], $anna['token']), 409, 'name_taken');
+        self::assertError(self::call('POST', '/v1/members', ['name' => 'lea'], $anna['token']), 409, 'name_taken');
+
+        // Joining under a joined member's name: pick another one.
+        $res = self::call('POST', '/v1/flats/join', ['join' => $anna['join'], 'member_name' => ' anna ']);
+        self::assertError($res, 409, 'name_taken');
+        self::assertIsArray($res['body']);
+        self::assertSame('member_name', $res['body']['error']['field']);
+        // Joining under an open member's name: probably that person, so they're told to pick it.
+        self::assertError(self::call('POST', '/v1/flats/join', ['join' => $anna['join'], 'member_name' => 'Lea']), 409, 'name_unclaimed');
+        $tom = self::join($anna['join'], 'Anna B.');
+        // Claiming with a new name that someone else has.
+        self::assertError(self::call('POST', '/v1/flats/join', ['join' => $anna['join'], 'member_id' => $lea['body']['id'], 'member_name' => 'anna b.']), 409, 'name_taken');
+        // Claiming under its own name, in another spelling, is fine.
+        $claimed = self::call('POST', '/v1/flats/join', ['join' => $anna['join'], 'member_id' => $lea['body']['id'], 'member_name' => 'LEA']);
+        self::assertMatches('Session', $claimed, 200);
+
+        // Renaming onto someone else's name.
+        self::assertError(self::call('PATCH', self::mePath($tom), ['name' => 'Anna'], $anna['token']), 409, 'name_taken');
+        // Changing the case of one's own name, or only the status, still works.
+        $res = self::call('PATCH', self::mePath($tom), ['name' => 'ANNA B.'], $tom['token']);
+        self::assertMatches('Member', $res, 200);
+        $res = self::call('PATCH', self::mePath($tom), ['status' => 'away'], $tom['token']);
+        self::assertMatches('Member', $res, 200);
+
+        // A removed member's name is free again.
+        self::assertSame(204, self::call('DELETE', self::mePath($tom), null, $anna['token'])['status']);
+        self::assertSame(201, self::call('POST', '/v1/members', ['name' => 'Anna B.'], $anna['token'])['status']);
     }
 
     public function testAnyMemberCanAddAFlatmate(): void

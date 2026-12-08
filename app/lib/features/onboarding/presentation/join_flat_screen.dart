@@ -11,6 +11,7 @@ import '../../flat/application/session_controller.dart';
 import '../../flat/data/flat_repository.dart';
 import '../../flat/data/invite_key_deriver.dart';
 import '../../flat/domain/flat_code.dart';
+import '../../flat/domain/member_names.dart';
 import 'onboarding_form.dart';
 
 /// Join with the invitation code. As soon as the code is complete, the screen
@@ -52,6 +53,9 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
   /// A member id from [_preview], [_newMember], or `null` before choosing.
   String? _choice;
   String? _choiceError;
+
+  /// From the server: a joined flatmate already has the typed name.
+  String? _nameError;
 
   @override
   void initState() {
@@ -131,6 +135,7 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
     setState(() {
       _codeError = null;
       _choiceError = null;
+      _nameError = null;
     });
     if (!_form.currentState!.validate()) return;
     final code = _normalizedCode!;
@@ -165,6 +170,12 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
       final error = ApiException.from(e);
       if (error.kind == ApiErrorKind.notFound && _asNew) {
         setState(() => _codeError = l.errorCodeNotFound);
+      } else if (error.isNameTaken) {
+        setState(() => _nameError = l.nameTaken(_memberName.text.trim()));
+      } else if (error.isNameUnclaimed) {
+        // Added by name after the lookup: show them so they can pick it.
+        await _loadPreview(code);
+        if (mounted) _form.currentState!.validate();
       } else if (error.code == 'already_joined' ||
           error.kind == ApiErrorKind.notFound) {
         // Someone took that place meanwhile (or it was removed): pick again.
@@ -185,6 +196,13 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
       }
     }
   }
+
+  /// Joining as someone new under the name of a flatmate who was added but
+  /// hasn't joined: that's probably them, so point at their chip.
+  String? _validateName(AppLocalizations l, String value) =>
+      nameTaken(_open.map((m) => m.name), value)
+      ? l.nameUnclaimed(value.trim())
+      : null;
 
   /// "An invitation code is four words", or which words aren't in the list.
   String? _validateCode(AppLocalizations l, String? value) {
@@ -269,8 +287,14 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
             decoration: InputDecoration(
               labelText: l.yourNameLabel,
               hintText: l.yourNameHint,
+              errorText: _nameError,
+              errorMaxLines: 4,
             ),
-            validator: (v) => requiredText(v, l.fieldRequired),
+            onChanged: (_) {
+              if (_nameError != null) setState(() => _nameError = null);
+            },
+            validator: (v) =>
+                requiredText(v, l.fieldRequired) ?? _validateName(l, v!),
             onFieldSubmitted: (_) => _submit(),
           ),
       ],

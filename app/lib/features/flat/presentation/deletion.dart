@@ -25,12 +25,14 @@ Future<bool> confirmPermanent(BuildContext context) async {
   final ok = await showModalBottomSheet<bool>(
     context: context,
     showDragHandle: true,
+    // Takes the height it needs and scrolls on short screens.
+    isScrollControlled: true,
     builder: (context) {
       final l = AppLocalizations.of(context);
       final theme = Theme.of(context);
       final scheme = theme.colorScheme;
       return SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,

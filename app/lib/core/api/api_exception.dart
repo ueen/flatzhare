@@ -71,6 +71,12 @@ class ApiException implements Exception {
   /// Another flat already has this invitation code: make new words.
   bool get isCodeTaken => code == 'code_taken';
 
+  /// Another current flatmate already has this name.
+  bool get isNameTaken => code == 'name_taken';
+
+  /// A flatmate who hasn't joined yet has this name (probably the caller).
+  bool get isNameUnclaimed => code == 'name_unclaimed';
+
   /// The flat this device belonged to was deleted.
   bool get isFlatDeleted => code == 'flat_deleted';
 

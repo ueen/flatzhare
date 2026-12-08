@@ -9,6 +9,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
 import '../../flat/data/invite_key_deriver.dart';
 import '../../flat/domain/flat_code.dart';
+import '../../flat/domain/member_names.dart';
 import 'onboarding_form.dart';
 
 /// Shows the 4-word code made on this device (read-only, it is the invite) and
@@ -63,15 +64,20 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
     c.dispose();
   }
 
-  /// The typed flatmate names: empty fields and repeats are left out.
-  List<String> get _flatmateNames {
-    final seen = <String>{};
-    return [
-      for (final c in _flatmates)
-        if (c.text.trim() case final name
-            when name.isNotEmpty && seen.add(name.toLowerCase()))
-          name,
-    ];
+  /// The typed flatmate names; empty fields are left out. Repeats can't get
+  /// here, the fields' validators catch them.
+  List<String> get _flatmateNames => [
+    for (final c in _flatmates)
+      if (c.text.trim() case final name when name.isNotEmpty) name,
+  ];
+
+  /// A flatmate field can't repeat the user's name or an earlier flatmate's.
+  String? _validateFlatmate(AppLocalizations l, TextEditingController c) {
+    final name = c.text.trim();
+    if (name.isEmpty) return null;
+    if (nameKey(name) == nameKey(_memberName.text)) return l.nameIsYours;
+    final earlier = _flatmates.takeWhile((o) => o != c).map((o) => o.text);
+    return nameTaken(earlier, name) ? l.nameTaken(name) : null;
   }
 
   void _newWords() {
@@ -160,6 +166,7 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
           controllers: _flatmates,
           onAdd: _addField,
           onRemove: _removeField,
+          validator: (c) => _validateFlatmate(l, c),
         ),
       ],
     );
@@ -216,11 +223,13 @@ class _FlatmateFields extends StatelessWidget {
     required this.controllers,
     required this.onAdd,
     required this.onRemove,
+    required this.validator,
   });
 
   final List<TextEditingController> controllers;
   final VoidCallback onAdd;
   final ValueChanged<TextEditingController> onRemove;
+  final String? Function(TextEditingController) validator;
 
   @override
   Widget build(BuildContext context) {
@@ -229,7 +238,7 @@ class _FlatmateFields extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final (i, c) in controllers.indexed)
-          TextField(
+          TextFormField(
             key: ObjectKey(c),
             controller: c,
             // The newest field takes the focus.
@@ -241,6 +250,7 @@ class _FlatmateFields extends StatelessWidget {
               hintText: l.flatmatesHint,
               helperText: i == 0 ? l.flatmatesHelper : null,
               helperMaxLines: 3,
+              errorMaxLines: 3,
               prefixIcon: const Icon(Icons.person_outline),
               suffixIcon: IconButton(
                 tooltip: l.flatmateRemove,
@@ -248,6 +258,7 @@ class _FlatmateFields extends StatelessWidget {
                 onPressed: () => onRemove(c),
               ),
             ),
+            validator: (_) => validator(c),
           ),
         TextButton.icon(
           icon: const Icon(Icons.add),

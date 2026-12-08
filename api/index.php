@@ -1136,8 +1136,52 @@ function insert_unclaimed_member(Db $db, string $flatId, string $name, string $n
 }
 
 /**
- * Optional list of flatmate names, e.g. from the create form. Duplicates (ignoring case) and
- * $except (the creator's own name) are dropped.
+ * How two names compare: case and spacing don't matter, so "anna  b" is "Anna B".
+ */
+function name_key(string $name): string
+{
+    return mb_strtolower(preg_replace('/\s+/u', ' ', trim($name)) ?? $name);
+}
+
+/** Two flatmates with the same name: one of them picks another, e.g. with an initial. */
+function name_taken(string $field, string $name): ApiError
+{
+    return new ApiError(
+        409,
+        'name_taken',
+        "Someone in the flat is already called $name. Pick a different name, e.g. with an initial.",
+        ['field' => $field],
+    );
+}
+
+/**
+ * Current flatmates can't share a name ($exceptId: the member being renamed or claimed). When
+ * someone new joins under the name of a flatmate who was added by name and hasn't joined yet,
+ * it's probably them: `name_unclaimed` tells the app to offer picking that name instead.
+ */
+function check_name_free(Db $db, string $flatId, string $name, string $field, ?string $exceptId = null, bool $joining = false): void
+{
+    $key = name_key($name);
+    $members = $db->all('SELECT id, name, claimed_at FROM members WHERE flat_id = ? AND removed_at IS NULL', [$flatId]);
+    foreach ($members as $m) {
+        if ($m['id'] === $exceptId || name_key(as_string($m['name'])) !== $key) {
+            continue;
+        }
+        if ($joining && $m['claimed_at'] === null) {
+            throw new ApiError(
+                409,
+                'name_unclaimed',
+                "$name is already on the list. If that's you, pick your name; otherwise choose a different one.",
+                ['field' => $field],
+            );
+        }
+        throw name_taken($field, $name);
+    }
+}
+
+/**
+ * Optional list of flatmate names, e.g. from the create form. A name that comes twice, or is
+ * $except (the creator's own name), is `name_taken`.
  *
  * @param array<string, mixed> $body
  * @return list<string>
@@ -1151,15 +1195,16 @@ function body_names(array $body, string $field, ?string $except = null): array
     if (!is_array($raw) || !array_is_list($raw) || count($raw) >= MAX_MEMBERS) {
         throw invalid($field, "$field must be a list of fewer than " . MAX_MEMBERS . ' names.');
     }
-    $seen = $except === null ? [] : [mb_strtolower($except) => true];
+    $seen = $except === null ? [] : [name_key($except) => true];
     $names = [];
     foreach ($raw as $value) {
         $name = (string) body_name(['name' => $value], 'name', 40, true);
-        $key = mb_strtolower($name);
-        if (!isset($seen[$key])) {
-            $seen[$key] = true;
-            $names[] = $name;
+        $key = name_key($name);
+        if (isset($seen[$key])) {
+            throw name_taken($field, $name);
         }
+        $seen[$key] = true;
+        $names[] = $name;
     }
 
     return $names;
@@ -1353,6 +1398,9 @@ function join_flat(Ctx $ctx): Response
                 throw new ApiError(404, 'not_found', 'This flatmate is no longer in the flat.');
             }
             $name = $memberName ?? as_string($target['name']);
+            if ($memberName !== null) {
+                check_name_free($db, $flatId, $memberName, 'member_name', $claimId);
+            }
             $claimed = $db->run(
                 'UPDATE members SET name = ?, token_hash = ?, claimed_at = ?, updated_at = ?, version = version + 1
                  WHERE id = ? AND claimed_at IS NULL',
@@ -1367,6 +1415,7 @@ function join_flat(Ctx $ctx): Response
             return $claimId;
         }
         check_member_room($db, $flatId);
+        check_name_free($db, $flatId, (string) $memberName, 'member_name', null, true);
         $id = ulid();
         $db->run(
             'INSERT INTO members (id, flat_id, name, token_hash, joined_at, claimed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -1392,6 +1441,7 @@ function add_member(Ctx $ctx): Response
     $name = (string) body_name($ctx->req->json(), 'name', 40, true);
     $id = $ctx->db->tx(static function () use ($ctx, $flatId, $name): string {
         check_member_room($ctx->db, $flatId);
+        check_name_free($ctx->db, $flatId, $name, 'name');
         $id = insert_unclaimed_member($ctx->db, $flatId, $name, now_iso());
         audit($ctx->db, $flatId, $ctx->memberId(), 'member.add', 'member', $id, ['name' => $name]);
         touch($ctx->db, $flatId, 'flat');
@@ -1631,6 +1681,9 @@ function update_member(Ctx $ctx, array $params): Response
     }
 
     $ctx->db->tx(static function () use ($ctx, $target, $targetId, $name, $status, $awayFrom, $awayUntil): void {
+        if (name_key($name) !== name_key(as_string($target['name']))) {
+            check_name_free($ctx->db, $ctx->flatId(), $name, 'name', $targetId);
+        }
         $changed = $ctx->db->run(
             'UPDATE members SET name = ?, status = ?, away_from = ?, away_until = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?',
             [$name, $status, $awayFrom, $awayUntil, now_iso(), $targetId, as_int($target['version'])],
