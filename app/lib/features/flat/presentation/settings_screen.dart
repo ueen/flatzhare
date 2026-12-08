@@ -16,6 +16,7 @@ import '../domain/member_names.dart';
 import 'add_flatmate_link.dart';
 import 'away.dart';
 import 'deletion.dart';
+import 'device_settings.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -197,6 +198,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     onRemove: () => _remove(m),
                   ),
                 const AddFlatmateLink(),
+                _Header(l.settingsDevice),
+                const DeviceSettings(),
                 const SizedBox(height: 24),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),

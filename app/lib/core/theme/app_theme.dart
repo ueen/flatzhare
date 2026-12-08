@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../settings/device_prefs.dart';
+
 /// Material 3 with a bit more depth and shape than the defaults: soft
 /// shadows on buttons and cards, generous corner radii, filled inputs and
 /// bolder titles (inspired by the Voice audiobook player).
 abstract final class AppTheme {
-  static const _seed = Color(0xFF2F7D6D);
+  static ThemeData light([Color seed = AppPalette.defaultSeed]) =>
+      _build(Brightness.light, seed);
+  static ThemeData dark([Color seed = AppPalette.defaultSeed]) =>
+      _build(Brightness.dark, seed);
 
-  static ThemeData light() => _build(Brightness.light);
-  static ThemeData dark() => _build(Brightness.dark);
-
-  static ThemeData _build(Brightness brightness) {
+  static ThemeData _build(Brightness brightness, Color seed) {
     final scheme = ColorScheme.fromSeed(
-      seedColor: _seed,
+      seedColor: seed,
       brightness: brightness,
     );
     final dark = brightness == Brightness.dark;

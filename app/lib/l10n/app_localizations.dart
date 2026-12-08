@@ -332,6 +332,60 @@ abstract class AppLocalizations {
   /// **'Members'**
   String get settingsMembers;
 
+  /// No description provided for @settingsDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get settingsDevice;
+
+  /// No description provided for @settingsDeviceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only on this device. Your flatmates keep their own.'**
+  String get settingsDeviceHint;
+
+  /// No description provided for @languageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get languageLabel;
+
+  /// No description provided for @languageDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Device language'**
+  String get languageDevice;
+
+  /// No description provided for @colorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour'**
+  String get colorLabel;
+
+  /// No description provided for @paletteTeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Teal'**
+  String get paletteTeal;
+
+  /// No description provided for @paletteBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue'**
+  String get paletteBlue;
+
+  /// No description provided for @paletteViolet.
+  ///
+  /// In en, this message translates to:
+  /// **'Violet'**
+  String get paletteViolet;
+
+  /// No description provided for @paletteOrange.
+  ///
+  /// In en, this message translates to:
+  /// **'Orange'**
+  String get paletteOrange;
+
   /// No description provided for @save.
   ///
   /// In en, this message translates to:

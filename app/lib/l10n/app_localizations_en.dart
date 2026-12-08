@@ -137,6 +137,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsMembers => 'Members';
 
   @override
+  String get settingsDevice => 'This device';
+
+  @override
+  String get settingsDeviceHint =>
+      'Only on this device. Your flatmates keep their own.';
+
+  @override
+  String get languageLabel => 'Language';
+
+  @override
+  String get languageDevice => 'Device language';
+
+  @override
+  String get colorLabel => 'Colour';
+
+  @override
+  String get paletteTeal => 'Teal';
+
+  @override
+  String get paletteBlue => 'Blue';
+
+  @override
+  String get paletteViolet => 'Violet';
+
+  @override
+  String get paletteOrange => 'Orange';
+
+  @override
   String get save => 'Save';
 
   @override

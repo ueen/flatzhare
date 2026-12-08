@@ -1,4 +1,5 @@
 import 'package:flatzhare/core/api/generated/export.dart';
+import 'package:flatzhare/core/settings/device_prefs.dart';
 import 'package:flatzhare/core/storage/session_storage.dart';
 import 'package:flatzhare/features/cleaning/application/fair_guesses.dart';
 import 'package:flatzhare/features/cleaning/data/cleaning_repository.dart';
@@ -47,6 +48,14 @@ class MemoryFairGuessStore implements FairGuessStore {
   Future<void> save(List<FairGuess> guesses) async => saved = guesses;
 }
 
+/// Device preferences kept in memory; [saved] is what was stored last.
+class MemoryDevicePrefsStore implements DevicePrefsStore {
+  DevicePrefs? saved;
+
+  @override
+  Future<void> save(DevicePrefs prefs) async => saved = prefs;
+}
+
 /// Overrides for pumping the whole app: [repo] for the flat, no network sync,
 /// and an empty to-do list (or [todos]). New invitation codes come from
 /// [codes] in order; this device knows [inviteCode] (null: it doesn't).
@@ -62,6 +71,8 @@ List<Override> appOverrides(
   CleaningRepository? cleaningRepo,
   FakeVaultController Function()? vault,
   FairGuessStore? fairGuesses,
+  DevicePrefs prefs = const DevicePrefs(language: 'en'),
+  DevicePrefsStore? prefsStore,
 }) {
   final sync = MockSyncController();
   when(sync.sync).thenAnswer((_) async {});
@@ -93,6 +104,10 @@ List<Override> appOverrides(
     vaultControllerProvider.overrideWith(vault ?? FakeVaultController.new),
     fairGuessStoreProvider.overrideWithValue(
       fairGuesses ?? MemoryFairGuessStore(),
+    ),
+    initialDevicePrefsProvider.overrideWithValue(prefs),
+    devicePrefsStoreProvider.overrideWithValue(
+      prefsStore ?? MemoryDevicePrefsStore(),
     ),
   ];
 }

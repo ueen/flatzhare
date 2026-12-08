@@ -19,6 +19,10 @@ class SessionStorage {
   static const _vaultDeviceKey = 'vault_device';
   static const _fairGuessesKey = 'fair_guesses';
 
+  /// Language and colour (DevicePrefs). Not part of the session: they stay
+  /// when the member leaves the flat.
+  static const _devicePrefsKey = 'device_prefs';
+
   /// The flat info (Wi-Fi, codes …); written by the info feature, but it goes
   /// with the session: leaving the flat deletes it.
   static const infoKey = 'flat_info';
@@ -101,6 +105,19 @@ class SessionStorage {
 
   Future<void> saveFairGuesses(List<Map<String, Object?>> json) =>
       _storage.write(key: _fairGuessesKey, value: jsonEncode(json));
+
+  Future<Map<String, Object?>> readDevicePrefs() async {
+    try {
+      final raw = await _storage.read(key: _devicePrefsKey);
+      if (raw == null) return const {};
+      return jsonDecode(raw) as Map<String, Object?>;
+    } on Object {
+      return const {};
+    }
+  }
+
+  Future<void> saveDevicePrefs(Map<String, Object?> json) =>
+      _storage.write(key: _devicePrefsKey, value: jsonEncode(json));
 
   Future<void> clear() async {
     await _storage.delete(key: _tokenKey);

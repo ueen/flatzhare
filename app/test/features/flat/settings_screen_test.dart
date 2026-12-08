@@ -1,6 +1,7 @@
 import 'package:flatzhare/app.dart';
 import 'package:flatzhare/core/api/api_exception.dart';
 import 'package:flatzhare/core/api/generated/export.dart';
+import 'package:flatzhare/core/settings/device_prefs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +22,11 @@ void main() {
     when(() => repo.forget()).thenAnswer((_) async {});
   });
 
-  Future<void> openSettings(WidgetTester tester, {FlatState? state}) async {
+  Future<void> openSettings(
+    WidgetTester tester, {
+    FlatState? state,
+    DevicePrefsStore? prefsStore,
+  }) async {
     if (state != null) {
       when(() => repo.cachedState()).thenAnswer((_) async => state);
       when(() => repo.fetch()).thenAnswer((_) async => state);
@@ -31,7 +36,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: appOverrides(repo),
+        overrides: appOverrides(repo, prefsStore: prefsStore),
         retry: (_, _) => null,
         child: const FlatzhareApp(),
       ),
@@ -92,6 +97,43 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Someone is already called Mia'), findsOne);
+    });
+  });
+
+  group('this device', () {
+    testWidgets('switching to German translates the app and is stored', (
+      tester,
+    ) async {
+      final store = MemoryDevicePrefsStore();
+      await openSettings(tester, prefsStore: store);
+      await tester.scrollUntilVisible(find.text('Language'), 200);
+      expect(find.text('English'), findsOne);
+      await tester.tap(find.text('Language'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Deutsch'));
+      await tester.pumpAndSettle();
+
+      expect(store.saved?.language, 'de');
+      expect(find.text('Sprache'), findsOne);
+      expect(find.text('WG-Einstellungen'), findsOne);
+    });
+
+    testWidgets('a colour recolours the app and is stored', (tester) async {
+      final store = MemoryDevicePrefsStore();
+      await openSettings(tester, prefsStore: store);
+      final before = Theme.of(tester.element(find.text('Language')));
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('palette-violet')),
+        200,
+      );
+      await tester.tap(find.byKey(const ValueKey('palette-violet')));
+      await tester.pumpAndSettle();
+
+      expect(store.saved?.palette, AppPalette.violet);
+      expect(store.saved?.language, 'en');
+      final after = Theme.of(tester.element(find.text('Language')));
+      expect(after.colorScheme.primary, isNot(before.colorScheme.primary));
+      expect(find.text('Violet'), findsOne);
     });
   });
 

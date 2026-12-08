@@ -137,6 +137,34 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsMembers => 'Mitglieder';
 
   @override
+  String get settingsDevice => 'Dieses Gerät';
+
+  @override
+  String get settingsDeviceHint =>
+      'Nur auf diesem Gerät. Deine Mitbewohner behalten ihre eigenen.';
+
+  @override
+  String get languageLabel => 'Sprache';
+
+  @override
+  String get languageDevice => 'Gerätesprache';
+
+  @override
+  String get colorLabel => 'Farbe';
+
+  @override
+  String get paletteTeal => 'Petrol';
+
+  @override
+  String get paletteBlue => 'Blau';
+
+  @override
+  String get paletteViolet => 'Violett';
+
+  @override
+  String get paletteOrange => 'Orange';
+
+  @override
   String get save => 'Speichern';
 
   @override
