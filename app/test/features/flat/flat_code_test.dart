@@ -61,6 +61,24 @@ void main() {
     );
     expect(InviteKeys.decode(keys.encode()).flatKey, keys.flatKey);
   });
+
+  test('keys from the vector seed (the web worker computes the seed in '
+      'WebAssembly)', () async {
+    final seed = [
+      for (var i = 0; i < 64; i += 2)
+        int.parse(
+          '7002b17804da80d86f4a44594873a4556b04c718eb0fd850f8ecdf1659c86d35'
+              .substring(i, i + 2),
+          radix: 16,
+        ),
+    ];
+    final keys = await inviteKeysFromSeed(seed);
+    expect(keys.join, 'lAAm3wIgus5tpmd2kZheJ_i4YXxl2Dtb4VHGZmPk6FI');
+    expect(
+      hex(keys.flatKey),
+      'c9384d4b4da9fa127b07163e5e11e7a575f558bb4f21f799ddbf6242854cbcfd',
+    );
+  });
 }
 
 String hex(List<int> bytes) =>

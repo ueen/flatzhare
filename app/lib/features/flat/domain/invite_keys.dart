@@ -25,25 +25,39 @@ class InviteKeys {
   }
 }
 
+/// The Argon2id settings for the invitation code (docs/PROTOCOL-vault.md).
+/// The web worker passes the same ones to its WebAssembly Argon2id.
+abstract final class InviteArgon2 {
+  static const salt = 'flatzhare/v1/invite';
+  static const memoryKiB = 65536;
+  static const iterations = 3;
+  static const parallelism = 1;
+  static const length = 32;
+}
+
 /// `seed = Argon2id(code)`, then `join` and K from HKDF-SHA256. Slow on
 /// purpose (64 MiB, about half a second on a phone), so callers run it off
 /// the UI thread. [code] must already be normalised.
 Future<InviteKeys> deriveInviteKeys(String code) async {
   const argon = DartArgon2id(
-    parallelism: 1,
-    memory: 65536,
-    iterations: 3,
-    hashLength: 32,
+    parallelism: InviteArgon2.parallelism,
+    memory: InviteArgon2.memoryKiB,
+    iterations: InviteArgon2.iterations,
+    hashLength: InviteArgon2.length,
   );
   final seed = await argon.deriveKey(
     secretKey: SecretKeyData(utf8.encode(code)),
-    nonce: utf8.encode('flatzhare/v1/invite'),
+    nonce: utf8.encode(InviteArgon2.salt),
   );
-  final seedBytes = await seed.extractBytes();
+  return inviteKeysFromSeed(await seed.extractBytes());
+}
+
+/// `join` and K from the Argon2id [seed] (HKDF-SHA256).
+Future<InviteKeys> inviteKeysFromSeed(List<int> seed) async {
   const hkdf = DartHkdf(hmac: DartHmac(DartSha256()), outputLength: 32);
   Future<List<int>> expand(String info) async {
     final key = await hkdf.deriveKey(
-      secretKey: SecretKeyData(seedBytes),
+      secretKey: SecretKeyData(seed),
       info: utf8.encode(info),
     );
     return key.bytes;

@@ -64,6 +64,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - run: node tool/check_hash_wasm.cjs
       - run: tool/build_web_worker.sh
       - run: flutter build web --release --dart-define-from-file=config/prod.json
       - run: flutter build apk --release --flavor prod --dart-define-from-file=config/prod.json
