@@ -108,9 +108,92 @@ void main() {
       expect(body.status, MemberStatus.away);
       expect(find.text('Away'), findsOneWidget);
     });
+
+    testWidgets(
+      'with dates, leaving is today and only the way back is picked',
+      (tester) async {
+        when(
+          () => repo.updateMember('jonas', any(), version: 1),
+        ).thenAnswer((_) async => member('jonas', 'Jonas', version: 2));
+
+        await openCleaning(tester);
+        await tester.tap(
+          find.descendant(
+            of: find.widgetWithText(SwitchListTile, 'Jonas'),
+            matching: find.byType(Switch),
+          ),
+        );
+        await tester.pumpAndSettle();
+        // The default sits on the right, filled.
+        expect(
+          find.widgetWithText(FilledButton, "Until I'm back"),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Pick dates'));
+        await tester.pumpAndSettle();
+        expect(find.text('Today'), findsOneWidget);
+        final save = find.widgetWithText(FilledButton, 'Save');
+        expect(tester.widget<FilledButton>(save).onPressed, isNull);
+
+        await tester.tap(find.text('Back on'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+
+        final body =
+            verify(
+                  () => repo.updateMember('jonas', captureAny(), version: 1),
+                ).captured.single
+                as UpdateMemberRequest;
+        expect(body.status, MemberStatus.away);
+        expect(body.awayFrom, isNull);
+        expect(body.awayUntil, isNotNull);
+      },
+    );
   });
 
   group('plans', () {
+    testWidgets('one schedule can be set for all tasks, and cleared', (
+      tester,
+    ) async {
+      when(
+        () => cleaningRepo.savePlan(any(), any()),
+      ).thenAnswer((_) async => cleaningPlan('p', 'Cleaning plan', const []));
+
+      await openCleaning(tester);
+      await tester.tap(find.text('Set up plan'));
+      await tester.pumpAndSettle();
+      final all = find.text('When, for all');
+      await tester.ensureVisible(all);
+      await tester.tap(all);
+      await tester.pumpAndSettle();
+      expect(find.text('When, for all tasks'), findsOneWidget);
+      // The tasks differ in interval: nothing to clear yet.
+      expect(find.byTooltip('Clear the interval'), findsNothing);
+      await tester.tap(find.text('Mon'));
+      await tester.pumpAndSettle();
+      // Set now, so it can be taken out again.
+      await tester.tap(find.byTooltip('Clear the weekday'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Clear the weekday'), findsNothing);
+      await tester.tap(find.text('Mon'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final body =
+          verify(
+                () => cleaningRepo.savePlan(any(), captureAny()),
+              ).captured.single
+              as CleaningPlanRequest;
+      expect([for (final t in body.tasks) t.weekday], everyElement(1));
+      expect([for (final t in body.tasks) t.intervalDays], everyElement(null));
+      expect([for (final t in body.tasks) t.nextDue], everyElement(null));
+    });
+
     testWidgets('first setup offers ticked suggestions and saves them', (
       tester,
     ) async {
@@ -265,7 +348,7 @@ void main() {
       );
       // No second Done the same day, only undo.
       expect(find.widgetWithText(FilledButton, 'Done'), findsOneWidget);
-      await tester.tap(find.text('Clean the bathroom'));
+      await tester.longPress(find.text('Clean the bathroom'));
       await tester.pumpAndSettle();
       expect(find.text('Undo “done”'), findsOneWidget);
       expect(
@@ -337,7 +420,7 @@ void main() {
           ],
         ),
       );
-      await tester.tap(find.text('Clean the bathroom'));
+      await tester.longPress(find.text('Clean the bathroom'));
       await tester.pumpAndSettle();
       expect(
         find.descendant(
@@ -353,6 +436,65 @@ void main() {
       await tester.tap(find.text('Me'));
       await tester.pumpAndSettle();
       verify(() => cleaningRepo.assign(task, 'me')).called(1);
+    });
+
+    testWidgets('a tap on the task does what its Done button does', (
+      tester,
+    ) async {
+      final task = cleaningTask('bath', 'Clean the bathroom');
+      when(
+        () => cleaningRepo.complete(task, memberId: null),
+      ).thenAnswer((_) async => cleaningPlan('p', 'Weekly', [task]));
+      await openCleaning(
+        tester,
+        overview: cleaningOverview(
+          plans: [
+            cleaningPlan('p', 'Weekly', [task]),
+          ],
+        ),
+      );
+      await tester.tap(find.text('Clean the bathroom'));
+      await tester.pumpAndSettle();
+      verify(() => cleaningRepo.complete(task, memberId: null)).called(1);
+      expect(find.byType(BottomSheet), findsNothing);
+    });
+
+    testWidgets('pool: a long press lists who did it', (tester) async {
+      final task = cleaningTask('a', 'Wipe the counter', assigneeId: null);
+      when(
+        () => cleaningRepo.complete(task, memberId: any(named: 'memberId')),
+      ).thenAnswer(
+        (_) async =>
+            cleaningPlan('p', 'Kitchen duty', [task], mode: CleaningMode.pool),
+      );
+      await openCleaning(
+        tester,
+        overview: cleaningOverview(
+          plans: [
+            cleaningPlan('p', 'Kitchen duty', mode: CleaningMode.pool, [task]),
+          ],
+        ),
+      );
+      await tester.longPress(find.text('Wipe the counter'));
+      await tester.pumpAndSettle();
+      final sheet = find.byType(BottomSheet);
+      expect(
+        find.descendant(of: sheet, matching: find.text('Done by')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: sheet, matching: find.text('Anna (you)')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: sheet, matching: find.text('Take over')),
+        findsNothing,
+      );
+      await tester.tap(
+        find.descendant(of: sheet, matching: find.text('Jonas')),
+      );
+      await tester.pumpAndSettle();
+      verify(() => cleaningRepo.complete(task, memberId: 'jonas')).called(1);
     });
 
     testWidgets('pool shows the round and who did what', (tester) async {

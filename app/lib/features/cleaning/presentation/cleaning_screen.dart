@@ -28,7 +28,7 @@ class CleaningScreen extends ConsumerStatefulWidget {
   ConsumerState<CleaningScreen> createState() => _CleaningScreenState();
 }
 
-enum _TaskAction { done, reassign, undo }
+enum _TaskAction { done, doneBy, reassign, undo }
 
 class _CleaningScreenState extends ConsumerState<CleaningScreen> {
   /// Members or tasks with a request in flight.
@@ -149,7 +149,7 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
     final names = CleaningNames(l, flat.meId, o.people);
     final rotation = plan.mode != CleaningMode.pool;
     final doneToday = task.state == TaskState.done;
-    final action = await showModalBottomSheet<_TaskAction>(
+    final picked = await showModalBottomSheet<(_TaskAction, String?)>(
       context: context,
       useSafeArea: true,
       showDragHandle: true,
@@ -160,12 +160,17 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
         names: names,
         rotation: rotation,
         doneToday: doneToday,
+        meId: flat.meId,
+        members: flat.members,
       ),
     );
-    if (action == null || !mounted) return;
+    if (picked == null || !mounted) return;
+    final (action, memberId) = picked;
     switch (action) {
       case _TaskAction.done:
         await _doneBy(task, flat, names);
+      case _TaskAction.doneBy:
+        await _complete(task, by: memberId == flat.meId ? null : memberId);
       case _TaskAction.reassign:
         await _reassign(task, flat, names);
       case _TaskAction.undo:
@@ -273,7 +278,7 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
             onEdit: () => openPlanEditor(context, today: o.today, plan: plan),
             onDone: (task) => _done(task, flat, names),
             onUndo: _undo,
-            onTap: (task) => _taskActions(plan, task, flat, o),
+            onMore: (task) => _taskActions(plan, task, flat, o),
           ),
       ];
     }
@@ -395,7 +400,7 @@ class _PlanCard extends StatelessWidget {
     required this.onEdit,
     required this.onDone,
     required this.onUndo,
-    required this.onTap,
+    required this.onMore,
   });
 
   final CleaningPlan plan;
@@ -405,7 +410,9 @@ class _PlanCard extends StatelessWidget {
   final VoidCallback onEdit;
   final Future<void> Function(CleaningTask) onDone;
   final Future<void> Function(CleaningTask) onUndo;
-  final ValueChanged<CleaningTask> onTap;
+
+  /// The long press: the task's other actions.
+  final ValueChanged<CleaningTask> onMore;
 
   @override
   Widget build(BuildContext context) {
@@ -472,7 +479,7 @@ class _PlanCard extends StatelessWidget {
                 busy: busy.contains(t.id),
                 onToggle: () =>
                     t.state == TaskState.done ? onUndo(t) : onDone(t),
-                onTap: () => onTap(t),
+                onMore: () => onMore(t),
               )
             else
               _RotationTaskTile(
@@ -483,7 +490,7 @@ class _PlanCard extends StatelessWidget {
                 busy: busy.contains(t.id),
                 onToggle: () =>
                     t.state == TaskState.done ? onUndo(t) : onDone(t),
-                onTap: () => onTap(t),
+                onMore: () => onMore(t),
               ),
           const SizedBox(height: 4),
         ],
@@ -524,7 +531,7 @@ class _RotationTaskTile extends StatelessWidget {
     required this.names,
     required this.busy,
     required this.onToggle,
-    required this.onTap,
+    required this.onMore,
   });
 
   final CleaningTask task;
@@ -532,9 +539,11 @@ class _RotationTaskTile extends StatelessWidget {
   final CleaningNames names;
   final bool busy;
 
-  /// Done, or (when it was done today) undo.
+  /// Done, or (when it was done today) undo. A tap on the row does the same.
   final VoidCallback onToggle;
-  final VoidCallback onTap;
+
+  /// A long press: the other actions.
+  final VoidCallback onMore;
 
   @override
   Widget build(BuildContext context) {
@@ -550,7 +559,8 @@ class _RotationTaskTile extends StatelessWidget {
     final on = task.lastDoneOn;
     final muted = TextStyle(color: scheme.outline);
     return ListTile(
-      onTap: onTap,
+      onTap: busy || (done && task.lastCompletionId == null) ? null : onToggle,
+      onLongPress: busy ? null : onMore,
       leading: Badge(
         isLabelVisible: overdue,
         backgroundColor: scheme.error,
@@ -630,15 +640,19 @@ class _PoolTaskTile extends StatelessWidget {
     required this.names,
     required this.busy,
     required this.onToggle,
-    required this.onTap,
+    required this.onMore,
   });
 
   final CleaningTask task;
   final String today;
   final CleaningNames names;
   final bool busy;
+
+  /// Tick or untick; a tap on the row does the same.
   final VoidCallback onToggle;
-  final VoidCallback onTap;
+
+  /// A long press: done by someone else, or undo.
+  final VoidCallback onMore;
 
   @override
   Widget build(BuildContext context) {
@@ -648,7 +662,8 @@ class _PoolTaskTile extends StatelessWidget {
     final by = task.lastDoneBy;
     final on = task.lastDoneOn;
     return ListTile(
-      onTap: onTap,
+      onTap: busy || (done && task.lastCompletionId == null) ? null : onToggle,
+      onLongPress: busy ? null : onMore,
       leading: busy
           ? const SizedBox.square(
               dimension: 40,
@@ -657,7 +672,12 @@ class _PoolTaskTile extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
             )
-          : Checkbox(value: done, onChanged: (_) => onToggle()),
+          : Checkbox(
+              value: done,
+              onChanged: done && task.lastCompletionId == null
+                  ? null
+                  : (_) => onToggle(),
+            ),
       title: Text(
         task.name,
         style: done
@@ -687,6 +707,8 @@ class _TaskActionsSheet extends StatelessWidget {
     required this.names,
     required this.rotation,
     required this.doneToday,
+    required this.meId,
+    required this.members,
   });
 
   final CleaningTask task;
@@ -694,6 +716,8 @@ class _TaskActionsSheet extends StatelessWidget {
   final CleaningNames names;
   final bool rotation;
   final bool doneToday;
+  final String meId;
+  final List<Member> members;
 
   @override
   Widget build(BuildContext context) {
@@ -709,7 +733,15 @@ class _TaskActionsSheet extends StatelessWidget {
       weekday: task.weekday,
       intervalDays: task.intervalDays,
     );
-    void pick(_TaskAction a) => Navigator.pop(context, a);
+    void pick(_TaskAction a, [String? memberId]) =>
+        Navigator.pop<(_TaskAction, String?)>(context, (a, memberId));
+    // Me first, then the others by name.
+    final people = [...members]
+      ..sort((a, b) {
+        if (a.id == meId) return -1;
+        if (b.id == meId) return 1;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
 
     return SingleChildScrollView(
       padding: const EdgeInsets.only(bottom: 16),
@@ -733,7 +765,26 @@ class _TaskActionsSheet extends StatelessWidget {
               ],
             ),
           ),
-          if (!doneToday)
+          if (!doneToday && !rotation) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
+              child: Text(
+                l.cleaningDoneByWho,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            for (final m in people)
+              ListTile(
+                leading: FlatMemberAvatar(id: m.id, name: m.name, size: 32),
+                title: Text(
+                  m.id == meId ? '${m.name} (${l.memberYou})' : m.name,
+                ),
+                onTap: () => pick(_TaskAction.doneBy, m.id),
+              ),
+          ],
+          if (!doneToday && rotation)
             ListTile(
               leading: const Icon(Icons.check_circle_outline),
               title: Text(l.cleaningDone),

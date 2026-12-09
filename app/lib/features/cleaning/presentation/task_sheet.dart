@@ -13,7 +13,6 @@ class TaskDraft {
     this.small = false,
     this.weekday,
     this.intervalDays = 7,
-    this.nextDue,
     this.dueOn,
     this.included = true,
   });
@@ -40,9 +39,6 @@ class TaskDraft {
   /// Every N days, or null. At least one of [weekday] and this is set.
   int? intervalDays;
 
-  /// A new due date picked in the sheet; null keeps it (or today when new).
-  String? nextDue;
-
   /// The saved due date, to show.
   final String? dueOn;
 
@@ -55,7 +51,6 @@ class TaskDraft {
     small: small,
     weekday: weekday,
     intervalDays: intervalDays,
-    nextDue: nextDue,
     dueOn: dueOn,
     included: included,
   );
@@ -66,16 +61,17 @@ class TaskDraft {
     small: small,
     weekday: weekday,
     intervalDays: intervalDays,
-    nextDue: nextDue,
   );
 }
 
-/// Edits [draft] in place. Returns true when saved.
+/// Edits [draft] in place. Returns true when saved. With [allTasks] the
+/// sheet only edits the schedule, to be copied to every task.
 Future<bool> showTaskSheet(
   BuildContext context, {
   required TaskDraft draft,
   required String today,
   required bool isNew,
+  bool allTasks = false,
 }) async {
   final result = await showModalBottomSheet<bool>(
     context: context,
@@ -83,7 +79,8 @@ Future<bool> showTaskSheet(
     useSafeArea: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 560),
-    builder: (_) => TaskSheet(draft: draft, today: today, isNew: isNew),
+    builder: (_) =>
+        TaskSheet(draft: draft, today: today, isNew: isNew, allTasks: allTasks),
   );
   return result ?? false;
 }
@@ -94,11 +91,15 @@ class TaskSheet extends StatefulWidget {
     required this.draft,
     required this.today,
     required this.isNew,
+    this.allTasks = false,
   });
 
   final TaskDraft draft;
   final String today;
   final bool isNew;
+
+  /// Only the schedule, for all tasks of the plan at once.
+  final bool allTasks;
 
   @override
   State<TaskSheet> createState() => _TaskSheetState();
@@ -128,7 +129,9 @@ class _TaskSheetState extends State<TaskSheet> {
   }
 
   String? _nameError(AppLocalizations l) =>
-      _tried && _name.text.trim().isEmpty ? l.cleaningTaskNameMissing : null;
+      _tried && !widget.allTasks && _name.text.trim().isEmpty
+      ? l.cleaningTaskNameMissing
+      : null;
 
   String? _intervalError(AppLocalizations l) =>
       _days == -1 ? l.cleaningIntervalInvalid : null;
@@ -138,7 +141,8 @@ class _TaskSheetState extends State<TaskSheet> {
   void _save() {
     final l = AppLocalizations.of(context);
     setState(() => _tried = true);
-    if (_name.text.trim().isEmpty || _intervalError(l) != null || _noSchedule) {
+    final noName = !widget.allTasks && _name.text.trim().isEmpty;
+    if (noName || _intervalError(l) != null || _noSchedule) {
       return;
     }
     widget.draft
@@ -146,27 +150,8 @@ class _TaskSheetState extends State<TaskSheet> {
       ..small = _d.small
       ..weekday = _d.weekday
       ..intervalDays = _days
-      ..nextDue = _d.nextDue
       ..included = true;
     Navigator.pop(context, true);
-  }
-
-  Future<void> _pickNextDue() async {
-    final today = DateTime.parse(widget.today);
-    final current = DateTime.tryParse(_d.nextDue ?? _d.dueOn ?? '');
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: current == null || current.isBefore(today) ? today : current,
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 365)),
-    );
-    if (picked == null) return;
-    setState(() {
-      _d.nextDue =
-          '${picked.year.toString().padLeft(4, '0')}-'
-          '${picked.month.toString().padLeft(2, '0')}-'
-          '${picked.day.toString().padLeft(2, '0')}';
-    });
   }
 
   /// What the two boxes mean together, in one sentence.
@@ -187,7 +172,6 @@ class _TaskSheetState extends State<TaskSheet> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final next = _d.nextDue ?? (widget.isNew ? widget.today : _d.dueOn);
     final summary = _summary(l);
     final missing = _tried && _noSchedule;
 
@@ -196,6 +180,8 @@ class _TaskSheetState extends State<TaskSheet> {
       title: l.cleaningWeekdayBox,
       active: _d.weekday != null,
       error: missing,
+      clearLabel: l.cleaningClearWeekday,
+      onClear: () => setState(() => _d.weekday = null),
       child: Wrap(
         spacing: 4,
         runSpacing: 4,
@@ -216,6 +202,8 @@ class _TaskSheetState extends State<TaskSheet> {
       title: l.cleaningIntervalBox,
       active: _days != null && _days! > 0,
       error: missing,
+      clearLabel: l.cleaningClearInterval,
+      onClear: () => setState(_interval.clear),
       child: TextField(
         controller: _interval,
         keyboardType: TextInputType.number,
@@ -244,22 +232,37 @@ class _TaskSheetState extends State<TaskSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              widget.isNew ? l.cleaningTaskNew : l.cleaningTaskEdit,
+              widget.allTasks
+                  ? l.cleaningScheduleAllTitle
+                  : widget.isNew
+                  ? l.cleaningTaskNew
+                  : l.cleaningTaskEdit,
               style: theme.textTheme.titleLarge,
             ),
             const SizedBox(height: 16),
-            TextField(
-              controller: _name,
-              autofocus: widget.isNew,
-              maxLength: 60,
-              textCapitalization: TextCapitalization.sentences,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: l.cleaningTaskName,
-                hintText: l.cleaningTaskNameHint,
-                errorText: _nameError(l),
+            if (widget.allTasks)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  l.cleaningScheduleAllHint,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              )
+            else
+              TextField(
+                controller: _name,
+                autofocus: widget.isNew,
+                maxLength: 60,
+                textCapitalization: TextCapitalization.sentences,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: l.cleaningTaskName,
+                  hintText: l.cleaningTaskNameHint,
+                  errorText: _nameError(l),
+                ),
               ),
-            ),
             const SizedBox(height: 8),
             Text(l.cleaningScheduleLabel, style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
@@ -294,26 +297,15 @@ class _TaskSheetState extends State<TaskSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.event_outlined),
-              title: Text(l.cleaningNextDue),
-              subtitle: Text(
-                next == null ? '' : dueText(context, widget.today, next),
+            if (!widget.allTasks)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.compress),
+                title: Text(l.cleaningSmallTask),
+                subtitle: Text(l.cleaningSmallTaskHint),
+                value: _d.small,
+                onChanged: (v) => setState(() => _d.small = v),
               ),
-              trailing: TextButton(
-                onPressed: _pickNextDue,
-                child: Text(l.cleaningChangeDate),
-              ),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: const Icon(Icons.compress),
-              title: Text(l.cleaningSmallTask),
-              subtitle: Text(l.cleaningSmallTaskHint),
-              value: _d.small,
-              onChanged: (v) => setState(() => _d.small = v),
-            ),
             const SizedBox(height: 16),
             FilledButton(onPressed: _save, child: Text(l.done)),
           ],
@@ -331,6 +323,8 @@ class _ScheduleBox extends StatelessWidget {
     required this.title,
     required this.active,
     required this.error,
+    required this.clearLabel,
+    required this.onClear,
     required this.child,
   });
 
@@ -338,6 +332,10 @@ class _ScheduleBox extends StatelessWidget {
   final String title;
   final bool active;
   final bool error;
+
+  /// Shown as a ✕ while the part is in use, to take it out again.
+  final String clearLabel;
+  final VoidCallback onClear;
   final Widget child;
 
   @override
@@ -371,7 +369,21 @@ class _ScheduleBox extends StatelessWidget {
                 color: active ? scheme.primary : scheme.onSurfaceVariant,
               ),
               const SizedBox(width: 6),
-              Text(title, style: theme.textTheme.labelLarge),
+              Expanded(child: Text(title, style: theme.textTheme.labelLarge)),
+              if (active)
+                IconButton(
+                  icon: const Icon(Icons.close, size: 18),
+                  tooltip: clearLabel,
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 28,
+                    height: 28,
+                  ),
+                  onPressed: onClear,
+                )
+              else
+                const SizedBox(height: 28),
             ],
           ),
           const SizedBox(height: 8),

@@ -556,16 +556,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diese Person bekommt die Anteile der anderen zurück.';
 
   @override
-  String get fixedCostActive => 'Aktiv';
-
-  @override
-  String get fixedCostActiveHint => 'Wird jeden Monat mitgerechnet.';
-
-  @override
-  String get fixedCostPausedHint =>
-      'Zählt nicht zum Monatsbetrag, solange pausiert.';
-
-  @override
   String get fixedCostPaused => 'pausiert';
 
   @override
@@ -790,12 +780,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get cleaningIntervalInvalid => 'Gib eine Zahl von 1 bis 365 ein.';
-
-  @override
-  String get cleaningNextDue => 'Nächstes Mal fällig';
-
-  @override
-  String get cleaningChangeDate => 'Ändern';
 
   @override
   String get cleaningSuggestBathroom => 'Bad putzen';
@@ -1816,4 +1800,38 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get vaultRequestCheck =>
       'Ist das eure Adresse? Sende nur, wenn du weisst, dass es die Person ist.';
+
+  @override
+  String get cleaningClearWeekday => 'Wochentag entfernen';
+
+  @override
+  String get cleaningClearInterval => 'Intervall entfernen';
+
+  @override
+  String get cleaningScheduleAll => 'Wann, für alle';
+
+  @override
+  String get cleaningScheduleAllTitle => 'Wann, für alle Aufgaben';
+
+  @override
+  String get cleaningScheduleAllHint =>
+      'Setzt Wochentag und Intervall aller angekreuzten Aufgaben auf einmal. Einzelne Aufgaben kannst du danach noch ändern.';
+
+  @override
+  String get cleaningDoneByWho => 'Erledigt von';
+
+  @override
+  String get awayDatesTitle => 'Weg bis wann?';
+
+  @override
+  String get awayLeaves => 'Geht';
+
+  @override
+  String get awayToday => 'Heute';
+
+  @override
+  String get awayBackOn => 'Zurück am';
+
+  @override
+  String get awayPickDay => 'Tag wählen';
 }

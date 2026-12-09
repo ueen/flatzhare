@@ -553,16 +553,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'This person gets the others\' shares back.';
 
   @override
-  String get fixedCostActive => 'Active';
-
-  @override
-  String get fixedCostActiveHint => 'Counted every month.';
-
-  @override
-  String get fixedCostPausedHint =>
-      'Left out of everyone\'s monthly amount while paused.';
-
-  @override
   String get fixedCostPaused => 'paused';
 
   @override
@@ -787,12 +777,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cleaningIntervalInvalid => 'Enter a number from 1 to 365.';
-
-  @override
-  String get cleaningNextDue => 'Next due';
-
-  @override
-  String get cleaningChangeDate => 'Change';
 
   @override
   String get cleaningSuggestBathroom => 'Clean the bathroom';
@@ -1805,4 +1789,38 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get vaultRequestCheck =>
       'Is that your flat\'s address? Only send if you know it\'s them.';
+
+  @override
+  String get cleaningClearWeekday => 'Clear the weekday';
+
+  @override
+  String get cleaningClearInterval => 'Clear the interval';
+
+  @override
+  String get cleaningScheduleAll => 'When, for all';
+
+  @override
+  String get cleaningScheduleAllTitle => 'When, for all tasks';
+
+  @override
+  String get cleaningScheduleAllHint =>
+      'Sets the weekday and interval of every ticked task at once. You can still change single tasks afterwards.';
+
+  @override
+  String get cleaningDoneByWho => 'Done by';
+
+  @override
+  String get awayDatesTitle => 'Away until when?';
+
+  @override
+  String get awayLeaves => 'Leaves';
+
+  @override
+  String get awayToday => 'Today';
+
+  @override
+  String get awayBackOn => 'Back on';
+
+  @override
+  String get awayPickDay => 'Pick a day';
 }

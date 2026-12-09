@@ -111,6 +111,34 @@ class _PlanEditorScreenState extends ConsumerState<PlanEditorScreen> {
     if (saved) setState(() => _tasks!.add(task));
   }
 
+  /// One schedule for every ticked task; starts from theirs when they agree.
+  Future<void> _scheduleAll() async {
+    final tasks = _included;
+    if (tasks.isEmpty) return;
+    T? common<T>(T Function(TaskDraft) of) =>
+        tasks.every((t) => of(t) == of(tasks.first)) ? of(tasks.first) : null;
+    final draft = TaskDraft(
+      name: '',
+      weekday: common<int?>((t) => t.weekday),
+      intervalDays: common<int?>((t) => t.intervalDays),
+    );
+    final saved = await showTaskSheet(
+      context,
+      draft: draft,
+      today: widget.today,
+      isNew: false,
+      allTasks: true,
+    );
+    if (!saved) return;
+    setState(() {
+      for (final t in tasks) {
+        t
+          ..weekday = draft.weekday
+          ..intervalDays = draft.intervalDays;
+      }
+    });
+  }
+
   Future<void> _save() async {
     setState(() => _tried = true);
     // Both problems show inline: under the name, and in place of the count.
@@ -171,6 +199,7 @@ class _PlanEditorScreenState extends ConsumerState<PlanEditorScreen> {
           if (widget.plan != null)
             IconButton(
               tooltip: l.delete,
+              color: theme.colorScheme.error,
               icon: const Icon(Icons.delete_outline),
               onPressed: _busy ? null : _delete,
             ),
@@ -268,13 +297,24 @@ class _PlanEditorScreenState extends ConsumerState<PlanEditorScreen> {
                 onTap: () => _editTask(t),
               ),
             const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _addTask,
-                icon: const Icon(Icons.add),
-                label: Text(l.cleaningTaskAdd),
-              ),
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: _addTask,
+                  icon: const Icon(Icons.add),
+                  label: Text(l.cleaningTaskAdd),
+                ),
+                const Spacer(),
+                // Under the tasks' edit buttons: their schedule, all at once.
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: TextButton.icon(
+                    onPressed: _included.isEmpty ? null : _scheduleAll,
+                    icon: const Icon(Icons.event_repeat),
+                    label: Text(l.cleaningScheduleAll),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

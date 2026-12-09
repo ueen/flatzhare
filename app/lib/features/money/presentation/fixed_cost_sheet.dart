@@ -39,7 +39,6 @@ class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
   late String _paidBy;
   late FixedCostInterval _interval;
   late bool _splitEqually;
-  late bool _active;
   bool _busy = false;
   bool _tried = false;
   Object? _error;
@@ -55,7 +54,6 @@ class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
       _interval = FixedCostInterval.monthly;
     }
     _splitEqually = c?.splitEqually ?? false;
-    _active = c?.active ?? true;
   }
 
   @override
@@ -92,7 +90,8 @@ class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
               paidBy: _paidBy,
               splitEqually: _splitEqually,
               interval: _interval,
-              active: _active,
+              // No pausing: a cost that changes is edited or deleted.
+              active: true,
             ),
           );
     });
@@ -241,16 +240,6 @@ class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
               value: _splitEqually,
               onChanged: (v) => setState(() => _splitEqually = v),
             ),
-            if (widget.cost != null)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l.fixedCostActive),
-                subtitle: Text(
-                  _active ? l.fixedCostActiveHint : l.fixedCostPausedHint,
-                ),
-                value: _active,
-                onChanged: (v) => setState(() => _active = v),
-              ),
             if (error != null) ...[
               const SizedBox(height: 8),
               Text(

@@ -169,11 +169,11 @@ class FixedCostsScreen extends ConsumerWidget {
                 header(l.fixedCostsEachMonth),
                 for (final t in sortedTotals)
                   _TotalTile(total: t, totals: totals, names: names),
+                // A new flatmate shares the fixed costs right away.
+                AddFlatmateLink(
+                  onAdded: () => ref.read(syncControllerProvider).syncAll(),
+                ),
               ],
-              // A new flatmate shares the fixed costs right away.
-              AddFlatmateLink(
-                onAdded: () => ref.read(syncControllerProvider).syncAll(),
-              ),
             ],
           );
         },

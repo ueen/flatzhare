@@ -1022,24 +1022,6 @@ abstract class AppLocalizations {
   /// **'This person gets the others\' shares back.'**
   String get fixedCostPaidByHint;
 
-  /// No description provided for @fixedCostActive.
-  ///
-  /// In en, this message translates to:
-  /// **'Active'**
-  String get fixedCostActive;
-
-  /// No description provided for @fixedCostActiveHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Counted every month.'**
-  String get fixedCostActiveHint;
-
-  /// No description provided for @fixedCostPausedHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Left out of everyone\'s monthly amount while paused.'**
-  String get fixedCostPausedHint;
-
   /// No description provided for @fixedCostPaused.
   ///
   /// In en, this message translates to:
@@ -1372,18 +1354,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter a number from 1 to 365.'**
   String get cleaningIntervalInvalid;
-
-  /// No description provided for @cleaningNextDue.
-  ///
-  /// In en, this message translates to:
-  /// **'Next due'**
-  String get cleaningNextDue;
-
-  /// No description provided for @cleaningChangeDate.
-  ///
-  /// In en, this message translates to:
-  /// **'Change'**
-  String get cleaningChangeDate;
 
   /// No description provided for @cleaningSuggestBathroom.
   ///
@@ -2962,6 +2932,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Is that your flat\'s address? Only send if you know it\'s them.'**
   String get vaultRequestCheck;
+
+  /// No description provided for @cleaningClearWeekday.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the weekday'**
+  String get cleaningClearWeekday;
+
+  /// No description provided for @cleaningClearInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the interval'**
+  String get cleaningClearInterval;
+
+  /// No description provided for @cleaningScheduleAll.
+  ///
+  /// In en, this message translates to:
+  /// **'When, for all'**
+  String get cleaningScheduleAll;
+
+  /// No description provided for @cleaningScheduleAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'When, for all tasks'**
+  String get cleaningScheduleAllTitle;
+
+  /// No description provided for @cleaningScheduleAllHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sets the weekday and interval of every ticked task at once. You can still change single tasks afterwards.'**
+  String get cleaningScheduleAllHint;
+
+  /// No description provided for @cleaningDoneByWho.
+  ///
+  /// In en, this message translates to:
+  /// **'Done by'**
+  String get cleaningDoneByWho;
+
+  /// No description provided for @awayDatesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Away until when?'**
+  String get awayDatesTitle;
+
+  /// No description provided for @awayLeaves.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaves'**
+  String get awayLeaves;
+
+  /// No description provided for @awayToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get awayToday;
+
+  /// No description provided for @awayBackOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Back on'**
+  String get awayBackOn;
+
+  /// No description provided for @awayPickDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a day'**
+  String get awayPickDay;
 }
 
 class _AppLocalizationsDelegate
