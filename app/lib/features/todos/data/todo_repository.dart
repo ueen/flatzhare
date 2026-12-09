@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,6 +19,28 @@ class TodoRepository {
 
   static const _retentionKey = 'todos.done_retention_days';
 
+  /// Local changes on their way to the server, and a counter that moves on
+  /// every start and end of one. A background refresh that overlaps a change
+  /// fetched a list from before it, so it must not overwrite the cache.
+  int _pending = 0;
+  int _writes = 0;
+  Completer<void>? _idle;
+
+  Future<T> _write<T>(Future<T> Function() change) async {
+    _pending++;
+    _writes++;
+    try {
+      return await change();
+    } finally {
+      _pending--;
+      _writes++;
+      if (_pending == 0) {
+        _idle?.complete();
+        _idle = null;
+      }
+    }
+  }
+
   /// The cached list, updated on every change. `null` until the first fetch.
   /// Drift's query stream listens before its first read, so no write is missed.
   Stream<TodoList?> watch() => _db
@@ -24,9 +48,20 @@ class TodoRepository {
       .watch()
       .asyncMap((_) => _load());
 
-  /// Replaces the cache with the server's list.
+  /// Replaces the cache with the server's list. Waits for local changes in
+  /// flight, and fetches again if one started meanwhile, so a toggle or a new
+  /// to-do never flips back to an older copy.
   Future<void> refresh() async {
-    final list = await guardApi(() => _api.todos.listTodos());
+    for (var tries = 0; tries < 3; tries++) {
+      if (_pending > 0) await (_idle ??= Completer<void>()).future;
+      final seen = _writes;
+      final list = await guardApi(() => _api.todos.listTodos());
+      if (_pending == 0 && seen == _writes) return _store(list);
+    }
+    // Busy the whole time: the local copy stands, the next sync tries again.
+  }
+
+  Future<void> _store(TodoList list) async {
     await _db.transaction(() async {
       await _db.delete(_db.cachedTodos).go();
       await _db.batch(
@@ -36,19 +71,20 @@ class TodoRepository {
     });
   }
 
-  Future<Todo> add({required String text, bool priority = false}) async {
-    final todo = await guardApi(
-      () => _api.todos.createTodo(
-        body: CreateTodoRequest(text: text, priority: priority),
-      ),
-    );
-    await _upsert(todo);
-    return todo;
-  }
+  Future<Todo> add({required String text, bool priority = false}) =>
+      _write(() async {
+        final todo = await guardApi(
+          () => _api.todos.createTodo(
+            body: CreateTodoRequest(text: text, priority: priority),
+          ),
+        );
+        await _upsert(todo);
+        return todo;
+      });
 
   /// Saves [after] (a `copyWith` of [before]). Shown at once; on any error the
   /// old row comes back and the cache is refreshed if possible.
-  Future<void> update(Todo before, Todo after) async {
+  Future<void> update(Todo before, Todo after) => _write(() async {
     await _upsert(after);
     try {
       final saved = await guardApi(
@@ -68,11 +104,11 @@ class TodoRepository {
       await _tryRefresh();
       rethrow;
     }
-  }
+  });
 
   /// Moves [todo] by hand to [sortAt] (see `TodoSections.sortAtForMove`);
   /// from then on it no longer bumps up every week.
-  Future<void> move(Todo todo, DateTime sortAt) async {
+  Future<void> move(Todo todo, DateTime sortAt) => _write(() async {
     await _upsert(todo.copyWith(sortAt: sortAt.toUtc()));
     try {
       final saved = await guardApi(
@@ -88,10 +124,10 @@ class TodoRepository {
       await _tryRefresh();
       rethrow;
     }
-  }
+  });
 
   /// Deletes at once; if the server refuses, the to-do comes back.
-  Future<void> delete(Todo todo) async {
+  Future<void> delete(Todo todo) => _write(() async {
     await _remove(todo.id);
     try {
       await guardApi(
@@ -104,7 +140,7 @@ class TodoRepository {
       await _tryRefresh();
       rethrow;
     }
-  }
+  });
 
   /// Undo for [delete]: adds the to-do again (with a new id), ticked off if it was.
   Future<void> restore(Todo todo) async {
@@ -126,9 +162,10 @@ class TodoRepository {
     );
   }
 
+  /// Inside a change that the server refused: its list is the truth.
   Future<void> _tryRefresh() async {
     try {
-      await refresh();
+      await _store(await guardApi(() => _api.todos.listTodos()));
     } on ApiException {
       // Offline: the rolled-back cache is the best we have.
     }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:flatzhare/core/api/api_exception.dart';
@@ -112,6 +114,49 @@ void main() {
       expect((await repo.watch().first)!.items.single, saved);
     },
   );
+
+  test('a background refresh during a toggle does not flip it back', () async {
+    final before = todo('a', 'Milk', version: 4);
+    serverHas([before]);
+    await repo.refresh();
+
+    // The server answers the list from before the toggle, and the toggle
+    // itself only later.
+    final saved = before.copyWith(priority: true, version: 5);
+    final answer = Completer<Todo>();
+    when(
+      () => todos.updateTodo(
+        todoId: 'a',
+        body: any(named: 'body'),
+        ifMatch: any(named: 'ifMatch'),
+      ),
+    ).thenAnswer((_) => answer.future);
+    final toggling = repo.update(before, before.copyWith(priority: true));
+    final refreshing = repo.refresh();
+    await pumpEventQueue();
+    expect((await repo.watch().first)!.items.single.priority, isTrue);
+
+    serverHas([saved]);
+    answer.complete(saved);
+    await Future.wait([toggling, refreshing]);
+    expect((await repo.watch().first)!.items.single, saved);
+  });
+
+  test('a new to-do is not dropped by a list fetched before it', () async {
+    serverHas([]);
+    await repo.refresh();
+    final created = Completer<Todo>();
+    when(
+      () => todos.createTodo(body: any(named: 'body')),
+    ).thenAnswer((_) => created.future);
+    final adding = repo.add(text: 'New');
+    final refreshing = repo.refresh();
+    await pumpEventQueue();
+    serverHas([todo('n', 'New')]);
+    created.complete(todo('n', 'New'));
+    await Future.wait([adding, refreshing]);
+    expect(await cachedIds(), ['n']);
+  });
 
   test('a rejected update rolls back and refetches', () async {
     final before = todo('a', 'Milk');

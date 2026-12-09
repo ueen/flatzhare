@@ -24,10 +24,21 @@ class CleaningRepository {
       .watch()
       .asyncMap((_) => _load());
 
+  /// Changes running, and a counter that moves on every start and end of
+  /// one. A background fetch that overlaps a change may be older than the
+  /// change's own refetch, so it is dropped.
+  int _pending = 0;
+  int _changes = 0;
+
   Future<void> refresh() async {
+    final seen = _changes;
     final overview = await guardApi(() => _api.cleaning.getCleaning());
-    await _db.setMeta(_key, jsonEncode(overview.toJson()));
+    if (_pending > 0 || seen != _changes) return;
+    await _store(overview);
   }
+
+  Future<void> _store(CleaningOverview overview) =>
+      _db.setMeta(_key, jsonEncode(overview.toJson()));
 
   /// Adds a plan, or saves [before] with the fields of [request].
   Future<CleaningPlan> savePlan(
@@ -118,6 +129,8 @@ class CleaningRepository {
   /// Runs a change, then refetches the overview (a "done" can move other
   /// tasks to other people). A conflict or a "gone" still refetches.
   Future<T> _change<T>(Future<T> Function() call) async {
+    _pending++;
+    _changes++;
     try {
       final result = await guardApi(call);
       await _tryRefresh();
@@ -127,12 +140,16 @@ class CleaningRepository {
         await _tryRefresh();
       }
       rethrow;
+    } finally {
+      _pending--;
+      _changes++;
     }
   }
 
+  /// The change's own refetch: newer than any fetch that overlapped it.
   Future<void> _tryRefresh() async {
     try {
-      await refresh();
+      await _store(await guardApi(() => _api.cleaning.getCleaning()));
     } on ApiException {
       // Offline: the next sync catches up.
     }
