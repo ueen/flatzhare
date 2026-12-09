@@ -1002,9 +1002,6 @@
   "infoEmptyBody": "Keep the Wi-Fi, door codes and the landlord's number here, for everyone in the flat.",
   "infoAddNote": "Add note",
   "infoCopy": "Copy",
-  "infoAddressEmpty": "Not set yet",
-  "infoAddressLabel": "Flat address",
-  "infoAddressHint": "Street and number. New flatmates type it to get the flat info; it stays on your devices.",
   "infoExport": "Export",
   "infoExportTitle": "Export flat info?",
   "infoExportBody": "The file is not encrypted: anyone who gets it can read the passwords.",
@@ -1060,17 +1057,6 @@
       }
     }
   },
-  "vaultRequestOurs": "Our address: {address}",
-  "@vaultRequestOurs": {
-    "placeholders": {
-      "address": {
-        "type": "String"
-      }
-    }
-  },
-  "vaultRequestNoAddress": "Our address: not set",
-  "vaultRequestMatches": "The address matches.",
-  "vaultRequestDiffers": "The address differs. Only send if you know it's them.",
   "vaultRequestDevice": "Device code: {fingerprint}. It should match the one on their screen.",
   "@vaultRequestDevice": {
     "placeholders": {
@@ -1096,8 +1082,6 @@
       }
     }
   },
-  "vaultGetLatest": "Get latest",
-  "vaultGetLatestDone": "Asked your flatmates' devices. Changes arrive within a minute while one of them is open.",
   "vaultStaleTitle": "New invitation code",
   "vaultStaleBody": "A flatmate made a new invitation code. Type it here to keep the flat info in sync with everyone.",
   "vaultStaleUse": "Use code",
@@ -1380,5 +1364,14 @@
         "type": "String"
       }
     }
-  }
+  },
+  "settingsInfo": "Flat info",
+  "infoExportAction": "Export flat info",
+  "infoExportHint": "As a file, for a backup or a new flat. Not encrypted.",
+  "infoImportAction": "Import flat info",
+  "infoImportHint": "From an exported file, merged with the notes here.",
+  "infoSyncOn": "Syncs with your flatmates' devices on its own.",
+  "infoSyncNotHere": "Your flatmates' notes are not on this device yet.",
+  "infoSyncLater": "Flatmates get it on their devices when they ask for it in this tab.",
+  "vaultRequestCheck": "Is that your flat's address? Only send if you know it's them."
 }

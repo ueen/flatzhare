@@ -18,10 +18,7 @@ void main() {
   setUp(() async {
     server = _Server();
     anna = _Device(server, 'anna', knowsCode: true)
-      ..local.info = _info(
-        address: 'Bahnhofstr. 12',
-        notes: {'wifi': 'Wi-Fi\nsecret'},
-      );
+      ..local.info = _info(notes: {'wifi': 'Wi-Fi\nsecret'});
     ben = _Device(server, 'ben', knowsCode: true);
     await anna.sync.refresh(); // registers Anna's device
   });
@@ -41,7 +38,6 @@ void main() {
     final view = await anna.sync.refresh();
     final ask = view.asks.single;
     expect(ask.address, 'bahnhofstr 12');
-    expect(normaliseAddress(ask.address), normaliseAddress('Bahnhofstr. 12'));
     expect(ask.fingerprint, (await ben.sync.refresh()).myFingerprint);
 
     await anna.sync.approve(ask);
@@ -49,7 +45,6 @@ void main() {
     expect(got.received?.added, 1);
     expect(got.mine, isNull, reason: 'the answered request is closed');
     expect(ben.local.info.visible.single.content, 'Wi-Fi\nsecret');
-    expect(ben.local.info.address, 'Bahnhofstr. 12');
     expect(server.requests, isEmpty);
     expect(server.envelopes, isEmpty, reason: 'fetched envelopes are gone');
     // Both devices trust each other now.
@@ -123,6 +118,33 @@ void main() {
     final got = await ben.sync.refresh();
     expect(got.received?.added, 1);
     expect(got.mine, isNull);
+    expect(server.requests, isEmpty);
+  });
+
+  test('a linked device checks for missed updates every few hours', () async {
+    await pair();
+    anna.local.edit('bin', 'Bins on Tuesday'); // Anna's push got lost
+    expect((await ben.sync.refresh()).linked, isTrue);
+    expect(server.requests, isEmpty, reason: 'a copy just came in');
+
+    ben.now = ben.now.add(VaultSync.latestEvery);
+    await ben.sync.refresh(); // asks on its own
+    expect(server.requests, hasLength(1));
+    final annaView = await anna.sync.refresh();
+    expect(annaView.asks, isEmpty, reason: 'no card for a trusted device');
+    final got = await ben.sync.refresh();
+    expect(got.received?.added, 1);
+    expect(got.mine, isNull);
+    expect(server.requests, isEmpty);
+
+    await ben.sync.refresh();
+    expect(server.requests, isEmpty, reason: 'not again so soon');
+  });
+
+  test('a device without flatmates on the list is not linked', () async {
+    final view = await anna.sync.refresh();
+    expect(view.trusted, isFalse, reason: 'not written or approved yet');
+    expect(view.linked, isFalse);
     expect(server.requests, isEmpty);
   });
 
@@ -224,16 +246,13 @@ const _code = 'tulip-otter-maple-crane';
 /// A stand-in for Argon2id + HKDF: the tests are about the flow.
 List<int> _flatKey(String code) => utf8.encode('K:$code').take(32).toList();
 
-FlatInfo _info({String address = '', Map<String, String> notes = const {}}) =>
-    FlatInfo(
-      flatId: _flatId,
-      address: address,
-      addressUpdatedAt: address.isEmpty ? 0 : 1,
-      entries: [
-        for (final MapEntry(:key, :value) in notes.entries)
-          InfoEntry(id: key, title: value, updatedAt: 1),
-      ],
-    );
+FlatInfo _info({Map<String, String> notes = const {}}) => FlatInfo(
+  flatId: _flatId,
+  entries: [
+    for (final MapEntry(:key, :value) in notes.entries)
+      InfoEntry(id: key, title: value, updatedAt: 1),
+  ],
+);
 
 class _Device {
   _Device(
@@ -258,8 +277,11 @@ class _Device {
         codeRev: server.codeRev,
       ),
       flatKeyOf: (code) async => _flatKey(code),
+      clock: () => now,
     );
   }
+
+  DateTime now = DateTime(2026, 12, 8, 12);
 
   final _Server server;
   final String memberId;

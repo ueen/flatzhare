@@ -81,10 +81,6 @@ abstract class FlatInfo with _$FlatInfo {
     /// The flat it belongs to; a copy from another flat is ignored.
     required String flatId,
 
-    /// The flat's address. New flatmates type it when they ask for the flat
-    /// info, and members compare it before sending (see PROTOCOL-vault.md).
-    @Default('') String address,
-    @Default(0) int addressUpdatedAt,
     @Default(<InfoEntry>[]) List<InfoEntry> entries,
 
     /// The devices flatmates approved: they get every change without anyone
@@ -117,7 +113,7 @@ abstract class FlatInfo with _$FlatInfo {
       devices.any((d) => d.pubkey == pubkey && !d.removed);
 
   /// Whether this copy is worth anything to a flatmate.
-  bool get hasContent => address.isNotEmpty || entries.isNotEmpty;
+  bool get hasContent => entries.isNotEmpty;
 
   /// Adds [device] (or marks it removed); `removed` always wins.
   FlatInfo withDevice(TrustedDevice device) =>
@@ -132,37 +128,27 @@ abstract class FlatInfo with _$FlatInfo {
   );
 
   /// Whether merging [other] into this copy would change nothing: this copy
-  /// already has every entry, the address and every device of [other].
+  /// already has every entry and every device of [other].
   bool covers(FlatInfo other) {
     final merge = mergeCopy(other);
     Set<(String, bool)> keys(FlatInfo i) => {
       for (final d in i.devices) (d.pubkey, d.removed),
     };
     return merge.isEmpty &&
-        merge.info.address == address &&
         keys(merge.info).containsAll(keys(this)) &&
         keys(this).containsAll(keys(merge.info));
   }
 
-  /// Merges a flatmate's whole copy: entries and the address by time
-  /// (newest wins), devices by public key.
+  /// Merges a flatmate's whole copy: entries by time (newest wins), devices
+  /// by public key.
   InfoMerge mergeCopy(FlatInfo other) {
     final merge = this.merge(other.entries);
-    final newerAddress =
-        other.addressUpdatedAt > addressUpdatedAt ||
-        (other.addressUpdatedAt == addressUpdatedAt &&
-            other.address.compareTo(address) > 0);
-    final info = merge.info.copyWith(
-      address: newerAddress ? other.address : address,
-      addressUpdatedAt: newerAddress
-          ? other.addressUpdatedAt
-          : addressUpdatedAt,
-      devices: TrustedDevice.mergeAll(devices, other.devices),
-    );
     return InfoMerge(
-      info,
+      merge.info.copyWith(
+        devices: TrustedDevice.mergeAll(devices, other.devices),
+      ),
       added: merge.added,
-      changed: merge.changed + (info.address != address ? 1 : 0),
+      changed: merge.changed,
       removed: merge.removed,
     );
   }
@@ -280,8 +266,6 @@ abstract final class InfoPayload {
     jsonEncode({
       'format': InfoFile.format,
       'version': 1,
-      'address': info.address,
-      'address_updated_at': info.addressUpdatedAt,
       'code': code,
       'code_rev': codeRev,
       'devices': [
@@ -312,8 +296,6 @@ abstract final class InfoPayload {
       codeRev: json['code_rev']! as int,
       info: FlatInfo(
         flatId: flatId,
-        address: json['address'] as String? ?? '',
-        addressUpdatedAt: (json['address_updated_at'] as num?)?.toInt() ?? 0,
         devices: [
           if (devices is List)
             for (final d in devices.whereType<Map<String, Object?>>())
@@ -341,12 +323,3 @@ String newInfoId([Random? random]) {
       r.nextInt(256).toRadixString(16).padLeft(2, '0'),
   ].join();
 }
-
-/// The address as devices compare it: lowercase, `ß` as `ss`, punctuation
-/// gone, single spaces. "Bahnhofstr. 12a" and "bahnhofstr 12A" match.
-String normaliseAddress(String address) => address
-    .toLowerCase()
-    .replaceAll('ß', 'ss')
-    .replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), ' ')
-    .replaceAll(RegExp(r'\s+'), ' ')
-    .trim();

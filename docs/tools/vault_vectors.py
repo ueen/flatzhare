@@ -71,8 +71,7 @@ s1, k1, box1 = seal(k_flat, e1_priv, E1, H,
 
 # The flatmate seals the flat info to the new device.
 payload = json.dumps({
-    'format': 'flatzhare-info', 'version': 1, 'address': typed_address,
-    'address_updated_at': 1765065600000, 'code': code, 'code_rev': 2,
+    'format': 'flatzhare-info', 'version': 1, 'code': code, 'code_rev': 2,
     'devices': [{'pubkey': base64.urlsafe_b64encode(D).decode().rstrip('='), 'member_id': requester_id,
                  'removed': False}],
     'entries': [],

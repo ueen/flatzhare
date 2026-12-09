@@ -105,6 +105,19 @@ void main() {
     });
   });
 
+  testWidgets('the flat info can be exported, after a warning', (tester) async {
+    await openSettings(tester);
+    await tester.scrollUntilVisible(find.text('Export flat info'), 200);
+    expect(find.text('Import flat info'), findsOne);
+    await tester.tap(find.text('Export flat info'));
+    await tester.pumpAndSettle();
+    expect(find.text('Export flat info?'), findsOne);
+    expect(find.textContaining('not encrypted'), findsOne);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Export flat info?'), findsNothing);
+  });
+
   group('this device', () {
     testWidgets('switching to German translates the app and is stored', (
       tester,

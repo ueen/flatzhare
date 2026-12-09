@@ -1333,16 +1333,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get infoCopy => 'Kopieren';
 
   @override
-  String get infoAddressEmpty => 'Noch nicht gesetzt';
-
-  @override
-  String get infoAddressLabel => 'Adresse der WG';
-
-  @override
-  String get infoAddressHint =>
-      'Strasse und Nummer. Neue Mitbewohnende tippen sie ein, um die WG-Infos zu bekommen; sie bleibt auf euren Geräten.';
-
-  @override
   String get infoExport => 'Exportieren';
 
   @override
@@ -1420,21 +1410,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String vaultRequestOurs(String address) {
-    return 'Unsere Adresse: $address';
-  }
-
-  @override
-  String get vaultRequestNoAddress => 'Unsere Adresse: nicht eingetragen';
-
-  @override
-  String get vaultRequestMatches => 'Die Adresse stimmt.';
-
-  @override
-  String get vaultRequestDiffers =>
-      'Die Adresse ist anders. Schick nur, wenn du sicher bist, dass es die Person ist.';
-
-  @override
   String vaultRequestDevice(String fingerprint) {
     return 'Gerätecode: $fingerprint. Er sollte zu dem auf ihrem Bildschirm passen.';
   }
@@ -1452,13 +1427,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String vaultReceived(int added, int changed, int removed) {
     return 'Von Mitbewohnenden aktualisiert. Neu: $added Geändert: $changed Entfernt: $removed';
   }
-
-  @override
-  String get vaultGetLatest => 'Neuste holen';
-
-  @override
-  String get vaultGetLatestDone =>
-      'Die Geräte deiner Mitbewohnenden sind gefragt. Änderungen kommen innert einer Minute, sobald eines davon offen ist.';
 
   @override
   String get vaultStaleTitle => 'Neuer Einladungscode';
@@ -1815,4 +1783,37 @@ class AppLocalizationsDe extends AppLocalizations {
   String notifyDidItForYou(String name) {
     return '$name hat das für dich gemacht. Vielleicht ein Danke?';
   }
+
+  @override
+  String get settingsInfo => 'WG-Infos';
+
+  @override
+  String get infoExportAction => 'WG-Infos exportieren';
+
+  @override
+  String get infoExportHint =>
+      'Als Datei, zur Sicherung oder für eine neue WG. Nicht verschlüsselt.';
+
+  @override
+  String get infoImportAction => 'WG-Infos importieren';
+
+  @override
+  String get infoImportHint =>
+      'Aus einer exportierten Datei, zusammengeführt mit den Notizen hier.';
+
+  @override
+  String get infoSyncOn =>
+      'Gleicht sich von selbst mit den Geräten deiner Mitbewohnenden ab.';
+
+  @override
+  String get infoSyncNotHere =>
+      'Die Notizen deiner Mitbewohnenden sind noch nicht auf diesem Gerät.';
+
+  @override
+  String get infoSyncLater =>
+      'Mitbewohnende bekommen sie auf ihr Gerät, wenn sie in diesem Tab danach fragen.';
+
+  @override
+  String get vaultRequestCheck =>
+      'Ist das eure Adresse? Sende nur, wenn du weisst, dass es die Person ist.';
 }

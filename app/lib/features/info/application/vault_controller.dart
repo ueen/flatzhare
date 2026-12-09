@@ -51,6 +51,8 @@ class VaultController extends Notifier<VaultView> {
       mine: view.mine,
       myFingerprint: view.myFingerprint,
       received: view.received ?? state.received,
+      trusted: view.trusted,
+      linked: view.linked,
     );
   }
 

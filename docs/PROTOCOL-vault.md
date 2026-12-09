@@ -2,13 +2,13 @@
 
 Status: **approved by the owner (2026-12-07).** Built in the API and the app (branch `feat/vault-transfer`).
 
-The *Flat info* tab (internally: the vault) holds the Wi-Fi details, door codes, contacts and the flat's address. It lives only on members' devices. This document covers the one job the server has: **passing a copy to another flatmate without being able to read it.**
+The *Flat info* tab (internally: the vault) holds the Wi-Fi details, door codes and contacts. It lives only on members' devices. This document covers the one job the server has: **passing a copy to another flatmate without being able to read it.**
 
 ## Principles
 
 - **The invitation code is the flat's key** (owner, 2026-12-07). Phones turn the code into two values: a *join value* that the server sees, and a *flat key K* that never leaves the phone. The server never gets the code itself.
 - **K goes into every encryption key.** So a server that swaps public keys or invents requests and envelopes gets nothing it can read, and phones throw away anything that doesn't open with K.
-- **The address is a clue, not a key** (owner, 2026-12-04). The requester types it, and the approving flatmate reads it as plain text next to the requester's name and decides. The app doesn't compare it (spellings differ) and it plays no part in any key. It travels encrypted.
+- **The address is a clue, not a key** (owner, 2026-12-04). The requester types it when asking (it is not kept in the flat info), and the approving flatmate reads it as plain text next to the requester's name and decides. The app doesn't compare it (spellings differ) and it plays no part in any key. It travels encrypted.
 - **A person approves every new device.** Later updates go out automatically, but only to devices that a flatmate approved. That list lives inside the encrypted flat info, not on the server.
 - **Only transmitted encrypted, and only briefly.** The server handles join values, public keys and ciphertext, and deletes ciphertext within a day.
 - **Keep it simple.** Argon2id, X25519, HKDF and AES-256-GCM from the Dart `cryptography` package. No signatures, ratchets or key history.
@@ -102,18 +102,19 @@ DELETE /vault/envelopes/{id} ────────▶ deletes it
 
 ### Details
 
-- **The address check is done by a person.** The card shows the address exactly as typed, with the flat's address underneath for comparison, plus a short fingerprint of D (first 4 bytes of SHA-256, in hex). The app never declines on its own.
-- **The first flatmate** has nobody to ask. They type the address once in the tab, and their device adds its own key as the first trusted device.
-- **The flat info JSON** is the export format from PR #12, plus the address, the current code and the trusted devices:
-  `{"format":"flatzhare-info","version":1,"address":"…","address_updated_at":…,"code":"…","code_rev":…,"devices":[{"pubkey":"…","member_id":"…","removed":false}],"entries":[…]}`.
-  Entries merge one by one (newest wins); tombstones are included, so deletions spread too. The address merges the same way by `address_updated_at` (ms since epoch). Devices merge by public key; `removed: true` wins. `code_rev` is the revision of `code`: a device takes the code (and switches to its K) only when `code_rev` is higher than the one it knows, so two rotations racing each other can't move it back to an older code.
+- **The address check is done by a person.** The card shows the address exactly as typed and asks "Is that your flat's address?", plus a short fingerprint of D (first 4 bytes of SHA-256, in hex). The app never declines on its own.
+- **The first flatmate** has nobody to ask. Their device adds its own key as the first trusted device when they first add something.
+- **The flat info JSON** is the export format from PR #12, plus the current code and the trusted devices:
+  `{"format":"flatzhare-info","version":1,"code":"…","code_rev":…,"devices":[{"pubkey":"…","member_id":"…","removed":false}],"entries":[…]}`.
+  Entries merge one by one (newest wins); tombstones are included, so deletions spread too. Devices merge by public key; `removed: true` wins. `code_rev` is the revision of `code`: a device takes the code (and switches to its K) only when `code_rev` is higher than the one it knows, so two rotations racing each other can't move it back to an older code.
 - **Limits:** one open request per device (a new one replaces it), 10 requests per member per hour, a box ≤ 1 KB for `address` and ≤ 256 KB for `info`. Ciphertext is deleted once the recipient has opened it, when a request is declined or cancelled, when the device gets a new key, or after 24 h.
 
 ## Keeping copies up to date (owner: automatic for known members)
 
-1. **Push:** when a member changes the info (an entry, the address, an approval or a removal), their device seals the new info to **every trusted device** and posts the envelopes.
-2. **Missed it:** a device that was offline for over a day taps *Get latest from flatmates*. It sends a request with no address boxes. Any flatmate's device that has the requester's key in its trusted list answers **without a tap**. A key that isn't on the list always needs a person.
-3. The receiver merges entry by entry, so it doesn't matter which flatmate answers.
+1. **Push:** when a member changes the info (an entry, an approval or a removal), their device seals the new info to **every trusted device** and posts the envelopes.
+2. **Missed it:** a device that is on the trusted list, with at least one other trusted device, asks on its own every 6 hours (no button; the tab shows a quiet "syncs on its own" note). It sends a request with no address boxes. Any flatmate's device that has the requester's key in its trusted list answers **without a tap**. A key that isn't on the list always needs a person.
+3. Export and import of the info as a plain JSON file (a backup, or moving flats) live in the settings, not in the tab.
+4. The receiver merges entry by entry, so it doesn't matter which flatmate answers.
 
 Because the trusted list travels inside the encrypted info, the server can't add anyone to it.
 
@@ -182,6 +183,6 @@ info sender e:        6162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d
 info sender E:        244fe3b963e899dd295baffce248d3530f3a9a7479ba063002680ebfe7adad49
 X25519(e, D):         f14f39609e38389ffdbbd30e7f789ef10ba2d111f891063485de45fcb2700f58
 info key:             4153cb4cc49a60534ec3539e203e7032af86bf3fc3f1584911be7caf31e189eb
-payload (UTF-8):      {"format":"flatzhare-info","version":1,"address":"Bahnhofstr. 12a","address_updated_at":1765065600000,"code":"tulip-otter-maple-crane","code_rev":2,"devices":[{"pubkey":"B6N8vBQgk8i3VdwbEOhstCY3StFqqFPtC9_AsrhtHHw","member_id":"01M8Z0NCXG8XADVWFDY524902P","removed":false}],"entries":[]}
-info box:             8c8d8e8f9091929394959697d8e3451438d52cb316d84738ae1ff269c9c3bb8311f1138cd5fc827dc693b6a77f2eb9fd2603d4d0976c801ffff40231aae2dafe245942581b3a16d2f19910f4b5aa719a7fed3f733d3f4164fb4ea17cac006fce748db998d74423fefed805e223238aafc4c429e5c17b60c270c9bef17f3c94518d0ccc35c6d3dd00fd0d46ecc93a514c95a3c93147c04283836415a84329c0304e9894f32f510539d3fb5d2a8b5d9c3a6be68a7ee9cce9b02ecfaa837b90bac43a8d1c9ca85a7a6da9076c3978d776004f13cd69e77ca40052490ab9587819fe7e36ba1c52d8b9d390b7c54d4b262d23d9f7976441577c79eb66988ad005ba10c6fa943ea9abd52f7a748be91c07423cf67adc370e3f36afe92c878d46a022635603082de647e4c46292cdfc878b094d0505041ec47b4fb9f9037c
+payload (UTF-8):      {"format":"flatzhare-info","version":1,"code":"tulip-otter-maple-crane","code_rev":2,"devices":[{"pubkey":"B6N8vBQgk8i3VdwbEOhstCY3StFqqFPtC9_AsrhtHHw","member_id":"01M8Z0NCXG8XADVWFDY524902P","removed":false}],"entries":[]}
+info box:             8c8d8e8f9091929394959697d8e3451438d52cb316d84738ae1ff269c9c3bb8311f1138cd5fc827dc693b6a77f2eb9fd2603d4d095678008b8bd5367e5acf1ef61585e43183b4fcdbec94da3f9eb2fd970ec792d7a2f5d5feb61b778ae4731a339dbffc7901a76aebdcc0a8f6831caea96836eff8c2527a27ca5f2f251048317da118b06d089d224c20950b5e911037184c7946262ff52a5e54931ad137b8654248bd3a9645f052793a4740ec049cb6222b3c211ebb49bc823af9bf972b695aa04f80ea1ea0a0b1bf14648580dc65711640dca4ad32add5f6c640aae4d517d946c7ae24c56d8a793cf9ec759f4e107b26465158b2c94aaa53569a482
 ```

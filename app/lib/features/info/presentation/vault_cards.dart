@@ -8,7 +8,7 @@ import '../../flat/application/session_controller.dart';
 import '../../flat/domain/flat_code.dart';
 import '../application/vault_controller.dart';
 import '../application/vault_sync.dart';
-import '../domain/flat_info.dart';
+import '../domain/flat_info.dart' show InfoMerge;
 
 /// Whether another device can send the flat info: a flatmate who opened the
 /// app, or this member signed in somewhere else too.
@@ -24,7 +24,6 @@ Future<void> askFlatmates(BuildContext context, WidgetRef ref) async {
   final address = await showDialog<String>(
     context: context,
     builder: (_) => AddressDialog(
-      initial: '',
       title: l.vaultAskTitle,
       helper: l.vaultAskBody,
       action: l.vaultSend,
@@ -59,10 +58,7 @@ Future<void> tell(BuildContext context, String text) => showDialog<void>(
 /// code to type, flatmates asking, this device's own request, and what just
 /// came in.
 class VaultCards extends ConsumerWidget {
-  const VaultCards({super.key, required this.address});
-
-  /// This copy's address, to compare with what a requester typed.
-  final String address;
+  const VaultCards({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -82,9 +78,11 @@ class VaultCards extends ConsumerWidget {
           key: ValueKey(ask.request.id),
           ask: ask,
           name: names[ask.request.memberId],
-          ours: address,
         ),
-      if (mine != null && mine.status == VaultRequestStatus.open)
+      // A linked device's open request is only its check for updates.
+      if (mine != null &&
+          mine.status == VaultRequestStatus.open &&
+          !view.linked)
         _WaitingCard(fingerprint: view.myFingerprint ?? ''),
       if (mine != null && mine.status == VaultRequestStatus.declined)
         const _DeclinedCard(),
@@ -193,49 +191,28 @@ class _BusyState extends State<_Busy> {
 }
 
 class _AskCard extends ConsumerWidget {
-  const _AskCard({
-    super.key,
-    required this.ask,
-    required this.name,
-    required this.ours,
-  });
+  const _AskCard({super.key, required this.ask, required this.name});
 
   final VaultAsk ask;
   final String? name;
-  final String ours;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final matches =
-        ours.isNotEmpty &&
-        normaliseAddress(ours) == normaliseAddress(ask.address);
     final vault = ref.read(vaultControllerProvider.notifier);
     return _VaultCard(
       icon: Icons.key_outlined,
       title: l.vaultRequestTitle(name ?? l.vaultSomeone),
       body: [
-        Text(l.vaultRequestTyped(ask.address)),
-        Text(ours.isEmpty ? l.vaultRequestNoAddress : l.vaultRequestOurs(ours)),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            Icon(
-              matches ? Icons.check_circle : Icons.error_outline,
-              size: 18,
-              color: matches
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.error,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                matches ? l.vaultRequestMatches : l.vaultRequestDiffers,
-              ),
-            ),
-          ],
+        Text(
+          l.vaultRequestTyped(ask.address),
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
         ),
+        const SizedBox(height: 4),
+        Text(l.vaultRequestCheck),
         const SizedBox(height: 4),
         Text(
           l.vaultRequestDevice(ask.fingerprint),
@@ -432,17 +409,15 @@ class _StaleCodeCardState extends ConsumerState<_StaleCodeCard> {
   }
 }
 
-/// Asks for an address (the flat's own, or the one a new flatmate knows).
+/// Asks a new flatmate for the flat's address.
 class AddressDialog extends StatefulWidget {
   const AddressDialog({
     super.key,
-    required this.initial,
     required this.title,
     required this.helper,
     required this.action,
   });
 
-  final String initial;
   final String title;
   final String helper;
   final String action;
@@ -452,7 +427,7 @@ class AddressDialog extends StatefulWidget {
 }
 
 class _AddressDialogState extends State<AddressDialog> {
-  late final _controller = TextEditingController(text: widget.initial);
+  late final _controller = TextEditingController();
 
   @override
   void dispose() {

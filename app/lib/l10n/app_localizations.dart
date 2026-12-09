@@ -2225,24 +2225,6 @@ abstract class AppLocalizations {
   /// **'Copy'**
   String get infoCopy;
 
-  /// No description provided for @infoAddressEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'Not set yet'**
-  String get infoAddressEmpty;
-
-  /// No description provided for @infoAddressLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Flat address'**
-  String get infoAddressLabel;
-
-  /// No description provided for @infoAddressHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Street and number. New flatmates type it to get the flat info; it stays on your devices.'**
-  String get infoAddressHint;
-
   /// No description provided for @infoExport.
   ///
   /// In en, this message translates to:
@@ -2369,30 +2351,6 @@ abstract class AppLocalizations {
   /// **'Address typed: {address}'**
   String vaultRequestTyped(String address);
 
-  /// No description provided for @vaultRequestOurs.
-  ///
-  /// In en, this message translates to:
-  /// **'Our address: {address}'**
-  String vaultRequestOurs(String address);
-
-  /// No description provided for @vaultRequestNoAddress.
-  ///
-  /// In en, this message translates to:
-  /// **'Our address: not set'**
-  String get vaultRequestNoAddress;
-
-  /// No description provided for @vaultRequestMatches.
-  ///
-  /// In en, this message translates to:
-  /// **'The address matches.'**
-  String get vaultRequestMatches;
-
-  /// No description provided for @vaultRequestDiffers.
-  ///
-  /// In en, this message translates to:
-  /// **'The address differs. Only send if you know it\'s them.'**
-  String get vaultRequestDiffers;
-
   /// No description provided for @vaultRequestDevice.
   ///
   /// In en, this message translates to:
@@ -2422,18 +2380,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Updated from flatmates. New: {added} Changed: {changed} Removed: {removed}'**
   String vaultReceived(int added, int changed, int removed);
-
-  /// No description provided for @vaultGetLatest.
-  ///
-  /// In en, this message translates to:
-  /// **'Get latest'**
-  String get vaultGetLatest;
-
-  /// No description provided for @vaultGetLatestDone.
-  ///
-  /// In en, this message translates to:
-  /// **'Asked your flatmates\' devices. Changes arrive within a minute while one of them is open.'**
-  String get vaultGetLatestDone;
 
   /// No description provided for @vaultStaleTitle.
   ///
@@ -2962,6 +2908,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} did it for you. Maybe say thanks?'**
   String notifyDidItForYou(String name);
+
+  /// No description provided for @settingsInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat info'**
+  String get settingsInfo;
+
+  /// No description provided for @infoExportAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export flat info'**
+  String get infoExportAction;
+
+  /// No description provided for @infoExportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'As a file, for a backup or a new flat. Not encrypted.'**
+  String get infoExportHint;
+
+  /// No description provided for @infoImportAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import flat info'**
+  String get infoImportAction;
+
+  /// No description provided for @infoImportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'From an exported file, merged with the notes here.'**
+  String get infoImportHint;
+
+  /// No description provided for @infoSyncOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncs with your flatmates\' devices on its own.'**
+  String get infoSyncOn;
+
+  /// No description provided for @infoSyncNotHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Your flatmates\' notes are not on this device yet.'**
+  String get infoSyncNotHere;
+
+  /// No description provided for @infoSyncLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Flatmates get it on their devices when they ask for it in this tab.'**
+  String get infoSyncLater;
+
+  /// No description provided for @vaultRequestCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Is that your flat\'s address? Only send if you know it\'s them.'**
+  String get vaultRequestCheck;
 }
 
 class _AppLocalizationsDelegate

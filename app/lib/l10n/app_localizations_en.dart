@@ -1325,16 +1325,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get infoCopy => 'Copy';
 
   @override
-  String get infoAddressEmpty => 'Not set yet';
-
-  @override
-  String get infoAddressLabel => 'Flat address';
-
-  @override
-  String get infoAddressHint =>
-      'Street and number. New flatmates type it to get the flat info; it stays on your devices.';
-
-  @override
   String get infoExport => 'Export';
 
   @override
@@ -1412,21 +1402,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String vaultRequestOurs(String address) {
-    return 'Our address: $address';
-  }
-
-  @override
-  String get vaultRequestNoAddress => 'Our address: not set';
-
-  @override
-  String get vaultRequestMatches => 'The address matches.';
-
-  @override
-  String get vaultRequestDiffers =>
-      'The address differs. Only send if you know it\'s them.';
-
-  @override
   String vaultRequestDevice(String fingerprint) {
     return 'Device code: $fingerprint. It should match the one on their screen.';
   }
@@ -1444,13 +1419,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String vaultReceived(int added, int changed, int removed) {
     return 'Updated from flatmates. New: $added Changed: $changed Removed: $removed';
   }
-
-  @override
-  String get vaultGetLatest => 'Get latest';
-
-  @override
-  String get vaultGetLatestDone =>
-      'Asked your flatmates\' devices. Changes arrive within a minute while one of them is open.';
 
   @override
   String get vaultStaleTitle => 'New invitation code';
@@ -1805,4 +1773,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String notifyDidItForYou(String name) {
     return '$name did it for you. Maybe say thanks?';
   }
+
+  @override
+  String get settingsInfo => 'Flat info';
+
+  @override
+  String get infoExportAction => 'Export flat info';
+
+  @override
+  String get infoExportHint =>
+      'As a file, for a backup or a new flat. Not encrypted.';
+
+  @override
+  String get infoImportAction => 'Import flat info';
+
+  @override
+  String get infoImportHint =>
+      'From an exported file, merged with the notes here.';
+
+  @override
+  String get infoSyncOn => 'Syncs with your flatmates\' devices on its own.';
+
+  @override
+  String get infoSyncNotHere =>
+      'Your flatmates\' notes are not on this device yet.';
+
+  @override
+  String get infoSyncLater =>
+      'Flatmates get it on their devices when they ask for it in this tab.';
+
+  @override
+  String get vaultRequestCheck =>
+      'Is that your flat\'s address? Only send if you know it\'s them.';
 }

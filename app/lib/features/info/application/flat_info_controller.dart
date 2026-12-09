@@ -48,19 +48,6 @@ class FlatInfoController extends AsyncNotifier<FlatInfo> {
     await _write(info.put(_touch(info, tombstone)));
   }
 
-  Future<void> setAddress(String address) async {
-    final info = await _current;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    await _write(
-      info.copyWith(
-        address: address.trim(),
-        addressUpdatedAt: now > info.addressUpdatedAt
-            ? now
-            : info.addressUpdatedAt + 1,
-      ),
-    );
-  }
-
   /// What importing [entries] would change, without changing anything.
   Future<InfoMerge> preview(List<InfoEntry> entries) async =>
       (await _current).merge(entries);

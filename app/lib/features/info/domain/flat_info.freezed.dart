@@ -306,9 +306,7 @@ as bool,
 mixin _$FlatInfo {
 
 /// The flat it belongs to; a copy from another flat is ignored.
- String get flatId;/// The flat's address. New flatmates type it when they ask for the flat
-/// info, and members compare it before sending (see PROTOCOL-vault.md).
- String get address; int get addressUpdatedAt; List<InfoEntry> get entries;/// The devices flatmates approved: they get every change without anyone
+ String get flatId; List<InfoEntry> get entries;/// The devices flatmates approved: they get every change without anyone
 /// tapping. Travels only inside the encrypted info, so the server can't
 /// add to it.
  List<TrustedDevice> get devices;
@@ -324,16 +322,16 @@ $FlatInfoCopyWith<FlatInfo> get copyWith => _$FlatInfoCopyWithImpl<FlatInfo>(thi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FlatInfo&&(identical(other.flatId, flatId) || other.flatId == flatId)&&(identical(other.address, address) || other.address == address)&&(identical(other.addressUpdatedAt, addressUpdatedAt) || other.addressUpdatedAt == addressUpdatedAt)&&const DeepCollectionEquality().equals(other.entries, entries)&&const DeepCollectionEquality().equals(other.devices, devices));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FlatInfo&&(identical(other.flatId, flatId) || other.flatId == flatId)&&const DeepCollectionEquality().equals(other.entries, entries)&&const DeepCollectionEquality().equals(other.devices, devices));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,flatId,address,addressUpdatedAt,const DeepCollectionEquality().hash(entries),const DeepCollectionEquality().hash(devices));
+int get hashCode => Object.hash(runtimeType,flatId,const DeepCollectionEquality().hash(entries),const DeepCollectionEquality().hash(devices));
 
 @override
 String toString() {
-  return 'FlatInfo(flatId: $flatId, address: $address, addressUpdatedAt: $addressUpdatedAt, entries: $entries, devices: $devices)';
+  return 'FlatInfo(flatId: $flatId, entries: $entries, devices: $devices)';
 }
 
 
@@ -344,7 +342,7 @@ abstract mixin class $FlatInfoCopyWith<$Res>  {
   factory $FlatInfoCopyWith(FlatInfo value, $Res Function(FlatInfo) _then) = _$FlatInfoCopyWithImpl;
 @useResult
 $Res call({
- String flatId, String address, int addressUpdatedAt, List<InfoEntry> entries, List<TrustedDevice> devices
+ String flatId, List<InfoEntry> entries, List<TrustedDevice> devices
 });
 
 
@@ -361,12 +359,10 @@ class _$FlatInfoCopyWithImpl<$Res>
 
 /// Create a copy of FlatInfo
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? flatId = null,Object? address = null,Object? addressUpdatedAt = null,Object? entries = null,Object? devices = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? flatId = null,Object? entries = null,Object? devices = null,}) {
   return _then(_self.copyWith(
 flatId: null == flatId ? _self.flatId : flatId // ignore: cast_nullable_to_non_nullable
-as String,address: null == address ? _self.address : address // ignore: cast_nullable_to_non_nullable
-as String,addressUpdatedAt: null == addressUpdatedAt ? _self.addressUpdatedAt : addressUpdatedAt // ignore: cast_nullable_to_non_nullable
-as int,entries: null == entries ? _self.entries : entries // ignore: cast_nullable_to_non_nullable
+as String,entries: null == entries ? _self.entries : entries // ignore: cast_nullable_to_non_nullable
 as List<InfoEntry>,devices: null == devices ? _self.devices : devices // ignore: cast_nullable_to_non_nullable
 as List<TrustedDevice>,
   ));
@@ -453,10 +449,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String flatId,  String address,  int addressUpdatedAt,  List<InfoEntry> entries,  List<TrustedDevice> devices)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String flatId,  List<InfoEntry> entries,  List<TrustedDevice> devices)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _FlatInfo() when $default != null:
-return $default(_that.flatId,_that.address,_that.addressUpdatedAt,_that.entries,_that.devices);case _:
+return $default(_that.flatId,_that.entries,_that.devices);case _:
   return orElse();
 
 }
@@ -474,10 +470,10 @@ return $default(_that.flatId,_that.address,_that.addressUpdatedAt,_that.entries,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String flatId,  String address,  int addressUpdatedAt,  List<InfoEntry> entries,  List<TrustedDevice> devices)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String flatId,  List<InfoEntry> entries,  List<TrustedDevice> devices)  $default,) {final _that = this;
 switch (_that) {
 case _FlatInfo():
-return $default(_that.flatId,_that.address,_that.addressUpdatedAt,_that.entries,_that.devices);case _:
+return $default(_that.flatId,_that.entries,_that.devices);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -494,10 +490,10 @@ return $default(_that.flatId,_that.address,_that.addressUpdatedAt,_that.entries,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String flatId,  String address,  int addressUpdatedAt,  List<InfoEntry> entries,  List<TrustedDevice> devices)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String flatId,  List<InfoEntry> entries,  List<TrustedDevice> devices)?  $default,) {final _that = this;
 switch (_that) {
 case _FlatInfo() when $default != null:
-return $default(_that.flatId,_that.address,_that.addressUpdatedAt,_that.entries,_that.devices);case _:
+return $default(_that.flatId,_that.entries,_that.devices);case _:
   return null;
 
 }
@@ -509,15 +505,11 @@ return $default(_that.flatId,_that.address,_that.addressUpdatedAt,_that.entries,
 @JsonSerializable()
 
 class _FlatInfo extends FlatInfo {
-  const _FlatInfo({required this.flatId, this.address = '', this.addressUpdatedAt = 0, final  List<InfoEntry> entries = const <InfoEntry>[], final  List<TrustedDevice> devices = const <TrustedDevice>[]}): _entries = entries,_devices = devices,super._();
+  const _FlatInfo({required this.flatId, final  List<InfoEntry> entries = const <InfoEntry>[], final  List<TrustedDevice> devices = const <TrustedDevice>[]}): _entries = entries,_devices = devices,super._();
   factory _FlatInfo.fromJson(Map<String, dynamic> json) => _$FlatInfoFromJson(json);
 
 /// The flat it belongs to; a copy from another flat is ignored.
 @override final  String flatId;
-/// The flat's address. New flatmates type it when they ask for the flat
-/// info, and members compare it before sending (see PROTOCOL-vault.md).
-@override@JsonKey() final  String address;
-@override@JsonKey() final  int addressUpdatedAt;
  final  List<InfoEntry> _entries;
 @override@JsonKey() List<InfoEntry> get entries {
   if (_entries is EqualUnmodifiableListView) return _entries;
@@ -552,16 +544,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _FlatInfo&&(identical(other.flatId, flatId) || other.flatId == flatId)&&(identical(other.address, address) || other.address == address)&&(identical(other.addressUpdatedAt, addressUpdatedAt) || other.addressUpdatedAt == addressUpdatedAt)&&const DeepCollectionEquality().equals(other._entries, _entries)&&const DeepCollectionEquality().equals(other._devices, _devices));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _FlatInfo&&(identical(other.flatId, flatId) || other.flatId == flatId)&&const DeepCollectionEquality().equals(other._entries, _entries)&&const DeepCollectionEquality().equals(other._devices, _devices));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,flatId,address,addressUpdatedAt,const DeepCollectionEquality().hash(_entries),const DeepCollectionEquality().hash(_devices));
+int get hashCode => Object.hash(runtimeType,flatId,const DeepCollectionEquality().hash(_entries),const DeepCollectionEquality().hash(_devices));
 
 @override
 String toString() {
-  return 'FlatInfo(flatId: $flatId, address: $address, addressUpdatedAt: $addressUpdatedAt, entries: $entries, devices: $devices)';
+  return 'FlatInfo(flatId: $flatId, entries: $entries, devices: $devices)';
 }
 
 
@@ -572,7 +564,7 @@ abstract mixin class _$FlatInfoCopyWith<$Res> implements $FlatInfoCopyWith<$Res>
   factory _$FlatInfoCopyWith(_FlatInfo value, $Res Function(_FlatInfo) _then) = __$FlatInfoCopyWithImpl;
 @override @useResult
 $Res call({
- String flatId, String address, int addressUpdatedAt, List<InfoEntry> entries, List<TrustedDevice> devices
+ String flatId, List<InfoEntry> entries, List<TrustedDevice> devices
 });
 
 
@@ -589,12 +581,10 @@ class __$FlatInfoCopyWithImpl<$Res>
 
 /// Create a copy of FlatInfo
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? flatId = null,Object? address = null,Object? addressUpdatedAt = null,Object? entries = null,Object? devices = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? flatId = null,Object? entries = null,Object? devices = null,}) {
   return _then(_FlatInfo(
 flatId: null == flatId ? _self.flatId : flatId // ignore: cast_nullable_to_non_nullable
-as String,address: null == address ? _self.address : address // ignore: cast_nullable_to_non_nullable
-as String,addressUpdatedAt: null == addressUpdatedAt ? _self.addressUpdatedAt : addressUpdatedAt // ignore: cast_nullable_to_non_nullable
-as int,entries: null == entries ? _self._entries : entries // ignore: cast_nullable_to_non_nullable
+as String,entries: null == entries ? _self._entries : entries // ignore: cast_nullable_to_non_nullable
 as List<InfoEntry>,devices: null == devices ? _self._devices : devices // ignore: cast_nullable_to_non_nullable
 as List<TrustedDevice>,
   ));

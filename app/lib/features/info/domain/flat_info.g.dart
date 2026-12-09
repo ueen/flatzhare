@@ -45,8 +45,6 @@ const _$WifiSecurityEnumMap = {
 
 _FlatInfo _$FlatInfoFromJson(Map<String, dynamic> json) => _FlatInfo(
   flatId: json['flatId'] as String,
-  address: json['address'] as String? ?? '',
-  addressUpdatedAt: (json['addressUpdatedAt'] as num?)?.toInt() ?? 0,
   entries:
       (json['entries'] as List<dynamic>?)
           ?.map((e) => InfoEntry.fromJson(e as Map<String, dynamic>))
@@ -61,8 +59,6 @@ _FlatInfo _$FlatInfoFromJson(Map<String, dynamic> json) => _FlatInfo(
 
 Map<String, dynamic> _$FlatInfoToJson(_FlatInfo instance) => <String, dynamic>{
   'flatId': instance.flatId,
-  'address': instance.address,
-  'addressUpdatedAt': instance.addressUpdatedAt,
   'entries': instance.entries.map((e) => e.toJson()).toList(),
   'devices': instance.devices.map((e) => e.toJson()).toList(),
 };

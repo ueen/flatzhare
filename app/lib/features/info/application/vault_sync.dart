@@ -76,6 +76,8 @@ class VaultView {
     this.mine,
     this.myFingerprint,
     this.received,
+    this.trusted = false,
+    this.linked = false,
   });
 
   /// Requests waiting for this member's OK.
@@ -90,6 +92,15 @@ class VaultView {
   /// What the last refresh merged in from flatmates, if anything changed.
   final InfoMerge? received;
 
+  /// Whether this device is on the trusted list: a flatmate approved it,
+  /// or it wrote the flat info itself.
+  final bool trusted;
+
+  /// Whether this device swaps changes with a flatmate's on its own (both
+  /// are on the trusted list). Its open request is then only a check for
+  /// missed updates, not one to approve.
+  final bool linked;
+
   VaultView copyWith({
     List<VaultAsk>? asks,
     VaultRequest? Function()? mine,
@@ -99,6 +110,8 @@ class VaultView {
     mine: mine != null ? mine() : this.mine,
     myFingerprint: myFingerprint,
     received: received != null ? received() : this.received,
+    trusted: trusted,
+    linked: linked,
   );
 }
 
@@ -111,15 +124,18 @@ class VaultSync {
     required VaultLocal local,
     required VaultContext? Function() context,
     required Future<List<int>> Function(String code) flatKeyOf,
+    DateTime Function() clock = DateTime.now,
   }) : _repo = repo,
        _local = local,
        _context = context,
-       _flatKeyOf = flatKeyOf;
+       _flatKeyOf = flatKeyOf,
+       _clock = clock;
 
   final VaultRepository _repo;
   final VaultLocal _local;
   final VaultContext? Function() _context;
   final Future<List<int>> Function(String code) _flatKeyOf;
+  final DateTime Function() _clock;
 
   Future<void> _queue = Future.value();
   bool _registered = false;
@@ -129,6 +145,13 @@ class VaultSync {
   bool _pushPending = false;
   List<int>? _pendingSealKey;
   Future<void>? _queuedPush;
+
+  /// When this device last asked for updates it may have missed.
+  DateTime? _askedLatest;
+
+  /// How often a linked device asks for missed updates on its own. An
+  /// envelope waits a day at most, so a device that was off longer missed it.
+  static const latestEvery = Duration(hours: 6);
 
   Future<T> _serial<T>(Future<T> Function() step) {
     final next = _queue.then((_) => step());
@@ -221,11 +244,35 @@ class VaultSync {
       await _push(ctx, sealKey: _pendingSealKey);
     }
 
+    // Linked: this device and a flatmate's are on the trusted list, so they
+    // swap changes on their own. Now and then a linked device also asks for
+    // anything it missed; trusted devices answer without a tap.
+    final trusted = info.trusts(me.key.pubkey);
+    final linked =
+        trusted &&
+        info.devices.any((d) => !d.removed && d.pubkey != me.key.pubkey);
+    final now = _clock();
+    // A copy just came in: no need to ask for one.
+    if (envelopes.isNotEmpty) _askedLatest = now;
+    if (linked &&
+        mine == null &&
+        (_askedLatest == null ||
+            now.difference(_askedLatest!) >= latestEvery)) {
+      try {
+        await _withDevice(me, () => _repo.createRequest(const []));
+        _askedLatest = now;
+      } on Object {
+        // Offline: asked again on the next refresh.
+      }
+    }
+
     return VaultView(
       asks: asks,
       mine: mine,
       myFingerprint: await fingerprint(me.key.publicKey),
       received: received,
+      trusted: trusted,
+      linked: linked,
     );
   });
 
@@ -261,11 +308,13 @@ class VaultSync {
     return boxes.length;
   });
 
-  /// "Get latest from flatmates": a request without an address. Devices
-  /// that already trust this one answer on their own.
+  /// Asks for missed updates now: a request without an address. Devices
+  /// that already trust this one answer on their own. [refresh] does it
+  /// every [latestEvery] too.
   Future<void> getLatest() => _serial(() async {
     final me = await _device();
     await _withDevice(me, () => _repo.createRequest(const []));
+    _askedLatest = _clock();
   });
 
   /// Sends the flat info to the device that asks in [ask] (after a person
@@ -284,6 +333,8 @@ class VaultSync {
     );
     await _ensureMe(ctx, me);
     await _push(ctx, requestId: ask.request.id, rethrowErrors: true);
+    // Just sent the newest copy; the new device echoes anything it has.
+    _askedLatest = _clock();
   });
 
   Future<void> decline(VaultAsk ask) =>

@@ -11,8 +11,7 @@ const holderDevice = '01M8Z1DEV1CE00000000000000';
 const newDevice = '01M8Z2DEV1CE00000000000000';
 const kHex = 'c9384d4b4da9fa127b07163e5e11e7a575f558bb4f21f799ddbf6242854cbcfd';
 const payloadText =
-    '{"format":"flatzhare-info","version":1,"address":"Bahnhofstr. 12a",'
-    '"address_updated_at":1765065600000,"code":"tulip-otter-maple-crane",'
+    '{"format":"flatzhare-info","version":1,"code":"tulip-otter-maple-crane",'
     '"code_rev":2,"devices":[{"pubkey":"B6N8vBQgk8i3VdwbEOhstCY3StFqqFPtC9_AsrhtHHw",'
     '"member_id":"01M8Z0NCXG8XADVWFDY524902P","removed":false}],"entries":[]}';
 const addressBox =
@@ -20,14 +19,12 @@ const addressBox =
     '64f2981e4f3393cafc24a4';
 const infoBox =
     '8c8d8e8f9091929394959697d8e3451438d52cb316d84738ae1ff269c9c3bb8311f1138c'
-    'd5fc827dc693b6a77f2eb9fd2603d4d0976c801ffff40231aae2dafe245942581b3a16d2'
-    'f19910f4b5aa719a7fed3f733d3f4164fb4ea17cac006fce748db998d74423fefed805e2'
-    '23238aafc4c429e5c17b60c270c9bef17f3c94518d0ccc35c6d3dd00fd0d46ecc93a514c'
-    '95a3c93147c04283836415a84329c0304e9894f32f510539d3fb5d2a8b5d9c3a6be68a7e'
-    'e9cce9b02ecfaa837b90bac43a8d1c9ca85a7a6da9076c3978d776004f13cd69e77ca400'
-    '52490ab9587819fe7e36ba1c52d8b9d390b7c54d4b262d23d9f7976441577c79eb66988a'
-    'd005ba10c6fa943ea9abd52f7a748be91c07423cf67adc370e3f36afe92c878d46a02263'
-    '5603082de647e4c46292cdfc878b094d0505041ec47b4fb9f9037c';
+    'd5fc827dc693b6a77f2eb9fd2603d4d095678008b8bd5367e5acf1ef61585e43183b4fcd'
+    'bec94da3f9eb2fd970ec792d7a2f5d5feb61b778ae4731a339dbffc7901a76aebdcc0a8f'
+    '6831caea96836eff8c2527a27ca5f2f251048317da118b06d089d224c20950b5e9110371'
+    '84c7946262ff52a5e54931ad137b8654248bd3a9645f052793a4740ec049cb6222b3c211'
+    'ebb49bc823af9bf972b695aa04f80ea1ea0a0b1bf14648580dc65711640dca4ad32add5f'
+    '6c640aae4d517d946c7ae24c56d8a793cf9ec759f4e107b26465158b2c94aaa53569a482';
 
 String hex(List<int> bytes) =>
     [for (final b in bytes) b.toRadixString(16).padLeft(2, '0')].join();
@@ -100,8 +97,6 @@ void main() {
     final payload = InfoPayload.encode(
       FlatInfo(
         flatId: flatId,
-        address: 'Bahnhofstr. 12a',
-        addressUpdatedAt: 1765065600000,
         devices: [TrustedDevice(pubkey: device.pubkey, memberId: requesterId)],
       ),
       code: 'tulip-otter-maple-crane',
@@ -134,7 +129,6 @@ void main() {
     final decoded = InfoPayload.decode(opened!, flatId);
     expect(decoded.code, 'tulip-otter-maple-crane');
     expect(decoded.codeRev, 2);
-    expect(decoded.info.address, 'Bahnhofstr. 12a');
     expect(decoded.info.devices.single.memberId, requesterId);
   });
 
@@ -186,11 +180,9 @@ void main() {
     InfoEntry entry(String id, int at, {bool deleted = false}) =>
         InfoEntry(id: id, text: '$id@$at', updatedAt: at, deleted: deleted);
 
-    test('entries, the address and devices merge both ways alike', () {
+    test('entries and devices merge both ways alike', () {
       final a = FlatInfo(
         flatId: flatId,
-        address: 'Old 1',
-        addressUpdatedAt: 10,
         entries: [entry('a', 1), entry('b', 5)],
         devices: const [
           TrustedDevice(pubkey: 'A', memberId: 'm1'),
@@ -199,8 +191,6 @@ void main() {
       );
       final b = FlatInfo(
         flatId: flatId,
-        address: 'New 2',
-        addressUpdatedAt: 20,
         entries: [entry('b', 6, deleted: true), entry('c', 3)],
         devices: const [
           TrustedDevice(pubkey: 'B', memberId: 'm2', removed: true),
@@ -211,15 +201,13 @@ void main() {
       final ab = a.mergeCopy(b);
       expect(ab.added, 1);
       expect(ab.removed, 1);
-      expect(ab.changed, 1); // the address
-      expect(ab.info.address, 'New 2');
+      expect(ab.changed, 0);
       expect(ab.info.visible.map((e) => e.id), ['a', 'c']);
       expect(ab.info.trusts('A'), isTrue);
       expect(ab.info.trusts('B'), isFalse);
       expect(ab.info.trusts('C'), isTrue);
 
       final ba = b.mergeCopy(a);
-      expect(ba.info.address, 'New 2');
       expect(ba.info.visible.map((e) => e.id), ['a', 'c']);
       expect(ba.info.trusts('B'), isFalse);
 

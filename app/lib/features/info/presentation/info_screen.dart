@@ -1,14 +1,10 @@
-import 'dart:convert';
-
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/ui/errors.dart';
+import '../../../core/ui/errors.dart' show confirm;
 import '../../../core/widgets/content_width.dart';
 import '../../../core/widgets/copy_button.dart';
 import '../../../l10n/app_localizations.dart';
@@ -36,7 +32,7 @@ class InfoScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
           children: [
-            VaultCards(address: info.address),
+            const VaultCards(),
             if (entries.isEmpty)
               const _Empty()
             else
@@ -46,10 +42,7 @@ class InfoScreen extends ConsumerWidget {
                   child: _NoteCard(key: ValueKey(e.id), entry: e),
                 ),
             const SizedBox(height: 12),
-            _AddressTile(address: info.address),
-            _FileActions(hasContent: info.hasContent),
-            const SizedBox(height: 16),
-            const _PrivacyNote(),
+            _SyncNote(hasContent: info.hasContent),
           ],
         ),
       ),
@@ -226,170 +219,67 @@ class _NoteCard extends ConsumerWidget {
   }
 }
 
-class _AddressTile extends ConsumerWidget {
-  const _AddressTile({required this.address});
+/// A quiet box at the end: whether the flat info syncs on its own, a way to
+/// get it when it's not on this device yet, and where it is kept.
+class _SyncNote extends ConsumerWidget {
+  const _SyncNote({required this.hasContent});
 
-  final String address;
-
-  Future<void> _change(BuildContext context, WidgetRef ref) async {
-    final next = await showDialog<String>(
-      context: context,
-      builder: (context) {
-        final l = AppLocalizations.of(context);
-        return AddressDialog(
-          initial: address,
-          title: l.infoAddressLabel,
-          helper: l.infoAddressHint,
-          action: l.save,
-        );
-      },
-    );
-    if (next == null || next == address) return;
-    await ref.read(flatInfoProvider.notifier).setAddress(next);
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return ListTile(
-      leading: const Icon(Icons.location_on_outlined),
-      title: Text(
-        address.isEmpty ? l.infoAddressEmpty : address,
-        style: address.isEmpty
-            ? TextStyle(color: theme.colorScheme.onSurfaceVariant)
-            : null,
-      ),
-      subtitle: Text(l.infoAddressLabel),
-      trailing: const Icon(Icons.edit_outlined),
-      onTap: () => _change(context, ref),
-    );
-  }
-}
-
-/// Export to and import from a JSON file (a backup, or moving to a new flat).
-class _FileActions extends ConsumerWidget {
-  const _FileActions({required this.hasContent});
-
-  /// Whether there is something here already, so "Get latest" makes sense.
   final bool hasContent;
 
-  Future<void> _export(BuildContext context, WidgetRef ref) async {
-    final l = AppLocalizations.of(context);
-    final ok = await confirm(
-      context,
-      title: l.infoExportTitle,
-      body: l.infoExportBody,
-      action: l.infoExport,
-    );
-    if (!ok) return;
-    final info = await ref.read(flatInfoProvider.future);
-    final bytes = utf8.encode(InfoFile.encode(info));
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile.fromData(bytes, mimeType: 'application/json')],
-        fileNameOverrides: const ['flatzhare-info.json'],
-      ),
-    );
-  }
-
-  Future<void> _import(BuildContext context, WidgetRef ref) async {
-    final l = AppLocalizations.of(context);
-    final files = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['json'],
-    );
-    if (files.isEmpty || !context.mounted) return;
-    final List<InfoEntry> entries;
-    try {
-      entries = InfoFile.decode(utf8.decode(await files.first.readAsBytes()));
-    } on Object {
-      if (context.mounted) await tell(context, l.infoImportInvalid);
-      return;
-    }
-    final controller = ref.read(flatInfoProvider.notifier);
-    final merge = await controller.preview(entries);
-    if (!context.mounted) return;
-    if (merge.isEmpty) {
-      await tell(context, l.infoImportNothing);
-      return;
-    }
-    final ok = await confirm(
-      context,
-      title: l.infoImportTitle,
-      body: l.infoImportSummary(merge.added, merge.changed, merge.removed),
-      action: l.infoImport,
-    );
-    if (ok) await controller.apply(merge);
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    Future<void> guarded(Future<void> Function() action) async {
-      try {
-        await action();
-      } on Object catch (e) {
-        if (context.mounted) showError(context, e);
-      }
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Wrap(
-        spacing: 8,
-        children: [
-          if (hasContent && hasJoinedFlatmates(ref))
-            TextButton.icon(
-              icon: const Icon(Icons.sync),
-              label: Text(l.vaultGetLatest),
-              onPressed: () => guarded(() async {
-                await ref.read(vaultControllerProvider.notifier).getLatest();
-                if (context.mounted) await tell(context, l.vaultGetLatestDone);
-              }),
-            ),
-          TextButton.icon(
-            icon: const Icon(Icons.upload_outlined),
-            label: Text(l.infoExport),
-            onPressed: () => guarded(() => _export(context, ref)),
-          ),
-          TextButton.icon(
-            icon: const Icon(Icons.download_outlined),
-            label: Text(l.infoImport),
-            onPressed: () => guarded(() => _import(context, ref)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PrivacyNote extends StatelessWidget {
-  const _PrivacyNote();
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final view = ref.watch(vaultControllerProvider);
+    final joined = hasJoinedFlatmates(ref);
     final style = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
+    // Notes here, but not from the flatmates (the empty state has its own
+    // button to ask).
+    final canAsk = hasContent && joined && !view.trusted && view.mine == null;
+
+    Widget row(IconData icon, String text) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(width: 12),
+        Expanded(child: Text(text, style: style)),
+      ],
+    );
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.lock_outline,
-            size: 18,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              kIsWeb ? '${l.infoPrivacy} ${l.infoPrivacyWeb}' : l.infoPrivacy,
-              style: style,
+          // Nothing here yet: the empty state above says what to do.
+          if (view.linked || hasContent) ...[
+            row(
+              view.linked ? Icons.sync : Icons.sync_disabled,
+              view.linked
+                  ? l.infoSyncOn
+                  : canAsk
+                  ? l.infoSyncNotHere
+                  : l.infoSyncLater,
             ),
+            if (canAsk)
+              Padding(
+                padding: const EdgeInsets.only(left: 22),
+                child: TextButton(
+                  onPressed: () => askFlatmates(context, ref),
+                  child: Text(l.vaultAskButton),
+                ),
+              ),
+            const SizedBox(height: 8),
+          ],
+          row(
+            Icons.lock_outline,
+            kIsWeb ? '${l.infoPrivacy} ${l.infoPrivacyWeb}' : l.infoPrivacy,
           ),
         ],
       ),
