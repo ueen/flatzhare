@@ -62,10 +62,10 @@ void main() {
     expect(find.text('gets back 12.50'), findsOneWidget);
     expect(find.text('owes 12.50'), findsOneWidget);
     // Settling up is folded away until tapped.
-    expect(find.text('Jonas pays you 12.50'), findsNothing);
+    expect(find.text('Jonas pays Anna 12.50'), findsNothing);
     await tester.tap(find.text('Settle up'));
     await tester.pumpAndSettle();
-    expect(find.text('Jonas pays you 12.50'), findsOneWidget);
+    expect(find.text('Jonas pays Anna 12.50'), findsOneWidget);
     expect(find.text('Groceries'), findsOneWidget);
     expect(find.textContaining('your share 12.50'), findsOneWidget);
   });

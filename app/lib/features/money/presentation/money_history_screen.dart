@@ -75,11 +75,7 @@ String eventText(
   String? meId,
   MoneyEvent e,
 ) {
-  final who = e.by == null
-      ? l.historyServer
-      : e.by == meId
-      ? l.historyYou
-      : names.of(e.by);
+  final who = e.by == null ? l.historyServer : names.of(e.by);
   final title = e.title ?? '';
   String amount(int? cents) => cents == null ? '' : amountText(context, cents);
   final now = amount(e.amountCents);

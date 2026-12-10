@@ -273,19 +273,15 @@ class _TodoTile extends StatelessWidget {
   }
 
   String? _meta(AppLocalizations l) {
-    final me = flat.meId;
     if (todo.doneAt != null) {
-      if (todo.doneBy == me) return l.todoMetaDoneByMe;
       final by = _name(todo.doneBy);
       return by == null ? null : l.todoMetaDoneBy(by);
     }
     final age = l.todoAge(TodoSections.daysSinceAdded(todo, now));
-    final creator = todo.createdBy == me
-        ? l.todoMetaAddedByMe
-        : switch (_name(todo.createdBy)) {
-            final String name => l.todoMetaAddedBy(name),
-            null => null,
-          };
+    final creator = switch (_name(todo.createdBy)) {
+      final String name => l.todoMetaAddedBy(name),
+      null => null,
+    };
     return creator == null
         ? l.todoMetaAddedAge(age)
         : l.todoMetaWithAge(creator, age);

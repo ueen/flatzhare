@@ -434,12 +434,6 @@ abstract class AppLocalizations {
   /// **'New code'**
   String get rotateConfirm;
 
-  /// No description provided for @memberYou.
-  ///
-  /// In en, this message translates to:
-  /// **'you'**
-  String get memberYou;
-
   /// No description provided for @memberAway.
   ///
   /// In en, this message translates to:
@@ -584,23 +578,11 @@ abstract class AppLocalizations {
   /// **'Added by {name}'**
   String todoMetaAddedBy(String name);
 
-  /// No description provided for @todoMetaAddedByMe.
-  ///
-  /// In en, this message translates to:
-  /// **'Added by you'**
-  String get todoMetaAddedByMe;
-
   /// No description provided for @todoMetaDoneBy.
   ///
   /// In en, this message translates to:
   /// **'Done by {name}'**
   String todoMetaDoneBy(String name);
-
-  /// No description provided for @todoMetaDoneByMe.
-  ///
-  /// In en, this message translates to:
-  /// **'Done by you'**
-  String get todoMetaDoneByMe;
 
   /// No description provided for @todosDoneHint.
   ///
@@ -932,18 +914,6 @@ abstract class AppLocalizations {
   /// **'settled up'**
   String get balanceSettled;
 
-  /// No description provided for @transferYouPay.
-  ///
-  /// In en, this message translates to:
-  /// **'You pay {name} {amount}'**
-  String transferYouPay(String name, String amount);
-
-  /// No description provided for @transferPaysYou.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} pays you {amount}'**
-  String transferPaysYou(String name, String amount);
-
   /// No description provided for @transferPays.
   ///
   /// In en, this message translates to:
@@ -1052,12 +1022,6 @@ abstract class AppLocalizations {
   /// **'Automatically'**
   String get historyServer;
 
-  /// No description provided for @historyYou.
-  ///
-  /// In en, this message translates to:
-  /// **'You'**
-  String get historyYou;
-
   /// No description provided for @historyExpenseCreated.
   ///
   /// In en, this message translates to:
@@ -1156,12 +1120,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'yesterday'**
   String get dayYesterday;
-
-  /// No description provided for @cleaningYou.
-  ///
-  /// In en, this message translates to:
-  /// **'You'**
-  String get cleaningYou;
 
   /// No description provided for @cleaningPlansTitle.
   ///
@@ -1967,11 +1925,11 @@ abstract class AppLocalizations {
   /// **'{amount} a month'**
   String fixedCostsPerMonth(String amount);
 
-  /// No description provided for @fixedCostsYouPay.
+  /// No description provided for @fixedCostsNamePays.
   ///
   /// In en, this message translates to:
-  /// **'You pay {amount} a month'**
-  String fixedCostsYouPay(String amount);
+  /// **'{name} pays {amount} a month'**
+  String fixedCostsNamePays(String name, String amount);
 
   /// No description provided for @fixedCostsTogether.
   ///

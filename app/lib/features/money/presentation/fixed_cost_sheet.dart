@@ -223,12 +223,7 @@ class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
               ),
               items: [
                 for (final MapEntry(:key, :value) in people.entries)
-                  DropdownMenuItem(
-                    value: key,
-                    child: Text(
-                      key == flat.meId ? '$value (${l.memberYou})' : value,
-                    ),
-                  ),
+                  DropdownMenuItem(value: key, child: Text(value)),
               ],
               onChanged: (v) => setState(() => _paidBy = v ?? _paidBy),
             ),

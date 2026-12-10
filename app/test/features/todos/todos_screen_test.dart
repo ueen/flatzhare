@@ -59,7 +59,7 @@ void main() {
     expect(y('Pay rent'), lessThan(y('Fix the tap')));
     expect(y('Fix the tap'), lessThan(y('Buy milk')));
     expect(find.text('Added by Jonas 3 days ago'), findsOneWidget);
-    expect(find.text('Added by you 2 days ago'), findsOneWidget);
+    expect(find.text('Added by Anna 2 days ago'), findsOneWidget);
 
     // Done ones stay visible for everyone, under the separator, greyed out.
     expect(y('Done, cleared after 7 days'), greaterThan(y('Buy milk')));
@@ -115,7 +115,7 @@ void main() {
     ]);
     double y(String text) => tester.getTopLeft(find.text(text)).dy;
     expect(y('Water plants'), lessThan(y('Buy milk')));
-    expect(find.text('Added by you 8 days ago'), findsOneWidget);
+    expect(find.text('Added by Anna 8 days ago'), findsOneWidget);
   });
 
   testWidgets('long-press and drag pins a to-do between its new neighbours', (

@@ -42,10 +42,9 @@ class MoneyNames {
   /// The name, or "Former member" for an id nobody knows any more.
   String of(String? id) => _people[id]?.name ?? l.moneyFormerMember;
 
-  /// The name with "(you)" or "(left)" added where it helps.
+  /// The name with "(left)" added for someone who left the flat.
   String labelled(String id) {
     final name = of(id);
-    if (id == meId) return '$name (${l.memberYou})';
     if (_people[id]?.removed ?? false) return '$name (${l.moneyLeftFlat})';
     return name;
   }

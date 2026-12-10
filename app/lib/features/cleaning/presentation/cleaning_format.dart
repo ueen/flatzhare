@@ -87,12 +87,12 @@ class CleaningNames {
 
   String of(String? id) => _people[id]?.name ?? l.moneyFormerMember;
 
-  /// "You" for me, else the name.
-  String short(String? id) => id == meId ? l.cleaningYou : of(id);
+  /// The name. Everyone is shown by name, "you" included: it reads the same
+  /// for everyone and fits every grammar.
+  String short(String? id) => of(id);
 
-  /// The name with "(you)" added for me.
-  String labelled(String id) =>
-      id == meId ? '${of(id)} (${l.memberYou})' : of(id);
+  /// Same as [short]; kept for the places that used to add "(you)".
+  String labelled(String id) => of(id);
 }
 
 /// The symbol for a small task (counts a third), as on its switch.

@@ -107,8 +107,8 @@ void main() {
       expect(find.text('Who did what'), findsOneWidget);
       expect(find.byType(CustomPaint), findsWidgets);
       expect(find.text('2 tasks'), findsOneWidget);
-      expect(find.text('Anna (you)'), findsOneWidget);
-      // In the shares, and under the trash he took out.
+      // In the shares, and under the task each of them did.
+      expect(find.text('Anna'), findsNWidgets(2));
       expect(find.text('Jonas'), findsNWidgets(2));
       expect(find.text('75% fair 50%'), findsOneWidget);
       expect(find.text('25% fair 50%'), findsOneWidget);
@@ -118,7 +118,6 @@ void main() {
       );
 
       expect(find.text('Bathroom'), findsOneWidget);
-      expect(find.text('Anna'), findsOneWidget); // only names, never "You"
       expect(find.text('You for Jonas'), findsNothing);
       expect(find.byTooltip('for Jonas'), findsOneWidget);
       expect(find.text('today'), findsOneWidget);
@@ -344,7 +343,7 @@ void main() {
     test('keeps join order and counts helping out', () {
       final names = CleaningNames(l, 'me', people);
       final s = slicesOf(twoTasks, names, l);
-      expect(s.map((x) => x.label), ['Anna (you)', 'Jonas']);
+      expect(s.map((x) => x.label), ['Anna', 'Jonas']);
       expect(s.map((x) => x.slot), [0, 1]);
       expect(s.map((x) => x.helped), [1, 0]);
       expect(s.map((x) => x.effort), [3, 1]);

@@ -72,7 +72,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Common space 500.00 equally, the other 500.00 by 20 : 10 m².
-    expect(find.text('Anna (you)'), findsOneWidget);
+    expect(find.text('Anna'), findsOneWidget);
     expect(find.text('608.33'), findsOneWidget);
     expect(find.text('Rent 583.33'), findsOneWidget);
     expect(find.text('Internet 20.00'), findsNWidgets(2));

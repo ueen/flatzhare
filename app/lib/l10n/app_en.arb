@@ -80,7 +80,6 @@
   "rotateConfirmTitle": "Make a new invitation code?",
   "rotateConfirmBody": "The current code and invite links stop working right away. Nobody is removed from the flat.",
   "rotateConfirm": "New code",
-  "memberYou": "you",
   "memberAway": "Away",
   "memberAwayUntil": "Away until {date}",
   "@memberAwayUntil": {
@@ -143,7 +142,6 @@
       }
     }
   },
-  "todoMetaAddedByMe": "Added by you",
   "todoMetaDoneBy": "Done by {name}",
   "@todoMetaDoneBy": {
     "placeholders": {
@@ -152,7 +150,6 @@
       }
     }
   },
-  "todoMetaDoneByMe": "Done by you",
   "todosDoneHint": "{days, plural, =1{Done, cleared after a day} other{Done, cleared after {days} days}}",
   "@todosDoneHint": {
     "placeholders": {
@@ -295,28 +292,6 @@
     }
   },
   "balanceSettled": "settled up",
-  "transferYouPay": "You pay {name} {amount}",
-  "@transferYouPay": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "transferPaysYou": "{name} pays you {amount}",
-  "@transferPaysYou": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
   "transferPays": "{from} pays {to} {amount}",
   "@transferPays": {
     "placeholders": {
@@ -368,7 +343,6 @@
   },
   "fixedCostDeleteBody": "It's taken out of everyone's monthly amount.",
   "historyServer": "Automatically",
-  "historyYou": "You",
   "historyExpenseCreated": "{who} added “{title}” ({amount})",
   "@historyExpenseCreated": {
     "placeholders": {
@@ -517,7 +491,6 @@
   "edit": "Edit",
   "dayToday": "today",
   "dayYesterday": "yesterday",
-  "cleaningYou": "You",
   "cleaningPlansTitle": "Plans",
   "cleaningPlanAdd": "Add another plan",
   "cleaningSetupTitle": "Set up your cleaning plan",
@@ -861,9 +834,12 @@
       }
     }
   },
-  "fixedCostsYouPay": "You pay {amount} a month",
-  "@fixedCostsYouPay": {
+  "fixedCostsNamePays": "{name} pays {amount} a month",
+  "@fixedCostsNamePays": {
     "placeholders": {
+      "name": {
+        "type": "String"
+      },
       "amount": {
         "type": "String"
       }

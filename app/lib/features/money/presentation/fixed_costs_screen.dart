@@ -136,9 +136,7 @@ class FixedCostsScreen extends ConsumerWidget {
                     subtitle: Text(
                       [
                         intervalText(l, c.interval),
-                        l.expensePaidByName(
-                          c.paidBy == meId ? l.memberYou : names.of(c.paidBy),
-                        ),
+                        l.expensePaidByName(names.of(c.paidBy)),
                         if (c.splitEqually) l.fixedCostSplitEquallyTag,
                         if (!c.active) l.fixedCostPaused,
                       ].join(', '),
@@ -232,7 +230,7 @@ class _TotalTile extends StatelessWidget {
       for (final p in total.payTo)
         l.fixedTotalPayTo(
           amountText(context, p.amountCents),
-          p.memberId == names.meId ? l.memberYou : names.of(p.memberId),
+          names.of(p.memberId),
         ),
       if (gets > 0) l.fixedTotalGets(amountText(context, gets)),
       if (total.bufferCents > 0)

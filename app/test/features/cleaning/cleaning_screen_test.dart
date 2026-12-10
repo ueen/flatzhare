@@ -65,7 +65,7 @@ void main() {
     testWidgets('lists everyone, me first, all in the flat', (tester) async {
       await openCleaning(tester);
       expect(find.text("Who's in the flat"), findsOneWidget);
-      expect(find.text('Anna (you)'), findsOneWidget);
+      expect(find.text('Anna'), findsOneWidget);
       expect(find.text('Jonas'), findsOneWidget);
       expect(find.text('In the flat'), findsNWidgets(2));
       // On = in the flat.
@@ -74,7 +74,7 @@ void main() {
         everyElement(isTrue),
       );
       expect(
-        tester.getTopLeft(find.text('Anna (you)')).dy,
+        tester.getTopLeft(find.text('Anna')).dy,
         lessThan(tester.getTopLeft(find.text('Jonas')).dy),
       );
     });
@@ -342,7 +342,7 @@ void main() {
           ],
         ),
       );
-      expect(find.text('Done by You, today'), findsOneWidget);
+      expect(find.text('Done by Anna, today'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('Clean the bathroom')).dy,
         lessThan(tester.getTopLeft(find.text('Clean the kitchen')).dy),
@@ -496,7 +496,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(of: sheet, matching: find.text('Anna (you)')),
+        find.descendant(of: sheet, matching: find.text('Anna')),
         findsOneWidget,
       );
       expect(

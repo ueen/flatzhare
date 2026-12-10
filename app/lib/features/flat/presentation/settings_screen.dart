@@ -318,7 +318,7 @@ class _MemberTile extends StatelessWidget {
     return ListTile(
       onTap: onTap,
       leading: MemberAvatar(name: member.name, slot: slot),
-      title: Text(isMe ? '${member.name} (${l.memberYou})' : member.name),
+      title: Text(member.name),
       subtitle: subtitle.isEmpty ? null : Text(subtitle),
       trailing: onRemove == null
           ? const Icon(Icons.edit_outlined)

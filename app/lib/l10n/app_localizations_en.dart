@@ -191,9 +191,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rotateConfirm => 'New code';
 
   @override
-  String get memberYou => 'you';
-
-  @override
   String get memberAway => 'Away';
 
   @override
@@ -279,15 +276,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get todoMetaAddedByMe => 'Added by you';
-
-  @override
   String todoMetaDoneBy(String name) {
     return 'Done by $name';
   }
-
-  @override
-  String get todoMetaDoneByMe => 'Done by you';
 
   @override
   String todosDoneHint(int days) {
@@ -498,16 +489,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get balanceSettled => 'settled up';
 
   @override
-  String transferYouPay(String name, String amount) {
-    return 'You pay $name $amount';
-  }
-
-  @override
-  String transferPaysYou(String name, String amount) {
-    return '$name pays you $amount';
-  }
-
-  @override
   String transferPays(String from, String to, String amount) {
     return '$from pays $to $amount';
   }
@@ -569,9 +550,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyServer => 'Automatically';
-
-  @override
-  String get historyYou => 'You';
 
   @override
   String historyExpenseCreated(String who, String title, String amount) {
@@ -651,9 +629,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dayYesterday => 'yesterday';
-
-  @override
-  String get cleaningYou => 'You';
 
   @override
   String get cleaningPlansTitle => 'Plans';
@@ -1153,8 +1128,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String fixedCostsYouPay(String amount) {
-    return 'You pay $amount a month';
+  String fixedCostsNamePays(String name, String amount) {
+    return '$name pays $amount a month';
   }
 
   @override

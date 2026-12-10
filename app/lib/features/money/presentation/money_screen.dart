@@ -184,7 +184,10 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                   title: Text(l.fixedCostsTitle),
                   subtitle: Text(
                     myFixed > 0
-                        ? l.fixedCostsYouPay(amountText(context, myFixed))
+                        ? l.fixedCostsNamePays(
+                            names.of(flat.meId),
+                            amountText(context, myFixed),
+                          )
                         : o.fixedCosts.isEmpty
                         ? l.fixedCostsNone
                         : l.fixedCostsTogether(
@@ -405,11 +408,7 @@ class _TransferTile extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final t = transfer;
     final amount = amountText(context, t.amountCents);
-    final text = t.fromId == meId
-        ? l.transferYouPay(names.of(t.toId), amount)
-        : t.toId == meId
-        ? l.transferPaysYou(names.of(t.fromId), amount)
-        : l.transferPays(names.of(t.fromId), names.of(t.toId), amount);
+    final text = l.transferPays(names.of(t.fromId), names.of(t.toId), amount);
     return ListTile(
       leading: const Icon(Icons.swap_horiz),
       title: Text(text),
@@ -441,7 +440,7 @@ class _ExpenseTile extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final e = expense;
-    final payer = e.paidBy == meId ? l.memberYou : names.of(e.paidBy);
+    final payer = names.of(e.paidBy);
     final myShare = e.shares
         .where((s) => s.memberId == meId)
         .map((s) => s.shareCents)

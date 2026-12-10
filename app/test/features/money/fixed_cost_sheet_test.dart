@@ -286,7 +286,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('750.00 to you\ngets 30.00 from the others'),
+      find.text('750.00 to Anna\ngets 30.00 from the others'),
       findsOneWidget,
     );
   });

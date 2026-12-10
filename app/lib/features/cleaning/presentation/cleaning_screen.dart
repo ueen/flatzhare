@@ -750,9 +750,7 @@ class _TaskActionsSheet extends StatelessWidget {
             for (final m in people)
               ListTile(
                 leading: FlatMemberAvatar(id: m.id, name: m.name, size: 32),
-                title: Text(
-                  m.id == meId ? '${m.name} (${l.memberYou})' : m.name,
-                ),
+                title: Text(m.name),
                 onTap: () => pick(_TaskAction.doneBy, m.id),
               ),
           ],
@@ -905,7 +903,7 @@ class _PresenceTile extends StatelessWidget {
       secondary: away
           ? const CircleAvatar(child: Icon(Icons.luggage_outlined, size: 20))
           : FlatMemberAvatar(id: member.id, name: member.name),
-      title: Text(isMe ? '${member.name} (${l.memberYou})' : member.name),
+      title: Text(member.name),
       subtitle: Text(away ? awayLabel(context, member) : l.cleaningPresent),
       // On = in the flat and in the rotation.
       value: !away,
