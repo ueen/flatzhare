@@ -13,8 +13,8 @@
         "friendsofphp/php-cs-fixer": "^3.75",
         "opis/json-schema": "^2.4",
         "phpstan/phpstan": "^2.1",
-        "phpunit/phpunit": "^12.1",
-        "symfony/yaml": "^7.2"
+        "phpunit/phpunit": "^13.5",
+        "symfony/yaml": "^8.2"
     },
     "config": {
         "sort-packages": true
