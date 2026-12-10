@@ -158,7 +158,7 @@ class _DeletionCardState extends ConsumerState<DeletionCard> {
         margin: EdgeInsets.zero,
         color: scheme.errorContainer,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
           child: DefaultTextStyle.merge(
             style: TextStyle(color: scheme.onErrorContainer),
             child: Column(
@@ -185,46 +185,79 @@ class _DeletionCardState extends ConsumerState<DeletionCard> {
                 Text(
                   mine ? l.deletionMineBody(date) : l.deletionTheirsBody(date),
                 ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: _busy
-                      ? const Padding(
-                          padding: EdgeInsets.all(8),
-                          child: SizedBox.square(
-                            dimension: 24,
-                            child: CircularProgressIndicator(strokeWidth: 3),
-                          ),
-                        )
-                      : Wrap(
-                          spacing: 8,
-                          children: [
-                            TextButton(
-                              onPressed: () => _run(session.cancelDeletion),
-                              child: Text(
-                                mine ? l.deletionWithdraw : l.deletionKeep,
-                              ),
-                            ),
-                            if (!mine)
-                              FilledButton(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: scheme.error,
-                                  foregroundColor: scheme.onError,
-                                ),
-                                onPressed: () async {
-                                  if (await confirmPermanent(context)) {
-                                    await _run(session.deleteFlat);
-                                  }
-                                },
-                                child: Text(l.deletionConfirm),
-                              ),
-                          ],
+                const SizedBox(height: 12),
+                if (_busy)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(8),
+                      child: SizedBox.square(
+                        dimension: 24,
+                        child: CircularProgressIndicator(strokeWidth: 3),
+                      ),
+                    ),
+                  )
+                else if (mine)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: _choice(
+                      context,
+                      icon: Icons.undo,
+                      label: l.deletionWithdraw,
+                      onPressed: () => _run(session.cancelDeletion),
+                    ),
+                  )
+                else
+                  // Two equal answers: neither is the "right" one.
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _choice(
+                          context,
+                          icon: Icons.delete_outline,
+                          label: l.deletionConfirm,
+                          onPressed: () async {
+                            if (await confirmPermanent(context)) {
+                              await _run(session.deleteFlat);
+                            }
+                          },
                         ),
-                ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _choice(
+                          context,
+                          icon: Icons.home_outlined,
+                          label: l.deletionKeep,
+                          onPressed: () => _run(session.cancelDeletion),
+                        ),
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: 6),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _choice(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: scheme.onErrorContainer,
+        side: BorderSide(color: scheme.onErrorContainer.withValues(alpha: .5)),
+        minimumSize: const Size(0, 44),
+      ),
+      onPressed: onPressed,
+      icon: Icon(icon, size: 20),
+      label: Text(label, overflow: TextOverflow.ellipsis),
     );
   }
 }

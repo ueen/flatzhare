@@ -662,6 +662,12 @@ abstract class AppLocalizations {
   /// **'Please update Flatzhare to keep using it.'**
   String get errorUpdateRequired;
 
+  /// No description provided for @errorUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Please try again.'**
+  String get errorUnknown;
+
   /// No description provided for @errorServer.
   ///
   /// In en, this message translates to:
@@ -2489,6 +2495,18 @@ abstract class AppLocalizations {
   /// **'This chart can look further back: it shows how much each person did next to their fair share, and who helped out for others. Pool plans have no assignments, but they count here too.'**
   String get cleaningHistoryInfoChart;
 
+  /// No description provided for @flatDeletedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat deleted'**
+  String get flatDeletedTitle;
+
+  /// No description provided for @flatDeletedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The flat and everything in it is gone. You can create a new flat or join another one.'**
+  String get flatDeletedBody;
+
   /// No description provided for @errorFlatDeleted.
   ///
   /// In en, this message translates to:
@@ -2588,7 +2606,7 @@ abstract class AppLocalizations {
   /// No description provided for @deletionKeep.
   ///
   /// In en, this message translates to:
-  /// **'Keep the flat'**
+  /// **'Keep'**
   String get deletionKeep;
 
   /// No description provided for @deletionWithdraw.

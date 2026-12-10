@@ -185,13 +185,22 @@ class SessionController extends AsyncNotifier<FlatState?> {
   /// This device was removed from the flat, or the flat was deleted (a call
   /// came back 401/410, the [cause]): forget it and say why on the welcome
   /// screen.
-  Future<void> expire([Object? cause]) async {
-    await _repo.forget();
-    ref
-        .read(sessionEndProvider.notifier)
-        .set(cause == null ? SessionEnd.removed : SessionEnd.of(cause));
-    state = const AsyncData(null);
-  }
+  Future<void> expire([Object? cause]) =>
+      _end(cause == null ? SessionEnd.removed : SessionEnd.of(cause));
+
+  Future<void>? _ending;
+
+  /// Forgets the flat on this device, once: errors from requests that were
+  /// still running end up here too, and must not change why it ended.
+  Future<void> _end(SessionEnd why) => _ending ??= () async {
+    if (state.value == null) return;
+    try {
+      await _repo.forget();
+    } finally {
+      ref.read(sessionEndProvider.notifier).set(why);
+      state = const AsyncData(null);
+    }
+  }().whenComplete(() => _ending = null);
 
   /// Asks the flatmates to delete the flat (or renews this device's request).
   Future<void> requestDeletion() => _run(() async {
@@ -207,9 +216,7 @@ class SessionController extends AsyncNotifier<FlatState?> {
   /// joined, or to confirm a flatmate's request.
   Future<void> deleteFlat() => _run(() async {
     await _repo.deleteFlat();
-    await _repo.forget();
-    ref.read(sessionEndProvider.notifier).set(SessionEnd.flatDeleted);
-    state = const AsyncData(null);
+    await _end(SessionEnd.flatDeleted);
   });
 
   Future<void> _applyFlat(Flat flat) async {
@@ -256,6 +263,11 @@ class SessionController extends AsyncNotifier<FlatState?> {
         }
       }
       rethrow;
+    } on Object {
+      // The session ended while this ran (e.g. the flat was deleted): the
+      // welcome screen explains that, the half-done action doesn't matter.
+      if (_current == null) return;
+      rethrow;
     }
   }
 }
@@ -272,11 +284,21 @@ enum SessionEnd {
 }
 
 class SessionEndNotifier extends Notifier<SessionEnd?> {
+  DateTime? _endedAt;
+
   @override
   SessionEnd? build() => null;
 
-  // ignore: use_setters_to_change_properties
-  void set(SessionEnd? value) => state = value;
+  void set(SessionEnd? value) {
+    if (value != null) _endedAt = DateTime.now();
+    state = value;
+  }
+
+  /// The session ended a moment ago: errors from the flat's screens that
+  /// arrive now are fallout, not news.
+  bool get justEnded =>
+      _endedAt != null &&
+      DateTime.now().difference(_endedAt!) < const Duration(seconds: 10);
 }
 
 final sessionEndProvider = NotifierProvider<SessionEndNotifier, SessionEnd?>(

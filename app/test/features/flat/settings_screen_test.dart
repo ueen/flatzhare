@@ -201,7 +201,7 @@ void main() {
       members: [member('me', 'Anna'), member('jonas', 'Jonas', joined: false)],
     );
 
-    testWidgets('alone: two confirmations, then gone with a welcome note', (
+    testWidgets('alone: two confirmations, then gone with a confirmation', (
       tester,
     ) async {
       when(() => repo.deleteFlat()).thenAnswer((_) async {});
@@ -217,7 +217,10 @@ void main() {
       await tester.pumpAndSettle();
 
       verify(() => repo.deleteFlat()).called(1);
-      expect(find.text('This flat was deleted.'), findsOne);
+      expect(find.byKey(const ValueKey('flat-deleted')), findsOne);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('flat-deleted')), findsNothing);
       expect(find.text('Create a flat'), findsOne);
     });
 
@@ -287,7 +290,7 @@ void main() {
       ).thenAnswer((_) async => flatState().flat);
       await pumpHome(tester, requested('jonas'));
       expect(find.text('Jonas wants to delete the flat'), findsOne);
-      await tester.tap(find.text('Keep the flat'));
+      await tester.tap(find.text('Keep'));
       await tester.pumpAndSettle();
 
       verify(() => repo.cancelDeletion()).called(1);
@@ -303,7 +306,8 @@ void main() {
       await tester.pumpAndSettle();
 
       verify(() => repo.deleteFlat()).called(1);
-      expect(find.text('This flat was deleted.'), findsOne);
+      expect(find.text('Flat deleted'), findsOne);
+      expect(find.textContaining('Something went wrong'), findsNothing);
     });
 
     testWidgets('my own request: withdraw it', (tester) async {

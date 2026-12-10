@@ -170,6 +170,7 @@
   "errorValidation": "Please check your input.",
   "errorRateLimited": "Too many attempts. Wait a minute and try again.",
   "errorUpdateRequired": "Please update Flatzhare to keep using it.",
+  "errorUnknown": "Something went wrong. Please try again.",
   "errorServer": "Something went wrong on the server.",
   "offlineBanner": "You're offline. This is the last saved state.",
   "awayDialogTitleOther": "How long is {name} away?",
@@ -1131,6 +1132,8 @@
   "cleaningHistoryInfoTie": "On a tie, it goes to whoever did that task longest ago, so every task takes turns.",
   "cleaningHistoryInfoForget": "Anything older than 4 weeks no longer counts. A missed or covered month evens out, then everyone starts fresh.",
   "cleaningHistoryInfoChart": "This chart can look further back: it shows how much each person did next to their fair share, and who helped out for others. Pool plans have no assignments, but they count here too.",
+  "flatDeletedTitle": "Flat deleted",
+  "flatDeletedBody": "The flat and everything in it is gone. You can create a new flat or join another one.",
   "errorFlatDeleted": "This flat was deleted.",
   "deleteFlatAction": "Delete flat",
   "deleteFlatAskAction": "Ask to delete the flat",
@@ -1175,7 +1178,7 @@
       }
     }
   },
-  "deletionKeep": "Keep the flat",
+  "deletionKeep": "Keep",
   "deletionWithdraw": "Withdraw",
   "deletionConfirm": "Delete",
   "deletionSomeone": "A flatmate",

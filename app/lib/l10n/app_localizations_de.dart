@@ -333,6 +333,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Bitte aktualisiere Flatzhare, um es weiter zu nutzen.';
 
   @override
+  String get errorUnknown =>
+      'Etwas ist schiefgelaufen. Bitte versuch es nochmal.';
+
+  @override
   String get errorServer => 'Auf dem Server ist etwas schiefgelaufen.';
 
   @override
@@ -1511,6 +1515,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dieses Diagramm kann weiter zurückschauen: Es zeigt, wie viel jede Person im Vergleich zum fairen Anteil gemacht hat und wer für andere eingesprungen ist. Pool-Pläne verteilen nichts, zählen hier aber auch mit.';
 
   @override
+  String get flatDeletedTitle => 'WG gelöscht';
+
+  @override
+  String get flatDeletedBody =>
+      'Die WG und alles darin ist gelöscht. Du kannst eine neue WG gründen oder einer anderen beitreten.';
+
+  @override
   String get errorFlatDeleted => 'Diese WG wurde gelöscht.';
 
   @override
@@ -1570,7 +1581,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get deletionKeep => 'WG behalten';
+  String get deletionKeep => 'Behalten';
 
   @override
   String get deletionWithdraw => 'Zurückziehen';

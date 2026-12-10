@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/flat/application/session_controller.dart';
 import '../../l10n/app_localizations.dart';
 import '../api/api_exception.dart';
 
@@ -22,12 +24,27 @@ String errorText(AppLocalizations l, Object error) {
     ApiErrorKind.rateLimited => l.errorRateLimited,
     ApiErrorKind.updateRequired => l.errorUpdateRequired,
     ApiErrorKind.server => l.errorServer,
+    ApiErrorKind.unknown => l.errorUnknown,
   };
 }
 
 /// Shows [error] in a small dialog. The app has no toasts: errors are the
 /// only thing worth interrupting for, and success is visible on screen.
+///
+/// When the flat is gone (deleted, or this member was removed) there is no
+/// dialog: the session ends and the welcome screen says what happened.
 void showError(BuildContext context, Object error) {
+  final e = ApiException.from(error);
+  if (e.kind == ApiErrorKind.unknown) {
+    debugPrint('Unexpected error: $error');
+  }
+  final container = ProviderScope.containerOf(context, listen: false);
+  if (e.kind == ApiErrorKind.unauthorized) {
+    unawaited(container.read(sessionControllerProvider.notifier).expire(e));
+    return;
+  }
+  // Whatever broke while the session was ending is no longer worth a word.
+  if (container.read(sessionEndProvider.notifier).justEnded) return;
   final l = AppLocalizations.of(context);
   unawaited(
     showDialog<void>(

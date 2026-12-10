@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,13 +9,54 @@ import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
 
-class WelcomeScreen extends ConsumerWidget {
+class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
+  var _confirming = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _confirmDeleted());
+  }
+
+  /// The flat was deleted: say so once, then this is the plain landing page.
+  Future<void> _confirmDeleted() async {
+    if (!mounted || _confirming) return;
+    if (ref.read(sessionEndProvider) != SessionEnd.flatDeleted) return;
+    _confirming = true;
+    final l = AppLocalizations.of(context);
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const ValueKey('flat-deleted'),
+        icon: const Icon(Icons.delete_outline),
+        title: Text(l.flatDeletedTitle),
+        content: Text(l.flatDeletedBody, textAlign: TextAlign.center),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l.ok),
+          ),
+        ],
+      ),
+    );
+    _confirming = false;
+    if (mounted) ref.read(sessionEndProvider.notifier).set(null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    ref.listen(sessionEndProvider, (_, next) {
+      if (next == SessionEnd.flatDeleted) unawaited(_confirmDeleted());
+    });
     final ended = ref.watch(sessionEndProvider);
     return Scaffold(
       body: SafeArea(
@@ -23,22 +66,14 @@ class WelcomeScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (ended != null)
+                if (ended == SessionEnd.removed)
                   Card(
                     key: const ValueKey('session-ended'),
                     margin: EdgeInsets.zero,
                     color: theme.colorScheme.secondaryContainer,
                     child: ListTile(
-                      leading: Icon(
-                        ended == SessionEnd.flatDeleted
-                            ? Icons.delete_outline
-                            : Icons.person_off_outlined,
-                      ),
-                      title: Text(
-                        ended == SessionEnd.flatDeleted
-                            ? l.errorFlatDeleted
-                            : l.errorUnauthorized,
-                      ),
+                      leading: const Icon(Icons.person_off_outlined),
+                      title: Text(l.errorUnauthorized),
                       trailing: IconButton(
                         tooltip: l.ok,
                         icon: const Icon(Icons.close),

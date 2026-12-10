@@ -332,6 +332,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorUpdateRequired => 'Please update Flatzhare to keep using it.';
 
   @override
+  String get errorUnknown => 'Something went wrong. Please try again.';
+
+  @override
   String get errorServer => 'Something went wrong on the server.';
 
   @override
@@ -1502,6 +1505,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'This chart can look further back: it shows how much each person did next to their fair share, and who helped out for others. Pool plans have no assignments, but they count here too.';
 
   @override
+  String get flatDeletedTitle => 'Flat deleted';
+
+  @override
+  String get flatDeletedBody =>
+      'The flat and everything in it is gone. You can create a new flat or join another one.';
+
+  @override
   String get errorFlatDeleted => 'This flat was deleted.';
 
   @override
@@ -1561,7 +1571,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deletionKeep => 'Keep the flat';
+  String get deletionKeep => 'Keep';
 
   @override
   String get deletionWithdraw => 'Withdraw';

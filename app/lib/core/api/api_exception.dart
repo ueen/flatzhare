@@ -10,6 +10,9 @@ enum ApiErrorKind {
   rateLimited,
   updateRequired,
   server,
+
+  /// Not from the API at all: a bug or a platform error in the app.
+  unknown,
 }
 
 class ApiException implements Exception {
@@ -25,7 +28,7 @@ class ApiException implements Exception {
   factory ApiException.from(Object error) {
     if (error is ApiException) return error;
     if (error is! DioException) {
-      return ApiException(ApiErrorKind.server, message: error.toString());
+      return ApiException(ApiErrorKind.unknown, message: error.toString());
     }
     final response = error.response;
     if (response == null) {

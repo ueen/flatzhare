@@ -60,6 +60,6 @@ void main() {
   test('passes ApiException through and wraps anything else', () {
     const original = ApiException(ApiErrorKind.conflict);
     expect(ApiException.from(original), same(original));
-    expect(ApiException.from(StateError('x')).kind, ApiErrorKind.server);
+    expect(ApiException.from(StateError('x')).kind, ApiErrorKind.unknown);
   });
 }
