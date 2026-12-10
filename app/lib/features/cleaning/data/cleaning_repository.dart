@@ -99,6 +99,14 @@ class CleaningRepository {
     ),
   );
 
+  /// Starts everyone's count again at zero; earlier strokes stop counting.
+  Future<void> resetTally(Tally tally) => _change(
+    () => _api.cleaning.resetTally(
+      tallyId: tally.id,
+      ifMatch: '${tally.version}',
+    ),
+  );
+
   /// Adds a stroke for [memberId] (me when null).
   Future<void> addMark(Tally tally, {String? memberId}) => _change(
     () => _api.cleaning.addTallyMark(
@@ -107,7 +115,7 @@ class CleaningRepository {
     ),
   );
 
-  /// Takes back the latest stroke of [memberId] (me when null) this period.
+  /// Takes back the latest stroke of [memberId] (me when null) that counts.
   Future<void> removeMark(Tally tally, {String? memberId}) => _change(
     () => _api.cleaning.removeTallyMark(
       tallyId: tally.id,

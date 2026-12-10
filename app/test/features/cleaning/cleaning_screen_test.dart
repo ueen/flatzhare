@@ -594,6 +594,70 @@ void main() {
               as TallyRequest;
       expect(body.name, 'Dishes');
       expect(body.period, TallyPeriod.month);
+      expect(body.rolling, isTrue, reason: 'rolling is the default');
+    });
+
+    testWidgets('a rolling tally says so; the sheet can turn it off', (
+      tester,
+    ) async {
+      final dishes = tally(
+        't',
+        'Dishes',
+        rolling: true,
+        periodStart: '2026-11-24',
+        previous: const {'jonas': 1},
+      );
+      when(
+        () => cleaningRepo.saveTally(any(), any()),
+      ).thenAnswer((_) async => dishes);
+
+      await openCleaning(tester, overview: cleaningOverview(tallies: [dishes]));
+      expect(find.textContaining('Last 7 days, since'), findsOneWidget);
+      expect(find.text('Before that Jonas 1'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Edit'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rolling'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      final body =
+          verify(
+                () => cleaningRepo.saveTally(dishes, captureAny()),
+              ).captured.single
+              as TallyRequest;
+      expect(body.rolling, isFalse);
+    });
+
+    testWidgets('reset to zero asks first', (tester) async {
+      final dishes = tally('t', 'Dishes', counts: const {'me': 2});
+      when(() => cleaningRepo.resetTally(dishes)).thenAnswer((_) async {});
+
+      await openCleaning(tester, overview: cleaningOverview(tallies: [dishes]));
+      await tester.tap(find.byTooltip('Edit'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Reset to zero'));
+      await tester.tap(find.text('Reset to zero'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reset “Dishes” to zero?'), findsOneWidget);
+      verifyNever(() => cleaningRepo.resetTally(any()));
+
+      await tester.tap(find.widgetWithText(TextButton, 'Reset to zero'));
+      await tester.pumpAndSettle();
+      verify(() => cleaningRepo.resetTally(dishes)).called(1);
+      expect(find.byType(TallySheet), findsNothing);
+    });
+
+    testWidgets('after a reset the card counts from that day', (tester) async {
+      final dishes = tally(
+        't',
+        'Dishes',
+        rolling: true,
+        periodStart: '2026-11-26',
+        resetOn: '2026-11-26',
+      );
+      await openCleaning(tester, overview: cleaningOverview(tallies: [dishes]));
+      expect(find.textContaining('Since the reset on'), findsOneWidget);
     });
   });
 }

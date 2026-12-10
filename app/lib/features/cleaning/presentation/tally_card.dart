@@ -10,7 +10,8 @@ import '../data/cleaning_repository.dart';
 import 'cleaning_format.dart';
 
 /// One tally list (Strichliste): a stroke per person each time they do it,
-/// counted per week or month, then it starts again at zero.
+/// counted over the last 7 days or 4 weeks (rolling), or per calendar week or
+/// month.
 class TallyCard extends StatelessWidget {
   const TallyCard({
     super.key,
@@ -49,6 +50,17 @@ class TallyCard extends StatelessWidget {
     ];
     final top = counts.values.fold(0, math.max);
     final week = tally.period == TallyPeriod.week;
+    final start = dateShort(context, today, tally.periodStart);
+    final String span;
+    if (tally.resetOn != null && tally.resetOn == tally.periodStart) {
+      span = l.tallySinceReset(start);
+    } else if (tally.rolling) {
+      span = week ? l.tallyRollingWeek(start) : l.tallyRollingMonth(start);
+    } else {
+      span = week
+          ? l.tallyThisWeek(start, dateShort(context, today, tally.periodEnd))
+          : l.tallyThisMonth(dateShort(context, today, tally.periodEnd));
+    }
     final previous = [...tally.previousCounts]
       ..sort((a, b) => b.count.compareTo(a.count));
 
@@ -70,14 +82,7 @@ class TallyCard extends StatelessWidget {
                       children: [
                         Text(tally.name, style: theme.textTheme.titleMedium),
                         Text(
-                          week
-                              ? l.tallyThisWeek(
-                                  dateShort(context, today, tally.periodStart),
-                                  dateShort(context, today, tally.periodEnd),
-                                )
-                              : l.tallyThisMonth(
-                                  dateShort(context, today, tally.periodEnd),
-                                ),
+                          span,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.outline,
                           ),
@@ -111,7 +116,11 @@ class TallyCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
-                  (week ? l.tallyLastWeek : l.tallyLastMonth)(
+                  (tally.rolling
+                      ? l.tallyBefore
+                      : week
+                      ? l.tallyLastWeek
+                      : l.tallyLastMonth)(
                     previous
                         .map((c) => '${names.of(c.memberId)} ${c.count}')
                         .join(', '),
@@ -290,6 +299,7 @@ class _TallySheetState extends ConsumerState<TallySheet> {
   late TallyPeriod _period = widget.tally?.period == TallyPeriod.month
       ? TallyPeriod.month
       : TallyPeriod.week;
+  late bool _rolling = widget.tally?.rolling ?? true;
   bool _tried = false;
   bool _busy = false;
   Object? _error;
@@ -308,7 +318,11 @@ class _TallySheetState extends ConsumerState<TallySheet> {
           .read(cleaningRepositoryProvider)
           .saveTally(
             widget.tally,
-            TallyRequest(name: _name.text.trim(), period: _period),
+            TallyRequest(
+              name: _name.text.trim(),
+              period: _period,
+              rolling: _rolling,
+            ),
           ),
     );
   }
@@ -325,6 +339,19 @@ class _TallySheetState extends ConsumerState<TallySheet> {
     );
     if (!ok || !mounted) return;
     await _run(() => ref.read(cleaningRepositoryProvider).deleteTally(tally));
+  }
+
+  Future<void> _reset() async {
+    final tally = widget.tally!;
+    final l = AppLocalizations.of(context);
+    final ok = await confirm(
+      context,
+      title: l.tallyResetTitle(tally.name),
+      body: l.tallyResetBody,
+      action: l.tallyReset,
+    );
+    if (!ok || !mounted) return;
+    await _run(() => ref.read(cleaningRepositoryProvider).resetTally(tally));
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -407,6 +434,27 @@ class _TallySheetState extends ConsumerState<TallySheet> {
               selected: {_period},
               onSelectionChanged: (s) => setState(() => _period = s.first),
             ),
+            const SizedBox(height: 4),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.tallyRolling),
+              subtitle: Text(switch ((_period, _rolling)) {
+                (TallyPeriod.week, true) => l.tallyRollingHintWeek,
+                (TallyPeriod.week, false) => l.tallyCalendarHintWeek,
+                (_, true) => l.tallyRollingHintMonth,
+                (_, false) => l.tallyCalendarHintMonth,
+              }),
+              value: _rolling,
+              onChanged: (v) => setState(() => _rolling = v),
+            ),
+            if (widget.tally != null) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _reset,
+                icon: const Icon(Icons.restart_alt),
+                label: Text(l.tallyReset),
+              ),
+            ],
             if (error != null) ...[
               const SizedBox(height: 12),
               Text(

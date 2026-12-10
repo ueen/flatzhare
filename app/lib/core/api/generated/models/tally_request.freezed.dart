@@ -15,7 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$TallyRequest {
 
- String get name; TallyPeriod get period;
+ String get name; TallyPeriod get period;/// Default true when created; on update, unchanged when left out.
+ bool? get rolling;
 /// Create a copy of TallyRequest
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +29,16 @@ $TallyRequestCopyWith<TallyRequest> get copyWith => _$TallyRequestCopyWithImpl<T
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TallyRequest&&(identical(other.name, name) || other.name == name)&&(identical(other.period, period) || other.period == period));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TallyRequest&&(identical(other.name, name) || other.name == name)&&(identical(other.period, period) || other.period == period)&&(identical(other.rolling, rolling) || other.rolling == rolling));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,name,period);
+int get hashCode => Object.hash(runtimeType,name,period,rolling);
 
 @override
 String toString() {
-  return 'TallyRequest(name: $name, period: $period)';
+  return 'TallyRequest(name: $name, period: $period, rolling: $rolling)';
 }
 
 
@@ -48,7 +49,7 @@ abstract mixin class $TallyRequestCopyWith<$Res>  {
   factory $TallyRequestCopyWith(TallyRequest value, $Res Function(TallyRequest) _then) = _$TallyRequestCopyWithImpl;
 @useResult
 $Res call({
- String name, TallyPeriod period
+ String name, TallyPeriod period, bool? rolling
 });
 
 
@@ -65,11 +66,12 @@ class _$TallyRequestCopyWithImpl<$Res>
 
 /// Create a copy of TallyRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? period = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? period = null,Object? rolling = freezed,}) {
   return _then(_self.copyWith(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,period: null == period ? _self.period : period // ignore: cast_nullable_to_non_nullable
-as TallyPeriod,
+as TallyPeriod,rolling: freezed == rolling ? _self.rolling : rolling // ignore: cast_nullable_to_non_nullable
+as bool?,
   ));
 }
 
@@ -154,10 +156,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  TallyPeriod period)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  TallyPeriod period,  bool? rolling)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _TallyRequest() when $default != null:
-return $default(_that.name,_that.period);case _:
+return $default(_that.name,_that.period,_that.rolling);case _:
   return orElse();
 
 }
@@ -175,10 +177,10 @@ return $default(_that.name,_that.period);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  TallyPeriod period)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  TallyPeriod period,  bool? rolling)  $default,) {final _that = this;
 switch (_that) {
 case _TallyRequest():
-return $default(_that.name,_that.period);case _:
+return $default(_that.name,_that.period,_that.rolling);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -195,10 +197,10 @@ return $default(_that.name,_that.period);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  TallyPeriod period)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  TallyPeriod period,  bool? rolling)?  $default,) {final _that = this;
 switch (_that) {
 case _TallyRequest() when $default != null:
-return $default(_that.name,_that.period);case _:
+return $default(_that.name,_that.period,_that.rolling);case _:
   return null;
 
 }
@@ -210,11 +212,13 @@ return $default(_that.name,_that.period);case _:
 @JsonSerializable()
 
 class _TallyRequest implements TallyRequest {
-  const _TallyRequest({required this.name, required this.period});
+  const _TallyRequest({required this.name, required this.period, this.rolling});
   factory _TallyRequest.fromJson(Map<String, dynamic> json) => _$TallyRequestFromJson(json);
 
 @override final  String name;
 @override final  TallyPeriod period;
+/// Default true when created; on update, unchanged when left out.
+@override final  bool? rolling;
 
 /// Create a copy of TallyRequest
 /// with the given fields replaced by the non-null parameter values.
@@ -229,16 +233,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _TallyRequest&&(identical(other.name, name) || other.name == name)&&(identical(other.period, period) || other.period == period));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _TallyRequest&&(identical(other.name, name) || other.name == name)&&(identical(other.period, period) || other.period == period)&&(identical(other.rolling, rolling) || other.rolling == rolling));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,name,period);
+int get hashCode => Object.hash(runtimeType,name,period,rolling);
 
 @override
 String toString() {
-  return 'TallyRequest(name: $name, period: $period)';
+  return 'TallyRequest(name: $name, period: $period, rolling: $rolling)';
 }
 
 
@@ -249,7 +253,7 @@ abstract mixin class _$TallyRequestCopyWith<$Res> implements $TallyRequestCopyWi
   factory _$TallyRequestCopyWith(_TallyRequest value, $Res Function(_TallyRequest) _then) = __$TallyRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String name, TallyPeriod period
+ String name, TallyPeriod period, bool? rolling
 });
 
 
@@ -266,11 +270,12 @@ class __$TallyRequestCopyWithImpl<$Res>
 
 /// Create a copy of TallyRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? period = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? period = null,Object? rolling = freezed,}) {
   return _then(_TallyRequest(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,period: null == period ? _self.period : period // ignore: cast_nullable_to_non_nullable
-as TallyPeriod,
+as TallyPeriod,rolling: freezed == rolling ? _self.rolling : rolling // ignore: cast_nullable_to_non_nullable
+as bool?,
   ));
 }
 

@@ -4,7 +4,7 @@
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-/// When the counts start again from zero.
+/// The stretch counted: a week (rolling: the last 7 days) or a month (rolling: the last 4 weeks from Monday).
 @JsonEnum()
 enum TallyPeriod {
   @JsonValue('week')

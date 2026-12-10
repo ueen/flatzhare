@@ -529,7 +529,14 @@
   "cleaningTakeOverHint": "{me} did it instead of {assignee}",
   "@cleaningTakeOverHint": {
     "description": "Under Take over in the task menu: taking over marks the task done by this member.",
-    "placeholders": {"me": {"type": "String"}, "assignee": {"type": "String"}}
+    "placeholders": {
+      "me": {
+        "type": "String"
+      },
+      "assignee": {
+        "type": "String"
+      }
+    }
   },
   "cleaningUndoDone": "Undo “done”",
   "cleaningNeverDone": "Not done yet",
@@ -642,7 +649,7 @@
   "cleaningTaskRemovedOnSave": "Will be removed when you save",
   "tallyTitle": "Tally",
   "tallyEmpty": "No tally yet",
-  "tallyHelp": "Add a mark each time someone does a small chore, like emptying the dishwasher. The count starts again every week or month.",
+  "tallyHelp": "Add a mark each time someone does a small chore, like emptying the dishwasher, and see who did it how often lately.",
   "tallyNew": "New tally",
   "tallyEdit": "Edit tally",
   "tallyName": "What is counted",
@@ -703,6 +710,53 @@
       }
     }
   },
+  "tallyRolling": "Rolling",
+  "tallyRollingHintWeek": "Always the last 7 days: each day, the same weekday a week ago drops out.",
+  "tallyRollingHintMonth": "Always the last 4 weeks: each Monday, the week a month ago drops out.",
+  "tallyCalendarHintWeek": "Starts again at zero every Monday.",
+  "tallyCalendarHintMonth": "Starts again at zero on the 1st of every month.",
+  "tallyRollingWeek": "Last 7 days, since {start}",
+  "@tallyRollingWeek": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      }
+    }
+  },
+  "tallyRollingMonth": "Last 4 weeks, since {start}",
+  "@tallyRollingMonth": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      }
+    }
+  },
+  "tallySinceReset": "Since the reset on {start}",
+  "@tallySinceReset": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      }
+    }
+  },
+  "tallyBefore": "Before that {list}",
+  "@tallyBefore": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "tallyReset": "Reset to zero",
+  "tallyResetTitle": "Reset “{name}” to zero?",
+  "@tallyResetTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tallyResetBody": "Everyone starts again at zero now. Earlier marks no longer count.",
   "todoAge": "{days, plural, =0{today} =1{yesterday} other{{days} days ago}}",
   "@todoAge": {
     "description": "How long ago a to-do was added",

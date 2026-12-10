@@ -14,6 +14,9 @@ abstract class TallyRequest with _$TallyRequest {
   const factory TallyRequest({
     required String name,
     required TallyPeriod period,
+
+    /// Default true when created; on update, unchanged when left out.
+    bool? rolling,
   }) = _TallyRequest;
 
   factory TallyRequest.fromJson(Map<String, Object?> json) =>

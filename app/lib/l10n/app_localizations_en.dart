@@ -857,7 +857,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tallyHelp =>
-      'Add a mark each time someone does a small chore, like emptying the dishwasher. The count starts again every week or month.';
+      'Add a mark each time someone does a small chore, like emptying the dishwasher, and see who did it how often lately.';
 
   @override
   String get tallyNew => 'New tally';
@@ -915,6 +915,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String tallyAddFor(String name) {
     return '+1 for $name';
   }
+
+  @override
+  String get tallyRolling => 'Rolling';
+
+  @override
+  String get tallyRollingHintWeek =>
+      'Always the last 7 days: each day, the same weekday a week ago drops out.';
+
+  @override
+  String get tallyRollingHintMonth =>
+      'Always the last 4 weeks: each Monday, the week a month ago drops out.';
+
+  @override
+  String get tallyCalendarHintWeek => 'Starts again at zero every Monday.';
+
+  @override
+  String get tallyCalendarHintMonth =>
+      'Starts again at zero on the 1st of every month.';
+
+  @override
+  String tallyRollingWeek(String start) {
+    return 'Last 7 days, since $start';
+  }
+
+  @override
+  String tallyRollingMonth(String start) {
+    return 'Last 4 weeks, since $start';
+  }
+
+  @override
+  String tallySinceReset(String start) {
+    return 'Since the reset on $start';
+  }
+
+  @override
+  String tallyBefore(String list) {
+    return 'Before that $list';
+  }
+
+  @override
+  String get tallyReset => 'Reset to zero';
+
+  @override
+  String tallyResetTitle(String name) {
+    return 'Reset “$name” to zero?';
+  }
+
+  @override
+  String get tallyResetBody =>
+      'Everyone starts again at zero now. Earlier marks no longer count.';
 
   @override
   String todoAge(int days) {

@@ -1141,7 +1141,8 @@ paths:
       summary: Add a tally list (Strichliste)
       description: |
         A tally counts how often each person did a small recurring chore (e.g. emptying the
-        dishwasher). Counts start from zero every week (Monday) or every month. At most 20 per flat.
+        dishwasher). Rolling (the default) counts the last 7 days, or the last 4 weeks from Monday;
+        otherwise counts start from zero every week (Monday) or every month. At most 20 per flat.
       requestBody:
         required: true
         content:
@@ -1166,7 +1167,8 @@ paths:
     put:
       tags: [cleaning]
       operationId: updateTally
-      summary: Rename a tally or change its period
+      summary: Rename a tally or change how it counts
+      description: Without `rolling` the tally keeps its current setting (apps up to 0.7).
       parameters:
         - $ref: '#/components/parameters/TallyId'
         - $ref: '#/components/parameters/IfMatch'
@@ -1212,6 +1214,33 @@ paths:
         '426':
           $ref: '#/components/responses/UpdateRequired'
 
+  /cleaning/tallies/{tallyId}/reset:
+    post:
+      tags: [cleaning]
+      operationId: resetTally
+      summary: Start the counts again at zero
+      description: >-
+        Strokes made before now no longer count, neither now nor as the period before.
+        They are kept, not deleted.
+      parameters:
+        - $ref: '#/components/parameters/TallyId'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: The tally after the reset.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tally'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
   /cleaning/tallies/{tallyId}/marks:
     post:
       tags: [cleaning]
@@ -1247,8 +1276,8 @@ paths:
       operationId: removeTallyMark
       summary: Take a stroke back
       description: >-
-        Takes back the latest stroke of `member_id` (default the caller) in the current
-        period. 404 when they have none.
+        Takes back the latest stroke of `member_id` (default the caller) that counts now.
+        404 when they have none.
       parameters:
         - $ref: '#/components/parameters/TallyId'
       requestBody:
@@ -2664,7 +2693,9 @@ components:
 
     TallyPeriod:
       type: string
-      description: When the counts start again from zero.
+      description: >-
+        The stretch counted: a week (rolling: the last 7 days) or a month (rolling: the last
+        4 weeks from Monday).
       enum: [week, month]
 
     TallyCount:
@@ -2678,7 +2709,7 @@ components:
 
     Tally:
       type: object
-      required: [id, name, period, period_start, period_end, counts, previous_counts, created_at, updated_at, version]
+      required: [id, name, period, rolling, period_start, period_end, counts, previous_counts, created_at, updated_at, version]
       properties:
         id:
           type: string
@@ -2686,20 +2717,31 @@ components:
           type: string
         period:
           $ref: '#/components/schemas/TallyPeriod'
+        rolling:
+          type: boolean
+          description: >-
+            True: a window that moves on every day (week: the same weekday a week ago drops
+            out) or every Monday (month: the week a month ago drops out). False: calendar weeks
+            or months that start again at zero.
         period_start:
           $ref: '#/components/schemas/Date'
         period_end:
           $ref: '#/components/schemas/Date'
         counts:
           type: array
-          description: This period; every current member (also with 0), plus people who left but have strokes.
+          description: >-
+            From `period_start` to `period_end` (a later `period_start` than the window when
+            it was reset since); every current member (also with 0), plus people who left but
+            have strokes.
           items:
             $ref: '#/components/schemas/TallyCount'
         previous_counts:
           type: array
-          description: The period before, for "last week" / "last month"; only people with strokes.
+          description: The same stretch just before, for "last week" / "last month"; only people with strokes.
           items:
             $ref: '#/components/schemas/TallyCount'
+        reset_on:
+          $ref: '#/components/schemas/NullableDate'
         created_at:
           type: string
           format: date-time
@@ -2719,6 +2761,9 @@ components:
           maxLength: 60
         period:
           $ref: '#/components/schemas/TallyPeriod'
+        rolling:
+          type: boolean
+          description: Default true when created; on update, unchanged when left out.
 
     TallyMarkRequest:
       type: object

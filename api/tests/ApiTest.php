@@ -1848,10 +1848,12 @@ final class ApiTest extends TestCase
     {
         [$anna, $a, $b, $c] = self::flatOfThree();
         $token = $anna['token'];
-        $res = self::call('POST', '/v1/cleaning/tallies', ['name' => 'Dishwasher', 'period' => 'week'], $token);
+        $res = self::call('POST', '/v1/cleaning/tallies', ['name' => 'Dishwasher', 'period' => 'week', 'rolling' => false], $token);
         self::assertMatches('Tally', $res, 201);
         self::assertIsArray($res['body']);
         $tally = $res['body'];
+        self::assertFalse($tally['rolling']);
+        self::assertNull($tally['reset_on']);
         self::assertSame(date('Y-m-d', strtotime('monday this week')), $tally['period_start']);
         self::assertSame([[$a, 0], [$b, 0], [$c, 0]], array_map(static fn(array $x): array => [$x['member_id'], $x['count']], $tally['counts']));
         self::assertSame([], $tally['previous_counts']);
@@ -1893,6 +1895,8 @@ final class ApiTest extends TestCase
         self::assertMatches('Tally', $res, 200);
         self::assertIsArray($res['body']);
         self::assertSame(['Dishes', 'month', date('Y-m-01')], [$res['body']['name'], $res['body']['period'], $res['body']['period_start']]);
+        // Left out, rolling stays as it was (older apps).
+        self::assertFalse($res['body']['rolling']);
         self::assertError(self::call('PUT', '/v1/cleaning/tallies/' . $tally['id'], ['name' => 'X', 'period' => 'week'], $token, ['If-Match' => (string) $tally['version']]), 409, 'conflict');
 
         foreach ([['name' => '', 'period' => 'week'], ['name' => 'X', 'period' => 'day'], ['name' => 'X']] as $body) {
@@ -1903,6 +1907,52 @@ final class ApiTest extends TestCase
 
         self::assertSame(204, self::call('DELETE', '/v1/cleaning/tallies/' . $tally['id'], null, $token)['status']);
         self::assertSame([], self::cleaning($token)['tallies']);
+    }
+
+    public function testRollingTallies(): void
+    {
+        [$anna, $a, $b] = self::flatOfThree();
+        $token = $anna['token'];
+        $res = self::call('POST', '/v1/cleaning/tallies', ['name' => 'Dishwasher', 'period' => 'week'], $token);
+        self::assertMatches('Tally', $res, 201);
+        self::assertIsArray($res['body']);
+        $tally = $res['body'];
+        // Rolling by default: the last 7 days, today included.
+        self::assertTrue($tally['rolling']);
+        self::assertSame([date('Y-m-d', strtotime('-6 days')), date('Y-m-d')], [$tally['period_start'], $tally['period_end']]);
+
+        $url = '/v1/cleaning/tallies/' . $tally['id'];
+        foreach ([[$a, '-6 days'], [$a, '-7 days'], [$b, '-13 days'], [$b, '-14 days']] as [$member, $when]) {
+            self::call('POST', $url . '/marks', ['member_id' => $member], $token);
+            self::pdo()->prepare('UPDATE tally_marks SET done_on = ? WHERE id = (SELECT id FROM (SELECT id FROM tally_marks ORDER BY id DESC LIMIT 1) AS t)')
+                ->execute([date('Y-m-d', strtotime($when))]);
+        }
+        $listed = self::cleaning($token)['tallies'][0];
+        // A week ago today has dropped out; the 7 days before count as "last week".
+        self::assertSame([1, 0, 0], array_column($listed['counts'], 'count'));
+        self::assertSame([['member_id' => $a, 'count' => 1], ['member_id' => $b, 'count' => 1]], $listed['previous_counts']);
+
+        // Monthly: this week and the 3 before, from Monday.
+        $res = self::call('PUT', $url, ['name' => 'Dishwasher', 'period' => 'month', 'rolling' => true], $token, ['If-Match' => (string) $tally['version']]);
+        self::assertMatches('Tally', $res, 200);
+        self::assertIsArray($res['body']);
+        $monday = date('Y-m-d', strtotime('monday this week'));
+        self::assertSame((new \DateTimeImmutable($monday))->modify('-21 days')->format('Y-m-d'), $res['body']['period_start']);
+        self::assertSame([2, 2, 0], array_column($res['body']['counts'], 'count'));
+        $version = (string) $res['body']['version'];
+
+        // Reset by hand: nothing counts from before, also not as the period before.
+        self::assertError(self::call('POST', $url . '/reset', null, $token, ['If-Match' => '1']), 409, 'conflict');
+        $res = self::call('POST', $url . '/reset', null, $token, ['If-Match' => $version]);
+        self::assertMatches('Tally', $res, 200);
+        self::assertIsArray($res['body']);
+        self::assertSame([date('Y-m-d'), date('Y-m-d')], [$res['body']['reset_on'], $res['body']['period_start']]);
+        self::assertSame([0, 0, 0], array_column($res['body']['counts'], 'count'));
+        self::assertSame([], $res['body']['previous_counts']);
+        self::assertError(self::call('POST', $url . '/marks/remove', ['member_id' => $a], $token), 404, 'not_found');
+        $res = self::call('POST', $url . '/marks', null, $token);
+        self::assertIsArray($res['body']);
+        self::assertSame([1, 0, 0], array_column($res['body']['tally']['counts'], 'count'));
     }
 
     public function testCleaningChangesScope(): void

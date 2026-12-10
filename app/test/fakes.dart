@@ -424,12 +424,17 @@ Tally tally(
   Map<String, int> counts = const {'me': 0, 'jonas': 0},
   Map<String, int> previous = const {},
   TallyPeriod period = TallyPeriod.week,
+  bool rolling = false,
+  String periodStart = '2026-11-23',
+  String? resetOn,
   int version = 1,
 }) => Tally(
   id: id,
   name: name,
   period: period,
-  periodStart: '2026-11-23',
+  rolling: rolling,
+  resetOn: resetOn,
+  periodStart: periodStart,
   periodEnd: '2026-11-29',
   counts: [
     for (final e in counts.entries) TallyCount(memberId: e.key, count: e.value),

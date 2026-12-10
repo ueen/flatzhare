@@ -1496,7 +1496,7 @@ abstract class AppLocalizations {
   /// No description provided for @tallyHelp.
   ///
   /// In en, this message translates to:
-  /// **'Add a mark each time someone does a small chore, like emptying the dishwasher. The count starts again every week or month.'**
+  /// **'Add a mark each time someone does a small chore, like emptying the dishwasher, and see who did it how often lately.'**
   String get tallyHelp;
 
   /// No description provided for @tallyNew.
@@ -1588,6 +1588,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'+1 for {name}'**
   String tallyAddFor(String name);
+
+  /// No description provided for @tallyRolling.
+  ///
+  /// In en, this message translates to:
+  /// **'Rolling'**
+  String get tallyRolling;
+
+  /// No description provided for @tallyRollingHintWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Always the last 7 days: each day, the same weekday a week ago drops out.'**
+  String get tallyRollingHintWeek;
+
+  /// No description provided for @tallyRollingHintMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Always the last 4 weeks: each Monday, the week a month ago drops out.'**
+  String get tallyRollingHintMonth;
+
+  /// No description provided for @tallyCalendarHintWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts again at zero every Monday.'**
+  String get tallyCalendarHintWeek;
+
+  /// No description provided for @tallyCalendarHintMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts again at zero on the 1st of every month.'**
+  String get tallyCalendarHintMonth;
+
+  /// No description provided for @tallyRollingWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days, since {start}'**
+  String tallyRollingWeek(String start);
+
+  /// No description provided for @tallyRollingMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 4 weeks, since {start}'**
+  String tallyRollingMonth(String start);
+
+  /// No description provided for @tallySinceReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Since the reset on {start}'**
+  String tallySinceReset(String start);
+
+  /// No description provided for @tallyBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before that {list}'**
+  String tallyBefore(String list);
+
+  /// No description provided for @tallyReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to zero'**
+  String get tallyReset;
+
+  /// No description provided for @tallyResetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset “{name}” to zero?'**
+  String tallyResetTitle(String name);
+
+  /// No description provided for @tallyResetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone starts again at zero now. Earlier marks no longer count.'**
+  String get tallyResetBody;
 
   /// How long ago a to-do was added
   ///

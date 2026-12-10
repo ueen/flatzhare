@@ -861,7 +861,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get tallyHelp =>
-      'Mach einen Strich, wenn jemand eine kleine Aufgabe erledigt, z. B. die Spülmaschine ausräumen. Gezählt wird pro Woche oder Monat, dann geht\'s wieder bei null los.';
+      'Mach einen Strich, wenn jemand eine kleine Aufgabe erledigt, z. B. die Spülmaschine ausräumen, und sieh, wer sie zuletzt wie oft gemacht hat.';
 
   @override
   String get tallyNew => 'Neue Strichliste';
@@ -919,6 +919,56 @@ class AppLocalizationsDe extends AppLocalizations {
   String tallyAddFor(String name) {
     return '+1 für $name';
   }
+
+  @override
+  String get tallyRolling => 'Fortlaufend';
+
+  @override
+  String get tallyRollingHintWeek =>
+      'Immer die letzten 7 Tage: Jeden Tag fällt derselbe Wochentag von vor einer Woche weg.';
+
+  @override
+  String get tallyRollingHintMonth =>
+      'Immer die letzten 4 Wochen: Jeden Montag fällt die Woche von vor einem Monat weg.';
+
+  @override
+  String get tallyCalendarHintWeek => 'Fängt jeden Montag wieder bei null an.';
+
+  @override
+  String get tallyCalendarHintMonth =>
+      'Fängt jeden Monatsersten wieder bei null an.';
+
+  @override
+  String tallyRollingWeek(String start) {
+    return 'Letzte 7 Tage, seit $start';
+  }
+
+  @override
+  String tallyRollingMonth(String start) {
+    return 'Letzte 4 Wochen, seit $start';
+  }
+
+  @override
+  String tallySinceReset(String start) {
+    return 'Seit dem Zurücksetzen am $start';
+  }
+
+  @override
+  String tallyBefore(String list) {
+    return 'Davor $list';
+  }
+
+  @override
+  String get tallyReset => 'Auf null setzen';
+
+  @override
+  String tallyResetTitle(String name) {
+    return '„$name“ auf null setzen?';
+  }
+
+  @override
+  String get tallyResetBody =>
+      'Alle fangen jetzt wieder bei null an. Frühere Striche zählen nicht mehr.';
 
   @override
   String todoAge(int days) {

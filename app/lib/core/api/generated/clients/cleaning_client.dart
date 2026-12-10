@@ -126,11 +126,14 @@ abstract class CleaningClient {
   /// Add a tally list (Strichliste).
   ///
   /// A tally counts how often each person did a small recurring chore (e.g. emptying the.
-  /// dishwasher). Counts start from zero every week (Monday) or every month. At most 20 per flat.
+  /// dishwasher). Rolling (the default) counts the last 7 days, or the last 4 weeks from Monday;.
+  /// otherwise counts start from zero every week (Monday) or every month. At most 20 per flat.
   @POST('/cleaning/tallies')
   Future<Tally> createTally({@Body() required TallyRequest body});
 
-  /// Rename a tally or change its period.
+  /// Rename a tally or change how it counts.
+  ///
+  /// Without `rolling` the tally keeps its current setting (apps up to 0.7).
   ///
   /// [ifMatch] - The `version` the client last saw. A mismatch answers 409.
   @PUT('/cleaning/tallies/{tallyId}')
@@ -149,6 +152,17 @@ abstract class CleaningClient {
     @Header('If-Match') String? ifMatch,
   });
 
+  /// Start the counts again at zero.
+  ///
+  /// Strokes made before now no longer count, neither now nor as the period before. They are kept, not deleted.
+  ///
+  /// [ifMatch] - The `version` the client last saw. A mismatch answers 409.
+  @POST('/cleaning/tallies/{tallyId}/reset')
+  Future<Tally> resetTally({
+    @Path('tallyId') required String tallyId,
+    @Header('If-Match') String? ifMatch,
+  });
+
   /// Add a stroke.
   ///
   /// Counts one more for `member_id` (default the caller) today.
@@ -160,7 +174,7 @@ abstract class CleaningClient {
 
   /// Take a stroke back.
   ///
-  /// Takes back the latest stroke of `member_id` (default the caller) in the current period. 404 when they have none.
+  /// Takes back the latest stroke of `member_id` (default the caller) that counts now. 404 when they have none.
   @POST('/cleaning/tallies/{tallyId}/marks/remove')
   Future<Tally> removeTallyMark({
     @Path('tallyId') required String tallyId,

@@ -765,6 +765,14 @@ function migrations(Config $config): array
              SELECT token_hash, id, flat_id, claimed_at FROM members
              WHERE claimed_at IS NOT NULL AND removed_at IS NULL',
         ],
+        17 => [
+            // Tallies count a rolling window by default (the last 7 days, or the last 4 weeks),
+            // and can be reset by hand: strokes with an id up to reset_after (a ULID made at the
+            // reset, so the cut is to the millisecond) no longer count.
+            'ALTER TABLE tallies ADD COLUMN rolling SMALLINT NOT NULL DEFAULT 1',
+            'ALTER TABLE tallies ADD COLUMN reset_after VARCHAR(26) NULL',
+            'ALTER TABLE tallies ADD COLUMN reset_on VARCHAR(10) NULL',
+        ],
     ];
 }
 
@@ -4157,7 +4165,30 @@ function undo_cleaning_completion(Ctx $ctx, array $params): Response
 // ---------------------------------------------------------------------------- tallies (Strichliste)
 
 /**
- * The current period of a tally: Monday to Sunday, or the calendar month.
+ * The days a tally counts now and the stretch before it (inclusive dates).
+ *
+ * Calendar: Monday to Sunday, or the calendar month, starting again at zero. Rolling: the last
+ * 7 days (each day the same weekday a week ago drops out), or the last 4 weeks counted from
+ * Monday (each Monday the week a month ago drops out).
+ *
+ * @return array{0: string, 1: string, 2: string, 3: string} start, end, previous start, previous end
+ */
+function tally_window(string $period, bool $rolling, string $today): array
+{
+    if ($rolling) {
+        $start = $period === 'week' ? add_days($today, -6) : add_days(week_monday($today), -21);
+        $length = $period === 'week' ? 7 : 28;
+
+        return [$start, $today, add_days($start, -$length), add_days($start, -1)];
+    }
+    [$start, $end] = tally_period($period, $today);
+    [$prevStart, $prevEnd] = tally_period($period, add_days($start, -1));
+
+    return [$start, $end, $prevStart, $prevEnd];
+}
+
+/**
+ * A calendar period: Monday to Sunday, or the calendar month.
  *
  * @return array{0: string, 1: string}
  */
@@ -4173,16 +4204,33 @@ function tally_period(string $period, string $date): array
     return [$start, day($start)->modify('last day of this month')->format('Y-m-d')];
 }
 
-/** @return array<string, int> member id => strokes from $from to $to */
-function tally_counts(Ctx $ctx, string $tallyId, string $from, string $to): array
+/**
+ * The marks of a tally that count: not taken back, not from before its last reset.
+ *
+ * @param array<string, mixed> $tally
+ * @return array{0: string, 1: list<string>}
+ */
+function tally_marks_where(array $tally, string $from, string $to): array
 {
+    $sql = 'tally_id = ? AND undone_at IS NULL AND done_on >= ? AND done_on <= ?';
+    $args = [as_string($tally['id']), $from, $to];
+    if (($tally['reset_after'] ?? null) !== null) {
+        $sql .= ' AND id > ?';
+        $args[] = as_string($tally['reset_after']);
+    }
+
+    return [$sql, $args];
+}
+
+/**
+ * @param array<string, mixed> $tally
+ * @return array<string, int> member id => strokes from $from to $to
+ */
+function tally_counts(Ctx $ctx, array $tally, string $from, string $to): array
+{
+    [$where, $args] = tally_marks_where($tally, $from, $to);
     $counts = [];
-    foreach (
-        $ctx->db->all(
-            'SELECT member_id, COUNT(*) AS n FROM tally_marks WHERE tally_id = ? AND undone_at IS NULL AND done_on >= ? AND done_on <= ? GROUP BY member_id',
-            [$tallyId, $from, $to],
-        ) as $r
-    ) {
+    foreach ($ctx->db->all("SELECT member_id, COUNT(*) AS n FROM tally_marks WHERE $where GROUP BY member_id", $args) as $r) {
         $counts[as_string($r['member_id'])] = as_int($r['n']);
     }
 
@@ -4197,9 +4245,10 @@ function tally_json(Ctx $ctx, array $row): array
 {
     $id = as_string($row['id']);
     $period = as_string($row['period']);
-    [$start, $end] = tally_period($period, $ctx->today());
-    [$prevStart, $prevEnd] = tally_period($period, add_days($start, -1));
-    $counts = tally_counts($ctx, $id, $start, $end);
+    $rolling = as_int($row['rolling'] ?? 1) === 1;
+    [$start, $end, $prevStart, $prevEnd] = tally_window($period, $rolling, $ctx->today());
+    $resetOn = $row['reset_on'] ?? null;
+    $counts = tally_counts($ctx, $row, $start, $end);
     $list = [];
     foreach ($ctx->db->all('SELECT id, removed_at FROM members WHERE flat_id = ? ORDER BY joined_at, id', [as_string($row['flat_id'])]) as $m) {
         $memberId = as_string($m['id']);
@@ -4208,7 +4257,7 @@ function tally_json(Ctx $ctx, array $row): array
         }
     }
     $previous = [];
-    foreach (tally_counts($ctx, $id, $prevStart, $prevEnd) as $memberId => $n) {
+    foreach (tally_counts($ctx, $row, $prevStart, $prevEnd) as $memberId => $n) {
         $previous[] = ['member_id' => (string) $memberId, 'count' => $n];
     }
 
@@ -4216,10 +4265,13 @@ function tally_json(Ctx $ctx, array $row): array
         'id' => $id,
         'name' => as_string($row['name']),
         'period' => $period,
-        'period_start' => $start,
+        'rolling' => $rolling,
+        // Counting started later than the window when it was reset in it.
+        'period_start' => is_string($resetOn) && $resetOn > $start ? $resetOn : $start,
         'period_end' => $end,
         'counts' => $list,
         'previous_counts' => $previous,
+        'reset_on' => is_string($resetOn) ? $resetOn : null,
         'created_at' => as_string($row['created_at']),
         'updated_at' => as_string($row['updated_at']),
         'version' => as_int($row['version']),
@@ -4243,8 +4295,9 @@ function create_tally(Ctx $ctx): Response
     $body = $ctx->req->json();
     $name = (string) body_name($body, 'name', 60, true);
     $period = body_enum($body, 'period', TALLY_PERIODS);
+    $rolling = body_bool($body, 'rolling', true);
     $id = ulid();
-    $ctx->db->tx(static function () use ($ctx, $flatId, $id, $name, $period): void {
+    $ctx->db->tx(static function () use ($ctx, $flatId, $id, $name, $period, $rolling): void {
         $db = $ctx->db;
         $count = as_int($db->one('SELECT COUNT(*) AS n FROM tallies WHERE flat_id = ? AND deleted_at IS NULL', [$flatId])['n'] ?? 0);
         if ($count >= TALLY_MAX) {
@@ -4252,10 +4305,10 @@ function create_tally(Ctx $ctx): Response
         }
         $now = now_iso();
         $db->run(
-            'INSERT INTO tallies (id, flat_id, name, period, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [$id, $flatId, $name, $period, $ctx->memberId(), $now, $now],
+            'INSERT INTO tallies (id, flat_id, name, period, rolling, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [$id, $flatId, $name, $period, $rolling ? 1 : 0, $ctx->memberId(), $now, $now],
         );
-        audit($db, $flatId, $ctx->memberId(), 'tally.create', 'tally', $id, ['name' => $name, 'period' => $period]);
+        audit($db, $flatId, $ctx->memberId(), 'tally.create', 'tally', $id, ['name' => $name, 'period' => $period, 'rolling' => $rolling]);
         touch($db, $flatId, 'cleaning');
     });
 
@@ -4272,15 +4325,17 @@ function update_tally(Ctx $ctx, array $params): Response
     $body = $ctx->req->json();
     $name = (string) body_name($body, 'name', 60, true);
     $period = body_enum($body, 'period', TALLY_PERIODS);
-    $ctx->db->tx(static function () use ($ctx, $flatId, $row, $id, $name, $period): void {
+    // Older apps don't send it: they keep what the tally has.
+    $rolling = body_bool($body, 'rolling', as_int($row['rolling']) === 1);
+    $ctx->db->tx(static function () use ($ctx, $flatId, $row, $id, $name, $period, $rolling): void {
         $updated = $ctx->db->run(
-            'UPDATE tallies SET name = ?, period = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?',
-            [$name, $period, now_iso(), $id, as_int($row['version'])],
+            'UPDATE tallies SET name = ?, period = ?, rolling = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?',
+            [$name, $period, $rolling ? 1 : 0, now_iso(), $id, as_int($row['version'])],
         );
         if ($updated === 0) {
             throw conflict();
         }
-        audit($ctx->db, $flatId, $ctx->memberId(), 'tally.update', 'tally', $id, ['name' => $name, 'period' => $period]);
+        audit($ctx->db, $flatId, $ctx->memberId(), 'tally.update', 'tally', $id, ['name' => $name, 'period' => $period, 'rolling' => $rolling]);
         touch($ctx->db, $flatId, 'cleaning');
     });
 
@@ -4310,6 +4365,34 @@ function delete_tally(Ctx $ctx, array $params): Response
     return new Response(204);
 }
 
+/**
+ * Starts the counts again at zero for everyone. The strokes stay in the database (and
+ * in the audit trail) but no longer count, also not as the period before.
+ *
+ * @param array<string, string> $params
+ */
+function reset_tally(Ctx $ctx, array $params): Response
+{
+    $flatId = $ctx->flatId();
+    $row = load_tally($ctx, $params['tallyId'] ?? '');
+    $id = as_string($row['id']);
+    check_if_match($ctx->req, $row['version']);
+    $ctx->db->tx(static function () use ($ctx, $flatId, $row, $id): void {
+        $now = now_iso();
+        $updated = $ctx->db->run(
+            'UPDATE tallies SET reset_after = ?, reset_on = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?',
+            [ulid(), $ctx->today(), $now, $id, as_int($row['version'])],
+        );
+        if ($updated === 0) {
+            throw conflict();
+        }
+        audit($ctx->db, $flatId, $ctx->memberId(), 'tally.reset', 'tally', $id, ['name' => $row['name']]);
+        touch($ctx->db, $flatId, 'cleaning');
+    });
+
+    return new Response(200, tally_json($ctx, load_tally($ctx, $id)));
+}
+
 /** @param array<string, string> $params */
 function add_tally_mark(Ctx $ctx, array $params): Response
 {
@@ -4331,7 +4414,7 @@ function add_tally_mark(Ctx $ctx, array $params): Response
 
 /**
  * Takes back the latest stroke of `member_id` (default the caller) in the
- * current period: the minus button, for a tap too many.
+ * counted window: the minus button, for a tap too many.
  *
  * @param array<string, string> $params
  */
@@ -4340,10 +4423,11 @@ function remove_tally_mark(Ctx $ctx, array $params): Response
     $flatId = $ctx->flatId();
     $row = load_tally($ctx, $params['tallyId'] ?? '');
     $memberId = body_member($ctx, $ctx->req->json(), 'member_id', false) ?? $ctx->memberId();
-    [$start, $end] = tally_period(as_string($row['period']), $ctx->today());
+    [$start, $end] = tally_window(as_string($row['period']), as_int($row['rolling']) === 1, $ctx->today());
+    [$where, $args] = tally_marks_where($row, $start, $end);
     $mark = $ctx->db->one(
-        'SELECT id FROM tally_marks WHERE tally_id = ? AND member_id = ? AND undone_at IS NULL AND done_on >= ? AND done_on <= ? ORDER BY created_at DESC, id DESC LIMIT 1',
-        [$row['id'], $memberId, $start, $end],
+        "SELECT id FROM tally_marks WHERE $where AND member_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
+        [...$args, $memberId],
     );
     if ($mark === null) {
         throw new ApiError(404, 'not_found', 'No stroke to take back this period.');
@@ -4804,6 +4888,7 @@ function routes(): array
         ['DELETE', '#^/v1/cleaning/tallies/(?<tallyId>[0-9A-Za-z]{26})$#', delete_tally(...), true],
         ['POST', '#^/v1/cleaning/tallies/(?<tallyId>[0-9A-Za-z]{26})/marks$#', add_tally_mark(...), true],
         ['POST', '#^/v1/cleaning/tallies/(?<tallyId>[0-9A-Za-z]{26})/marks/remove$#', remove_tally_mark(...), true],
+        ['POST', '#^/v1/cleaning/tallies/(?<tallyId>[0-9A-Za-z]{26})/reset$#', reset_tally(...), true],
         ['PUT', '#^/v1/vault/device$#', put_vault_device(...), true],
         ['GET', '#^/v1/vault/devices$#', list_vault_devices(...), true],
         ['POST', '#^/v1/vault/requests$#', create_vault_request(...), true],
