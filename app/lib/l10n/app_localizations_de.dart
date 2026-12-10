@@ -1336,28 +1336,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get infoCopy => 'Kopieren';
 
   @override
-  String get infoExport => 'Exportieren';
-
-  @override
-  String get infoExportTitle => 'WG-Infos exportieren?';
-
-  @override
-  String get infoExportBody =>
-      'Die Datei ist nicht verschlüsselt: Wer sie hat, kann die Passwörter lesen.';
-
-  @override
-  String get infoImport => 'Importieren';
-
-  @override
-  String get infoImportTitle => 'WG-Infos importieren?';
-
-  @override
   String infoImportSummary(int added, int changed, int removed) {
     return 'Neu: $added Geändert: $changed Entfernt: $removed';
   }
-
-  @override
-  String get infoImportInvalid => 'Das ist keine WG-Infos-Datei von Flatzhare.';
 
   @override
   String get infoImportNothing => 'Nichts Neues in dieser Datei.';
@@ -1792,23 +1773,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get settingsInfo => 'WG-Infos';
-
-  @override
-  String get infoExportAction => 'WG-Infos exportieren';
-
-  @override
-  String get infoExportHint =>
-      'Als Datei, zur Sicherung oder für eine neue WG. Nicht verschlüsselt.';
-
-  @override
-  String get infoImportAction => 'WG-Infos importieren';
-
-  @override
-  String get infoImportHint =>
-      'Aus einer exportierten Datei, zusammengeführt mit den Notizen hier.';
-
-  @override
   String get infoSyncOn =>
       'Gleicht sich von selbst mit den Geräten deiner Mitbewohnenden ab.';
 
@@ -1854,4 +1818,70 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get awayPickDay => 'Tag wählen';
+
+  @override
+  String get settingsBackup => 'Sicherung';
+
+  @override
+  String get backupExportAction => 'Sicherung exportieren';
+
+  @override
+  String get backupExportHint =>
+      'Die ganze WG als Datei: To-dos, Putzplan, Geld und WG-Infos. Nicht verschlüsselt.';
+
+  @override
+  String get backupExportTitle => 'Sicherung exportieren?';
+
+  @override
+  String get backupExportBody =>
+      'Die Datei enthält To-dos, Putzpläne, Strichlisten, Geld und WG-Infos dieser WG. Sie ist nicht verschlüsselt: Wer sie hat, kann die Passwörter in den WG-Infos lesen.';
+
+  @override
+  String get backupExport => 'Exportieren';
+
+  @override
+  String get backupImportAction => 'Sicherung wiederherstellen';
+
+  @override
+  String get backupImportHint =>
+      'Ersetzt To-dos, Putzplan und Geld hier. Auch für den Umzug der WG auf einen anderen Server.';
+
+  @override
+  String get backupImportTitle => 'Diese Sicherung wiederherstellen?';
+
+  @override
+  String backupImportBody(String date) {
+    return 'Sie ersetzt To-dos, Putzpläne, Strichlisten und Geld hier durch die Sicherung vom $date. Mitbewohner werden über den Namen zugeordnet, niemand wird entfernt. Die WG-Infos werden mit den Notizen hier zusammengeführt.';
+  }
+
+  @override
+  String get backupImport => 'Wiederherstellen';
+
+  @override
+  String get backupImportInvalid => 'Das ist keine Sicherung von Flatzhare.';
+
+  @override
+  String get backupInfoTitle => 'WG-Infos importieren?';
+
+  @override
+  String backupRestored(
+    int todos,
+    int plans,
+    int tallies,
+    int expenses,
+    int fixedCosts,
+  ) {
+    return 'Sicherung wiederhergestellt.\n\nTo-dos: $todos\nPutzpläne: $plans\nStrichlisten: $tallies\nAusgaben: $expenses\nFixkosten: $fixedCosts';
+  }
+
+  @override
+  String backupMembersAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Mitbewohner wurden über den Namen hinzugefügt.',
+      one: '1 Mitbewohner wurde über den Namen hinzugefügt.',
+    );
+    return '$_temp0';
+  }
 }

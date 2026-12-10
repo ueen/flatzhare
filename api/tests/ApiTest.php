@@ -2330,4 +2330,139 @@ final class ApiTest extends TestCase
         $count->execute([$jonasDevice]);
         self::assertSame(0, (int) $count->fetchColumn());
     }
+
+    // ------------------------------------------------------------------ backup
+
+    public function testBackupRoundTrip(): void
+    {
+        [$anna, $a, $b, $c] = self::flatOfThree();
+        $token = $anna['token'];
+        self::addTodo($token, 'Milk');
+        $done = self::addTodo($token, 'Done already');
+        self::putTodo($token, $done, ['done' => true]);
+        self::addTodo($token, 'Call landlord', true);
+        $plan = self::addPlan($token, ['name' => 'Weekly', 'mode' => 'rotation', 'tasks' => [
+            ['name' => 'Bathroom', 'interval_days' => 7],
+            ['name' => 'Trash', 'small' => true, 'weekday' => 4],
+        ]]);
+        $bath = self::tasksByName($plan)['Bathroom'];
+        self::call('POST', '/v1/cleaning/tasks/' . $bath['id'] . '/done', null, $token, ['If-Match' => (string) $bath['version']]);
+        $tally = self::call('POST', '/v1/cleaning/tallies', ['name' => 'Dishwasher', 'period' => 'month', 'rolling' => false], $token)['body'];
+        self::call('POST', '/v1/cleaning/tallies/' . $tally['id'] . '/marks', ['member_id' => $b], $token);
+        self::addExpense($token, ['title' => 'Groceries', 'amount_cents' => 10000, 'paid_by' => $a]);
+        self::addExpense($token, ['title' => 'Wine', 'amount_cents' => 3001, 'paid_by' => $b, 'split_between' => [$b, $c], 'spent_on' => '2026-01-15']);
+        self::call('POST', '/v1/settlements', ['from_id' => $c, 'to_id' => $a, 'amount_cents' => 2000], $token);
+        self::call('POST', '/v1/fixed-costs', ['title' => 'Rent', 'amount_cents' => 150000, 'paid_by' => $a], $token);
+        self::call('POST', '/v1/fixed-costs', ['title' => 'Internet', 'amount_cents' => 6000, 'paid_by' => $b, 'split_equally' => true], $token);
+        $rooms = [['member_id' => $a, 'room_m2' => 20], ['member_id' => $b, 'room_m2' => 15.5], ['member_id' => $c, 'room_m2' => 10]];
+        self::putSplit($token, ['split' => ['mode' => 'area', 'equal_share_pct' => 40, 'members' => $rooms], 'buffer_cents' => 500], 0);
+        // Cleo leaves; her expense and settlement keep her in the backup as a former member.
+        self::assertSame(204, self::call('DELETE', '/v1/members/' . $c, null, $token)['status']);
+        $before = self::money($token);
+
+        $res = self::call('GET', '/v1/flat/backup', null, $token);
+        self::assertMatches('FlatBackup', $res, 200);
+        $backup = $res['body'];
+        self::assertSame(['flatzhare-backup', 1], [$backup['format'], $backup['version']]);
+        self::assertSame([['Anna', false], ['Ben', false], ['Cleo', true]], array_map(
+            static fn(array $m): array => [$m['name'], $m['left']],
+            $backup['members'],
+        ));
+        // Open to-dos only, in display order; no histories anywhere.
+        self::assertSame(['Call landlord', 'Milk'], array_column($backup['todos'], 'text'));
+        self::assertSame([['Bathroom', false, null, 7], ['Trash', true, 4, null]], array_map(
+            static fn(array $t): array => [$t['name'], $t['small'], $t['weekday'], $t['interval_days']],
+            $backup['cleaning']['plans'][0]['tasks'],
+        ));
+        self::assertSame([['name' => 'Dishwasher', 'period' => 'month', 'rolling' => false]], $backup['cleaning']['tallies']);
+        self::assertStringNotContainsString('marks', (string) $res['raw']);
+        self::assertStringNotContainsString('done_at', (string) $res['raw']);
+        self::assertCount(2, $backup['money']['expenses']);
+        self::assertSame('area', $backup['money']['fixed_split']['split']['mode']);
+        self::assertSame(500, $backup['money']['fixed_split']['buffer_cents']);
+
+        // Into a new flat where Ben is already a member (by name) and someone else lives too.
+        $ben = self::createFlat('ben', 'Somewhere');
+        $dora = self::join($ben['join'], 'Dora');
+        self::addTodo($ben['token'], 'Will be replaced');
+        $res = self::call('POST', '/v1/flat/backup', $backup, $ben['token']);
+        self::assertMatches('BackupRestoreResult', $res, 200);
+        self::assertSame([
+            'members_added' => 2, 'todos' => 2, 'cleaning_plans' => 1, 'tallies' => 1,
+            'expenses' => 2, 'settlements' => 1, 'fixed_costs' => 2,
+        ], $res['body']);
+
+        $state = self::call('GET', '/v1/flat', null, $ben['token'])['body'];
+        self::assertSame($anna['state']['flat']['name'], $state['flat']['name']);
+        $names = array_column($state['members'], 'name');
+        sort($names);
+        self::assertSame(['Anna', 'Dora', 'ben'], $names, 'Ben is matched by name, Dora stays, Cleo is a former member');
+        self::assertSame($dora['state']['me_id'], array_column($state['members'], 'id', 'name')['Dora']);
+
+        $todos = self::todos($ben['token']);
+        self::assertSame(['Call landlord', 'Milk'], array_column($todos, 'text'));
+
+        $after = self::money($ben['token']);
+        $byName = static function (array $m): array {
+            $names = array_column($m['people'], 'name', 'id');
+            $out = [];
+            foreach (self::balances($m) as $id => $cents) {
+                $out[strtolower($names[$id])] = $cents;
+            }
+            ksort($out);
+
+            return $out;
+        };
+        $expected = $byName($before);
+        $expected['dora'] = 0;
+        ksort($expected);
+        self::assertSame($expected, $byName($after));
+        $days = array_column($after['expenses'], 'spent_on');
+        sort($days);
+        self::assertSame(['2026-01-15', date('Y-m-d')], $days);
+        self::assertSame('area', $after['fixed_split']['split']['mode']);
+        self::assertSame(40, $after['fixed_split']['split']['equal_share_pct']);
+        self::assertSame(500, $after['fixed_split']['buffer_cents']);
+        self::assertSame(['Rent', 'Internet'], array_column($after['fixed_costs'], 'title'));
+
+        $cleaning = self::cleaning($ben['token']);
+        self::assertSame(['Weekly'], array_column($cleaning['plans'], 'name'));
+        self::assertSame(0, $cleaning['tallies'][0]['count'] ?? 0);
+
+        // The backup of the restored flat is the same, apart from member ids and times.
+        $again = self::call('GET', '/v1/flat/backup', null, $ben['token'])['body'];
+        self::assertSame(array_column($backup['todos'], 'text'), array_column($again['todos'], 'text'));
+        self::assertSame($backup['cleaning'], $again['cleaning']);
+        self::assertSame(array_column($backup['money']['expenses'], 'amount_cents'), array_column($again['money']['expenses'], 'amount_cents'));
+        self::assertSame(array_column($backup['money']['expenses'], 'created_at'), array_column($again['money']['expenses'], 'created_at'));
+    }
+
+    public function testBackupRestoreIsCheckedFirst(): void
+    {
+        [$anna, $a, $b] = self::flatOfThree();
+        $token = $anna['token'];
+        self::addTodo($token, 'Keep me');
+        $backup = self::call('GET', '/v1/flat/backup', null, $token)['body'];
+        $expense = ['title' => 'X', 'amount_cents' => 100, 'paid_by' => $a, 'spent_on' => '2026-01-01', 'shares' => [['member_id' => $a, 'share_cents' => 100]]];
+
+        $bad = [
+            'format' => ['format' => 'something-else'] + $backup,
+            'version' => ['version' => 99] + $backup,
+            'members' => ['members' => [['id' => 'x', 'name' => 'Anna'], ['id' => 'y', 'name' => 'anna ']]] + $backup,
+            'todos[0].created_by' => ['todos' => [['text' => 'Hi', 'created_by' => 'nobody']]] + $backup,
+            'money.expenses[0].shares' => ['money' => ['expenses' => [['shares' => [['member_id' => $a, 'share_cents' => 99]]] + $expense]]] + $backup,
+            'money.expenses[0].paid_by' => ['money' => ['expenses' => [['paid_by' => 'ghost'] + $expense]]] + $backup,
+            'cleaning.plans[0].tasks' => ['cleaning' => ['plans' => [['name' => 'P', 'mode' => 'pool', 'tasks' => []]]]] + $backup,
+            'money.settlements[0].to_id' => ['money' => ['settlements' => [['from_id' => $a, 'to_id' => $a, 'amount_cents' => 5]]]] + $backup,
+        ];
+        foreach ($bad as $field => $body) {
+            $res = self::call('POST', '/v1/flat/backup', $body, $token);
+            self::assertError($res, 422, 'validation_failed');
+            self::assertStringStartsWith($field, (string) $res['body']['error']['field'], "field for $field");
+        }
+        // Nothing changed.
+        $todos = self::todos($token);
+        self::assertSame(['Keep me'], array_column($todos, 'text'));
+        self::assertError(self::call('GET', '/v1/flat/backup'), 401, 'unauthorized');
+    }
 }

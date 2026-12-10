@@ -105,17 +105,18 @@ void main() {
     });
   });
 
-  testWidgets('the flat info can be exported, after a warning', (tester) async {
+  testWidgets('a backup can be exported, after a warning', (tester) async {
     await openSettings(tester);
-    await tester.scrollUntilVisible(find.text('Export flat info'), 200);
-    expect(find.text('Import flat info'), findsOne);
-    await tester.tap(find.text('Export flat info'));
+    await tester.scrollUntilVisible(find.text('Export a backup'), 200);
+    expect(find.text('Restore a backup'), findsOne);
+    await tester.tap(find.text('Export a backup'));
     await tester.pumpAndSettle();
-    expect(find.text('Export flat info?'), findsOne);
+    expect(find.text('Export a backup?'), findsOne);
     expect(find.textContaining('not encrypted'), findsOne);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(find.text('Export flat info?'), findsNothing);
+    expect(find.text('Export a backup?'), findsNothing);
+    verifyNever(() => repo.exportBackup());
   });
 
   group('this device', () {

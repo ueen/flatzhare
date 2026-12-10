@@ -1327,28 +1327,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get infoCopy => 'Copy';
 
   @override
-  String get infoExport => 'Export';
-
-  @override
-  String get infoExportTitle => 'Export flat info?';
-
-  @override
-  String get infoExportBody =>
-      'The file is not encrypted: anyone who gets it can read the passwords.';
-
-  @override
-  String get infoImport => 'Import';
-
-  @override
-  String get infoImportTitle => 'Import flat info?';
-
-  @override
   String infoImportSummary(int added, int changed, int removed) {
     return 'New: $added Changed: $changed Removed: $removed';
   }
-
-  @override
-  String get infoImportInvalid => 'This is not a Flatzhare flat info file.';
 
   @override
   String get infoImportNothing => 'Nothing new in this file.';
@@ -1781,23 +1762,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsInfo => 'Flat info';
-
-  @override
-  String get infoExportAction => 'Export flat info';
-
-  @override
-  String get infoExportHint =>
-      'As a file, for a backup or a new flat. Not encrypted.';
-
-  @override
-  String get infoImportAction => 'Import flat info';
-
-  @override
-  String get infoImportHint =>
-      'From an exported file, merged with the notes here.';
-
-  @override
   String get infoSyncOn => 'Syncs with your flatmates\' devices on its own.';
 
   @override
@@ -1842,4 +1806,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get awayPickDay => 'Pick a day';
+
+  @override
+  String get settingsBackup => 'Backup';
+
+  @override
+  String get backupExportAction => 'Export a backup';
+
+  @override
+  String get backupExportHint =>
+      'The whole flat as a file: to-dos, cleaning, money and flat info. Not encrypted.';
+
+  @override
+  String get backupExportTitle => 'Export a backup?';
+
+  @override
+  String get backupExportBody =>
+      'The file holds this flat’s to-dos, cleaning plans, tallies, money and flat info. It is not encrypted: anyone who gets it can read the passwords in the flat info.';
+
+  @override
+  String get backupExport => 'Export';
+
+  @override
+  String get backupImportAction => 'Restore a backup';
+
+  @override
+  String get backupImportHint =>
+      'Replaces the to-dos, cleaning and money here. Also for moving the flat to another server.';
+
+  @override
+  String get backupImportTitle => 'Restore this backup?';
+
+  @override
+  String backupImportBody(String date) {
+    return 'It replaces the to-dos, cleaning plans, tallies and money here with the backup from $date. Flatmates are matched by name and nobody is removed. The flat info is merged with the notes here.';
+  }
+
+  @override
+  String get backupImport => 'Restore';
+
+  @override
+  String get backupImportInvalid => 'This is not a Flatzhare backup.';
+
+  @override
+  String get backupInfoTitle => 'Import flat info?';
+
+  @override
+  String backupRestored(
+    int todos,
+    int plans,
+    int tallies,
+    int expenses,
+    int fixedCosts,
+  ) {
+    return 'Backup restored.\n\nTo-dos: $todos\nCleaning plans: $plans\nTallies: $tallies\nExpenses: $expenses\nFixed costs: $fixedCosts';
+  }
+
+  @override
+  String backupMembersAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count flatmates were added by name.',
+      one: '1 flatmate was added by name.',
+    );
+    return '$_temp0';
+  }
 }

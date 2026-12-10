@@ -5,9 +5,11 @@
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
 
+import '../models/backup_restore_result.dart';
 import '../models/code_revision.dart';
 import '../models/create_flat_request.dart';
 import '../models/flat.dart';
+import '../models/flat_backup.dart';
 import '../models/flat_state.dart';
 import '../models/join_flat_request.dart';
 import '../models/join_preview.dart';
@@ -99,4 +101,25 @@ abstract class FlatClient {
   /// that the code they remember is out of date.
   @PUT('/flat/code')
   Future<CodeRevision> rotateFlatCode({@Body() required JoinValue body});
+
+  /// Export the flat as a backup file.
+  ///
+  /// Everything members typed in: the flat's name, its members, open to-dos, cleaning plans and.
+  /// tallies, expenses, settlements, fixed costs and their split. No histories (done to-dos,.
+  /// cleaning completions, tally marks, the change log) and no flat info, which only phones hold.
+  /// Former members appear only when something still refers to them.
+  @GET('/flat/backup')
+  Future<FlatBackup> getFlatBackup();
+
+  /// Load a backup into this flat.
+  ///
+  /// Replaces the flat's name (when the backup has one), to-dos, cleaning plans, tallies and.
+  /// money with the backup's. Members are matched by name; a name nobody here has becomes a.
+  /// flatmate who hasn't joined yet (or a former member). Nobody is removed or signed out.
+  /// Expenses and settlements keep their dates. The whole backup is checked before anything.
+  /// changes (422 names the field).
+  @POST('/flat/backup')
+  Future<BackupRestoreResult> restoreFlatBackup({
+    @Body() required FlatBackup body,
+  });
 }

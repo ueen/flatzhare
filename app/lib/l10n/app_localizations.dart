@@ -2207,47 +2207,11 @@ abstract class AppLocalizations {
   /// **'Copy'**
   String get infoCopy;
 
-  /// No description provided for @infoExport.
-  ///
-  /// In en, this message translates to:
-  /// **'Export'**
-  String get infoExport;
-
-  /// No description provided for @infoExportTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Export flat info?'**
-  String get infoExportTitle;
-
-  /// No description provided for @infoExportBody.
-  ///
-  /// In en, this message translates to:
-  /// **'The file is not encrypted: anyone who gets it can read the passwords.'**
-  String get infoExportBody;
-
-  /// No description provided for @infoImport.
-  ///
-  /// In en, this message translates to:
-  /// **'Import'**
-  String get infoImport;
-
-  /// No description provided for @infoImportTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Import flat info?'**
-  String get infoImportTitle;
-
   /// No description provided for @infoImportSummary.
   ///
   /// In en, this message translates to:
   /// **'New: {added} Changed: {changed} Removed: {removed}'**
   String infoImportSummary(int added, int changed, int removed);
-
-  /// No description provided for @infoImportInvalid.
-  ///
-  /// In en, this message translates to:
-  /// **'This is not a Flatzhare flat info file.'**
-  String get infoImportInvalid;
 
   /// No description provided for @infoImportNothing.
   ///
@@ -2897,36 +2861,6 @@ abstract class AppLocalizations {
   /// **'{name} did it for you. Maybe say thanks?'**
   String notifyDidItForYou(String name);
 
-  /// No description provided for @settingsInfo.
-  ///
-  /// In en, this message translates to:
-  /// **'Flat info'**
-  String get settingsInfo;
-
-  /// No description provided for @infoExportAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Export flat info'**
-  String get infoExportAction;
-
-  /// No description provided for @infoExportHint.
-  ///
-  /// In en, this message translates to:
-  /// **'As a file, for a backup or a new flat. Not encrypted.'**
-  String get infoExportHint;
-
-  /// No description provided for @infoImportAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Import flat info'**
-  String get infoImportAction;
-
-  /// No description provided for @infoImportHint.
-  ///
-  /// In en, this message translates to:
-  /// **'From an exported file, merged with the notes here.'**
-  String get infoImportHint;
-
   /// No description provided for @infoSyncOn.
   ///
   /// In en, this message translates to:
@@ -3010,6 +2944,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pick a day'**
   String get awayPickDay;
+
+  /// No description provided for @settingsBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get settingsBackup;
+
+  /// No description provided for @backupExportAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export a backup'**
+  String get backupExportAction;
+
+  /// No description provided for @backupExportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The whole flat as a file: to-dos, cleaning, money and flat info. Not encrypted.'**
+  String get backupExportHint;
+
+  /// No description provided for @backupExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export a backup?'**
+  String get backupExportTitle;
+
+  /// No description provided for @backupExportBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The file holds this flat’s to-dos, cleaning plans, tallies, money and flat info. It is not encrypted: anyone who gets it can read the passwords in the flat info.'**
+  String get backupExportBody;
+
+  /// No description provided for @backupExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get backupExport;
+
+  /// No description provided for @backupImportAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore a backup'**
+  String get backupImportAction;
+
+  /// No description provided for @backupImportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Replaces the to-dos, cleaning and money here. Also for moving the flat to another server.'**
+  String get backupImportHint;
+
+  /// No description provided for @backupImportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore this backup?'**
+  String get backupImportTitle;
+
+  /// No description provided for @backupImportBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It replaces the to-dos, cleaning plans, tallies and money here with the backup from {date}. Flatmates are matched by name and nobody is removed. The flat info is merged with the notes here.'**
+  String backupImportBody(String date);
+
+  /// No description provided for @backupImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get backupImport;
+
+  /// No description provided for @backupImportInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a Flatzhare backup.'**
+  String get backupImportInvalid;
+
+  /// No description provided for @backupInfoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import flat info?'**
+  String get backupInfoTitle;
+
+  /// No description provided for @backupRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup restored.\n\nTo-dos: {todos}\nCleaning plans: {plans}\nTallies: {tallies}\nExpenses: {expenses}\nFixed costs: {fixedCosts}'**
+  String backupRestored(
+    int todos,
+    int plans,
+    int tallies,
+    int expenses,
+    int fixedCosts,
+  );
+
+  /// No description provided for @backupMembersAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 flatmate was added by name.} other{{count} flatmates were added by name.}}'**
+  String backupMembersAdded(int count);
 }
 
 class _AppLocalizationsDelegate

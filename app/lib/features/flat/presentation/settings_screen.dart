@@ -10,7 +10,6 @@ import '../../../core/ui/errors.dart';
 import '../../../core/ui/member_colors.dart';
 import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../info/presentation/info_backup.dart';
 import '../application/session_controller.dart';
 import '../domain/flat_code.dart';
 import '../domain/member_names.dart';
@@ -18,6 +17,7 @@ import 'add_flatmate_link.dart';
 import 'away.dart';
 import 'deletion.dart';
 import 'device_settings.dart';
+import 'flat_backup.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -211,8 +211,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     onRemove: () => _remove(m),
                   ),
                 const AddFlatmateLink(),
-                _Header(l.settingsInfo),
-                const InfoBackupTiles(),
+                _Header(l.settingsBackup),
+                const FlatBackupTiles(),
                 _Header(l.settingsDevice),
                 const DeviceSettings(),
                 ListTile(

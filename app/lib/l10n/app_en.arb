@@ -1028,11 +1028,6 @@
   "infoEmptyBody": "Keep the Wi-Fi, door codes and the landlord's number here, for everyone in the flat.",
   "infoAddNote": "Add note",
   "infoCopy": "Copy",
-  "infoExport": "Export",
-  "infoExportTitle": "Export flat info?",
-  "infoExportBody": "The file is not encrypted: anyone who gets it can read the passwords.",
-  "infoImport": "Import",
-  "infoImportTitle": "Import flat info?",
   "infoImportSummary": "New: {added} Changed: {changed} Removed: {removed}",
   "@infoImportSummary": {
     "placeholders": {
@@ -1047,7 +1042,6 @@
       }
     }
   },
-  "infoImportInvalid": "This is not a Flatzhare flat info file.",
   "infoImportNothing": "Nothing new in this file.",
   "infoPrivacy": "Only on your devices, encrypted. Never stored on the server.",
   "infoPrivacyWeb": "In the browser this protection is weaker than in the app.",
@@ -1392,11 +1386,6 @@
       }
     }
   },
-  "settingsInfo": "Flat info",
-  "infoExportAction": "Export flat info",
-  "infoExportHint": "As a file, for a backup or a new flat. Not encrypted.",
-  "infoImportAction": "Import flat info",
-  "infoImportHint": "From an exported file, merged with the notes here.",
   "infoSyncOn": "Syncs with your flatmates' devices on its own.",
   "infoSyncNotHere": "Your flatmates' notes are not on this device yet.",
   "infoSyncLater": "Flatmates get it on their devices when they ask for it in this tab.",
@@ -1420,5 +1409,53 @@
   "awayBackOn": "Back on",
   "@awayBackOn": {},
   "awayPickDay": "Pick a day",
-  "@awayPickDay": {}
+  "@awayPickDay": {},
+  "settingsBackup": "Backup",
+  "backupExportAction": "Export a backup",
+  "backupExportHint": "The whole flat as a file: to-dos, cleaning, money and flat info. Not encrypted.",
+  "backupExportTitle": "Export a backup?",
+  "backupExportBody": "The file holds this flat’s to-dos, cleaning plans, tallies, money and flat info. It is not encrypted: anyone who gets it can read the passwords in the flat info.",
+  "backupExport": "Export",
+  "backupImportAction": "Restore a backup",
+  "backupImportHint": "Replaces the to-dos, cleaning and money here. Also for moving the flat to another server.",
+  "backupImportTitle": "Restore this backup?",
+  "backupImportBody": "It replaces the to-dos, cleaning plans, tallies and money here with the backup from {date}. Flatmates are matched by name and nobody is removed. The flat info is merged with the notes here.",
+  "@backupImportBody": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "backupImport": "Restore",
+  "backupImportInvalid": "This is not a Flatzhare backup.",
+  "backupInfoTitle": "Import flat info?",
+  "backupRestored": "Backup restored.\n\nTo-dos: {todos}\nCleaning plans: {plans}\nTallies: {tallies}\nExpenses: {expenses}\nFixed costs: {fixedCosts}",
+  "@backupRestored": {
+    "placeholders": {
+      "todos": {
+        "type": "int"
+      },
+      "plans": {
+        "type": "int"
+      },
+      "tallies": {
+        "type": "int"
+      },
+      "expenses": {
+        "type": "int"
+      },
+      "fixedCosts": {
+        "type": "int"
+      }
+    }
+  },
+  "backupMembersAdded": "{count, plural, =1{1 flatmate was added by name.} other{{count} flatmates were added by name.}}",
+  "@backupMembersAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

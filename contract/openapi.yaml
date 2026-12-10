@@ -335,6 +335,65 @@ paths:
         '426':
           $ref: '#/components/responses/UpdateRequired'
 
+  /flat/backup:
+    get:
+      tags: [flat]
+      operationId: getFlatBackup
+      summary: Export the flat as a backup file
+      description: |
+        Everything members typed in: the flat's name, its members, open to-dos, cleaning plans and
+        tallies, expenses, settlements, fixed costs and their split. No histories (done to-dos,
+        cleaning completions, tally marks, the change log) and no flat info, which only phones hold.
+        Former members appear only when something still refers to them.
+      responses:
+        '200':
+          description: The backup.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlatBackup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '410':
+          $ref: '#/components/responses/FlatDeleted'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+    post:
+      tags: [flat]
+      operationId: restoreFlatBackup
+      summary: Load a backup into this flat
+      description: |
+        Replaces the flat's name (when the backup has one), to-dos, cleaning plans, tallies and
+        money with the backup's. Members are matched by name; a name nobody here has becomes a
+        flatmate who hasn't joined yet (or a former member). Nobody is removed or signed out.
+        Expenses and settlements keep their dates. The whole backup is checked before anything
+        changes (422 names the field).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlatBackup'
+      responses:
+        '200':
+          description: What was loaded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupRestoreResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/FlatDeleted'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+
   /members:
     post:
       tags: [members]
@@ -2222,6 +2281,253 @@ components:
           minimum: 0
           maximum: 1000000
           default: 0
+
+    FlatBackup:
+      type: object
+      description: A whole-flat backup file (`format` flatzhare-backup). Member ids are only labels within the file.
+      required: [format, version, members]
+      properties:
+        format:
+          type: string
+          const: flatzhare-backup
+        version:
+          type: integer
+          minimum: 1
+        exported_at:
+          type: string
+          format: date-time
+        flat:
+          $ref: '#/components/schemas/BackupFlat'
+        members:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/BackupMember'
+        todos:
+          type: array
+          maxItems: 2000
+          items:
+            $ref: '#/components/schemas/BackupTodo'
+        cleaning:
+          $ref: '#/components/schemas/BackupCleaning'
+        money:
+          $ref: '#/components/schemas/BackupMoney'
+
+    BackupFlat:
+      type: object
+      properties:
+        name:
+          type: [string, 'null']
+          maxLength: 40
+
+    BackupCleaning:
+      type: object
+      properties:
+        plans:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/BackupCleaningPlan'
+        tallies:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/BackupTally'
+
+    BackupMoney:
+      type: object
+      properties:
+        expenses:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupExpense'
+        settlements:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupSettlement'
+        fixed_costs:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/BackupFixedCost'
+        fixed_split:
+          $ref: '#/components/schemas/BackupFixedSplit'
+
+    BackupFixedSplit:
+      type: object
+      properties:
+        split:
+          $ref: '#/components/schemas/CostSplit'
+        buffer_cents:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+
+    BackupMember:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          maxLength: 64
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        left:
+          type: boolean
+          default: false
+          description: A former member, kept because an expense, settlement or to-do refers to them.
+
+    BackupTodo:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 500
+        priority:
+          type: boolean
+          default: false
+        created_by:
+          type: [string, 'null']
+
+    BackupCleaningPlan:
+      type: object
+      required: [name, mode, tasks]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        mode:
+          $ref: '#/components/schemas/CleaningMode'
+        tasks:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            $ref: '#/components/schemas/BackupCleaningTask'
+
+    BackupCleaningTask:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        small:
+          type: boolean
+          default: false
+        weekday:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 7
+        interval_days:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 365
+
+    BackupTally:
+      type: object
+      required: [name, period]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        period:
+          $ref: '#/components/schemas/TallyPeriod'
+        rolling:
+          type: boolean
+          default: true
+
+    BackupExpense:
+      type: object
+      required: [title, amount_cents, paid_by, spent_on, shares]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        amount_cents:
+          type: integer
+          minimum: 1
+        paid_by:
+          type: string
+        spent_on:
+          $ref: '#/components/schemas/Date'
+        shares:
+          type: array
+          minItems: 1
+          description: Must add up to amount_cents.
+          items:
+            $ref: '#/components/schemas/ExpenseShare'
+        created_at:
+          type: string
+          format: date-time
+
+    BackupSettlement:
+      type: object
+      required: [from_id, to_id, amount_cents]
+      properties:
+        from_id:
+          type: string
+        to_id:
+          type: string
+        amount_cents:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+
+    BackupFixedCost:
+      type: object
+      required: [title, amount_cents, paid_by]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        amount_cents:
+          type: integer
+          minimum: 1
+        interval:
+          $ref: '#/components/schemas/FixedCostInterval'
+        paid_by:
+          type: string
+        split_equally:
+          type: boolean
+          default: false
+        active:
+          type: boolean
+          default: true
+        start_month:
+          type: [string, 'null']
+          pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+
+    BackupRestoreResult:
+      type: object
+      required: [members_added, todos, cleaning_plans, tallies, expenses, settlements, fixed_costs]
+      properties:
+        members_added:
+          type: integer
+          description: Members who were not in the flat yet (by name) and were added.
+        todos:
+          type: integer
+        cleaning_plans:
+          type: integer
+        tallies:
+          type: integer
+        expenses:
+          type: integer
+        settlements:
+          type: integer
+        fixed_costs:
+          type: integer
 
     FixedTotal:
       type: object

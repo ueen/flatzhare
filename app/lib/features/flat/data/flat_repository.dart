@@ -117,6 +117,14 @@ class FlatRepository {
     ),
   );
 
+  /// The flat's data as a backup: what members typed in, no history.
+  Future<FlatBackup> exportBackup() => _guard(() => _api.flat.getFlatBackup());
+
+  /// Replaces the to-dos, cleaning and money with [backup]. Members are
+  /// matched by name; nobody is removed.
+  Future<BackupRestoreResult> restoreBackup(FlatBackup backup) =>
+      _guard(() => _api.flat.restoreFlatBackup(body: backup));
+
   /// Makes a new invitation code on this device and gives the server only its
   /// `join` value. Old codes and links stop working; members stay. Returns
   /// the new code.

@@ -4982,6 +4982,552 @@ function delete_vault_envelope(Ctx $ctx, array $params): Response
     return new Response(204);
 }
 
+// ============================================================================ backup
+
+const BACKUP_FORMAT = 'flatzhare-backup';
+const BACKUP_VERSION = 1;
+/** Caps on what one backup may hold; well above what a flat ever has. */
+const BACKUP_MAX_MEMBERS = 200;
+const BACKUP_MAX_TODOS = 2_000;
+const BACKUP_MAX_MONEY_ROWS = 20_000;
+const BACKUP_MAX_FIXED_COSTS = 200;
+
+/**
+ * Everything members typed in, as a file they can keep or load into another flat: the flat's name,
+ * who lives there, open to-dos, cleaning plans and tallies, and the money (expenses with their
+ * shares, settlements, fixed costs and their split). No histories (done to-dos, cleaning
+ * completions, tally marks, the change log) and no flat info, which only phones hold.
+ */
+function get_backup(Ctx $ctx): Response
+{
+    $flatId = $ctx->flatId();
+    $db = $ctx->db;
+    $flat = $db->one('SELECT * FROM flats WHERE id = ?', [$flatId]);
+    if ($flat === null) {
+        throw new ApiError(404, 'not_found', 'Flat not found.');
+    }
+    $str = static fn(mixed $v): ?string => $v === null ? null : as_string($v);
+    $used = [];
+    $ref = static function (mixed $id) use (&$used): string {
+        $id = as_string($id);
+        $used[$id] = true;
+
+        return $id;
+    };
+
+    $todos = [];
+    $open = $db->all('SELECT * FROM todos WHERE flat_id = ? AND done_at IS NULL', [$flatId]);
+    foreach (sort_todos($open, (int) floor(microtime(true) * 1000)) as $t) {
+        $todos[] = [
+            'text' => as_string($t['text']),
+            'priority' => as_int($t['priority']) === 1,
+            'created_by' => $t['created_by'] === null ? null : $ref($t['created_by']),
+        ];
+    }
+
+    $plans = [];
+    foreach ($db->all('SELECT * FROM cleaning_plans WHERE flat_id = ? AND deleted_at IS NULL ORDER BY created_at, id', [$flatId]) as $p) {
+        $tasks = [];
+        foreach ($db->all('SELECT * FROM cleaning_tasks WHERE plan_id = ? AND deleted_at IS NULL ORDER BY position, id', [$p['id']]) as $t) {
+            $s = task_schedule($t);
+            $tasks[] = [
+                'name' => as_string($t['name']),
+                'small' => as_int($t['weight']) === TASK_WEIGHT_SMALL,
+                'weekday' => $s->weekday,
+                'interval_days' => $s->intervalDays,
+            ];
+        }
+        $plans[] = ['name' => as_string($p['name']), 'mode' => as_string($p['mode']), 'tasks' => $tasks];
+    }
+    $tallies = array_map(static fn(array $t): array => [
+        'name' => as_string($t['name']),
+        'period' => as_string($t['period']),
+        'rolling' => as_int($t['rolling'] ?? 1) === 1,
+    ], $db->all('SELECT * FROM tallies WHERE flat_id = ? AND deleted_at IS NULL ORDER BY created_at, id', [$flatId]));
+
+    $shares = [];
+    foreach (
+        $db->all(
+            'SELECT s.* FROM expense_shares s JOIN expenses e ON e.id = s.expense_id
+             WHERE e.flat_id = ? AND e.deleted_at IS NULL ORDER BY s.member_id',
+            [$flatId],
+        ) as $s
+    ) {
+        $shares[as_string($s['expense_id'])][] = ['member_id' => $ref($s['member_id']), 'share_cents' => as_int($s['share_cents'])];
+    }
+    $expenses = [];
+    foreach ($db->all('SELECT * FROM expenses WHERE flat_id = ? AND deleted_at IS NULL ORDER BY spent_on, created_at, id', [$flatId]) as $e) {
+        $expenses[] = [
+            'title' => as_string($e['title']),
+            'amount_cents' => as_int($e['amount_cents']),
+            'paid_by' => $ref($e['paid_by']),
+            'spent_on' => as_string($e['spent_on']),
+            'shares' => $shares[as_string($e['id'])] ?? [],
+            'created_at' => as_string($e['created_at']),
+        ];
+    }
+    $settlements = [];
+    foreach ($db->all('SELECT * FROM settlements WHERE flat_id = ? AND deleted_at IS NULL ORDER BY created_at, id', [$flatId]) as $s) {
+        $settlements[] = [
+            'from_id' => $ref($s['from_id']),
+            'to_id' => $ref($s['to_id']),
+            'amount_cents' => as_int($s['amount_cents']),
+            'created_at' => as_string($s['created_at']),
+        ];
+    }
+    $fixedCosts = [];
+    foreach ($db->all('SELECT * FROM fixed_costs WHERE flat_id = ? AND deleted_at IS NULL ORDER BY created_at, id', [$flatId]) as $c) {
+        $fixedCosts[] = [
+            'title' => as_string($c['title']),
+            'amount_cents' => as_int($c['amount_cents']),
+            'interval' => (string) array_search(as_int($c['interval_months']), INTERVAL_MONTHS, true),
+            'paid_by' => $ref($c['paid_by']),
+            'split_equally' => as_bool($c['split_equally']),
+            'active' => as_bool($c['active']),
+            'start_month' => $str($c['start_month']),
+        ];
+    }
+    $splitRow = $db->one('SELECT * FROM fixed_splits WHERE flat_id = ?', [$flatId]);
+    $split = $splitRow === null ? null : decode_json_object($splitRow['split']);
+    foreach ($split['members'] ?? [] as $m) {
+        if (is_array($m) && isset($m['member_id'])) {
+            $ref($m['member_id']);
+        }
+    }
+
+    $members = [];
+    foreach ($db->all('SELECT * FROM members WHERE flat_id = ? ORDER BY joined_at, id', [$flatId]) as $m) {
+        $id = as_string($m['id']);
+        $left = $m['removed_at'] !== null;
+        if (!$left || isset($used[$id])) {
+            $members[] = ['id' => $id, 'name' => as_string($m['name']), 'left' => $left];
+        }
+    }
+
+    return new Response(200, [
+        'format' => BACKUP_FORMAT,
+        'version' => BACKUP_VERSION,
+        'exported_at' => now_iso(),
+        'flat' => ['name' => as_string($flat['name'])],
+        'members' => $members,
+        'todos' => $todos,
+        'cleaning' => ['plans' => $plans, 'tallies' => $tallies],
+        'money' => [
+            'expenses' => $expenses,
+            'settlements' => $settlements,
+            'fixed_costs' => $fixedCosts,
+            'fixed_split' => [
+                'split' => $split ?? ['mode' => 'equal', 'equal_share_pct' => 50, 'total_area_m2' => null, 'members' => []],
+                'buffer_cents' => $splitRow === null ? 0 : as_int($splitRow['buffer_cents']),
+            ],
+        ],
+    ]);
+}
+
+/**
+ * A list field of the backup ($max items at most), each item an object.
+ *
+ * @param array<string, mixed> $body
+ * @return list<array<string, mixed>>
+ */
+function backup_list(array $body, string $field, int $max): array
+{
+    $value = $body[$field] ?? [];
+    if (!is_array($value) || !array_is_list($value)) {
+        throw invalid($field, "$field must be a list.");
+    }
+    if (count($value) > $max) {
+        throw invalid($field, "$field can have at most $max items.");
+    }
+    foreach ($value as $i => $item) {
+        if (!is_array($item) || ($item !== [] && array_is_list($item))) {
+            throw invalid("{$field}[$i]", 'Each item must be an object.');
+        }
+    }
+
+    /** @var list<array<string, mixed>> $value */
+    return $value;
+}
+
+/**
+ * An object field of the backup, or [] when it is missing.
+ *
+ * @param array<string, mixed> $body
+ * @return array<string, mixed>
+ */
+function backup_object(array $body, string $field): array
+{
+    $value = $body[$field] ?? [];
+    if (!is_array($value) || ($value !== [] && array_is_list($value))) {
+        throw invalid($field, "$field must be an object.");
+    }
+
+    /** @var array<string, mixed> $value */
+    return $value;
+}
+
+/**
+ * A member id the backup refers to; it must be one of the backup's members.
+ *
+ * @param array<string, mixed> $body
+ * @param array<string, mixed> $members the backup's members by id
+ */
+function backup_member(array $body, string $field, array $members): string
+{
+    $value = $body[$field] ?? null;
+    if (!is_string($value) || !isset($members[$value])) {
+        throw invalid($field, "$field must be one of the backup's members.");
+    }
+
+    return $value;
+}
+
+/** A date-time from the backup, in UTC to the second like created_at; $fallback when it is missing or not one. */
+function backup_time(mixed $value, string $fallback): string
+{
+    if (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/', $value) === 1) {
+        try {
+            return gmdate('Y-m-d\\TH:i:s\\Z', intdiv(iso_ms($value), 1000));
+        } catch (\Exception) {
+        }
+    }
+
+    return $fallback;
+}
+
+/**
+ * Checks a whole backup before anything is written; member ids are still the backup's own.
+ *
+ * @param array<string, mixed> $body
+ * @return array<string, mixed> the parts to restore
+ */
+function backup_input(Ctx $ctx, array $body): array
+{
+    if (($body['format'] ?? null) !== BACKUP_FORMAT) {
+        throw invalid('format', 'This is not a Flatzhare backup.');
+    }
+    $version = $body['version'] ?? null;
+    if (!is_int($version) || $version < 1 || $version > BACKUP_VERSION) {
+        throw invalid('version', 'This backup is from a newer Flatzhare. Update the server first.');
+    }
+    $flatName = body_name(backup_object($body, 'flat'), 'name', 40, false);
+
+    $members = [];
+    $keys = [];
+    foreach (backup_list($body, 'members', BACKUP_MAX_MEMBERS) as $i => $m) {
+        $members[] = within("members[$i]", static function () use ($m, &$keys): array {
+            $id = $m['id'] ?? null;
+            if (!is_string($id) || $id === '' || strlen($id) > 64 || isset($keys[$id])) {
+                throw invalid('id', 'Each member needs its own id.');
+            }
+            $keys[$id] = true;
+
+            return ['id' => $id, 'name' => (string) body_name($m, 'name', 40, true), 'left' => body_bool($m, 'left', false)];
+        });
+    }
+    $byId = array_column($members, null, 'id');
+    $current = array_filter($members, static fn(array $m): bool => !$m['left']);
+    $names = array_map(static fn(array $m): string => name_key($m['name']), $current);
+    if (count(array_unique($names)) !== count($names)) {
+        throw invalid('members', 'Two members have the same name.');
+    }
+
+    $todos = [];
+    foreach (backup_list($body, 'todos', BACKUP_MAX_TODOS) as $i => $t) {
+        $todos[] = within("todos[$i]", static fn(): array => [
+            'text' => (string) body_name($t, 'text', 500, true),
+            'priority' => body_bool($t, 'priority', false),
+            'created_by' => ($t['created_by'] ?? null) === null ? null : backup_member($t, 'created_by', $byId),
+        ]);
+    }
+
+    $cleaning = backup_object($body, 'cleaning');
+    $plans = [];
+    foreach (backup_list($cleaning, 'plans', CLEANING_MAX_PLANS) as $i => $p) {
+        $plans[] = within("cleaning.plans[$i]", static function () use ($ctx, $p): array {
+            unset($p['id']);
+            if (is_array($p['tasks'] ?? null)) {
+                $p['tasks'] = array_map(
+                    static fn(mixed $t): mixed => is_array($t) ? array_diff_key($t, ['id' => 0, 'next_due' => 0]) : $t,
+                    $p['tasks'],
+                );
+            }
+
+            return cleaning_plan_input($ctx, $p, []);
+        });
+    }
+    $tallies = [];
+    foreach (backup_list($cleaning, 'tallies', TALLY_MAX) as $i => $t) {
+        $tallies[] = within("cleaning.tallies[$i]", static fn(): array => [
+            'name' => (string) body_name($t, 'name', 60, true),
+            'period' => body_enum($t, 'period', TALLY_PERIODS),
+            'rolling' => body_bool($t, 'rolling', true),
+        ]);
+    }
+
+    $money = backup_object($body, 'money');
+    $now = now_iso();
+    $expenses = [];
+    foreach (backup_list($money, 'expenses', BACKUP_MAX_MONEY_ROWS) as $i => $e) {
+        $expenses[] = within("money.expenses[$i]", static function () use ($e, $byId, $now): array {
+            $amount = body_cents($e, 'amount_cents');
+            $spentOn = body_date($e, 'spent_on');
+            if ($spentOn === null) {
+                throw invalid('spent_on', 'spent_on is required.');
+            }
+            $shares = [];
+            foreach (backup_list($e, 'shares', BACKUP_MAX_MEMBERS) as $j => $s) {
+                $id = within("shares[$j]", static fn(): string => backup_member($s, 'member_id', $byId));
+                $cents = $s['share_cents'] ?? null;
+                if (!is_int($cents) || $cents < 0 || isset($shares[$id])) {
+                    throw invalid("shares[$j]", 'Each share needs a member (once) and whole cents, 0 or more.');
+                }
+                $shares[$id] = $cents;
+            }
+            if ($shares === [] || array_sum($shares) !== $amount) {
+                throw invalid('shares', 'The shares must add up to the amount.');
+            }
+
+            return [
+                'title' => (string) body_name($e, 'title', 120, true),
+                'amount' => $amount,
+                'paid_by' => backup_member($e, 'paid_by', $byId),
+                'spent_on' => $spentOn,
+                'shares' => $shares,
+                'created_at' => backup_time($e['created_at'] ?? null, $now),
+            ];
+        });
+    }
+    $settlements = [];
+    foreach (backup_list($money, 'settlements', BACKUP_MAX_MONEY_ROWS) as $i => $s) {
+        $settlements[] = within("money.settlements[$i]", static function () use ($s, $byId, $now): array {
+            $from = backup_member($s, 'from_id', $byId);
+            $to = backup_member($s, 'to_id', $byId);
+            if ($from === $to) {
+                throw invalid('to_id', 'A member cannot pay themselves.');
+            }
+
+            return [
+                'from' => $from,
+                'to' => $to,
+                'amount' => body_cents($s, 'amount_cents'),
+                'created_at' => backup_time($s['created_at'] ?? null, $now),
+            ];
+        });
+    }
+    $month = substr($ctx->today(), 0, 7);
+    $fixedCosts = [];
+    foreach (backup_list($money, 'fixed_costs', BACKUP_MAX_FIXED_COSTS) as $i => $c) {
+        $fixedCosts[] = within("money.fixed_costs[$i]", static function () use ($c, $byId, $month): array {
+            $start = $c['start_month'] ?? null;
+
+            return [
+                'title' => (string) body_name($c, 'title', 120, true),
+                'amount' => body_cents($c, 'amount_cents'),
+                'interval' => INTERVAL_MONTHS[body_interval($c, 'interval')],
+                'paid_by' => backup_member($c, 'paid_by', $byId),
+                'equally' => body_bool($c, 'split_equally', false),
+                'active' => body_bool($c, 'active', true),
+                'start_month' => is_string($start) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $start) === 1 ? $start : $month,
+            ];
+        });
+    }
+    $fixedSplit = backup_object($money, 'fixed_split');
+    $split = $fixedSplit['split'] ?? null;
+    if ($split !== null && (!is_array($split) || !is_array($split['members'] ?? []))) {
+        throw invalid('money.fixed_split.split', 'split must be an object.');
+    }
+    foreach ($split['members'] ?? [] as $j => $m) {
+        within("money.fixed_split.split.members[$j]", static fn(): string => backup_member(is_array($m) ? $m : [], 'member_id', $byId));
+    }
+
+    return [
+        'flat_name' => $flatName,
+        'members' => $members,
+        'todos' => $todos,
+        'plans' => $plans,
+        'tallies' => $tallies,
+        'expenses' => $expenses,
+        'settlements' => $settlements,
+        'fixed_costs' => $fixedCosts,
+        'split' => $split,
+        'buffer' => within('money.fixed_split', static fn(): int => body_int($fixedSplit, 'buffer_cents', 0, MAX_BUFFER_CENTS, 0)),
+    ];
+}
+
+/**
+ * Finds or adds the backup's members in this flat, by name. Current members stay as they are; a
+ * name nobody here has becomes a flatmate who hasn't joined yet (or one who left, if they had).
+ *
+ * @param list<array{id: string, name: string, left: bool}> $members
+ * @return array{0: array<string, string>, 1: int} backup id => member id, and how many were added
+ */
+function backup_map_members(Ctx $ctx, array $members, string $now): array
+{
+    $db = $ctx->db;
+    $flatId = $ctx->flatId();
+    $current = [];
+    $former = [];
+    foreach ($db->all('SELECT * FROM members WHERE flat_id = ? ORDER BY joined_at, id', [$flatId]) as $m) {
+        $key = name_key(as_string($m['name']));
+        if ($m['removed_at'] === null) {
+            $current[$key] = as_string($m['id']);
+        } else {
+            $former[$key] ??= as_string($m['id']);
+        }
+    }
+    $map = [];
+    $taken = [];
+    $toAdd = [];
+    foreach ($members as $m) {
+        $key = name_key($m['name']);
+        $found = $current[$key] ?? ($m['left'] ? ($former[$key] ?? null) : null);
+        if ($found !== null && !isset($taken[$found])) {
+            $map[$m['id']] = $found;
+            $taken[$found] = true;
+        } else {
+            $toAdd[] = $m;
+        }
+    }
+    $joining = count(array_filter($toAdd, static fn(array $m): bool => !$m['left']));
+    check_member_room($db, $flatId, $joining);
+    foreach ($toAdd as $m) {
+        $id = insert_unclaimed_member($db, $flatId, $m['name'], $now);
+        if ($m['left']) {
+            $db->run('UPDATE members SET removed_at = ? WHERE id = ?', [$now, $id]);
+        }
+        $map[$m['id']] = $id;
+    }
+
+    return [$map, count($toAdd)];
+}
+
+/**
+ * Loads a backup into this flat. It replaces the flat's name, to-dos, cleaning plans, tallies and
+ * money with the backup's; members are matched by name and nobody is removed or signed out.
+ */
+function restore_backup(Ctx $ctx): Response
+{
+    $in = backup_input($ctx, $ctx->req->json());
+    $flatId = $ctx->flatId();
+    $me = $ctx->memberId();
+    $result = $ctx->db->tx(static function () use ($ctx, $in, $flatId, $me): array {
+        $db = $ctx->db;
+        $now = now_iso();
+        [$map, $added] = backup_map_members($ctx, $in['members'], $now);
+
+        if ($in['flat_name'] !== null) {
+            $db->run('UPDATE flats SET name = ?, updated_at = ?, version = version + 1 WHERE id = ?', [$in['flat_name'], $now, $flatId]);
+        }
+
+        $db->run('DELETE FROM todos WHERE flat_id = ?', [$flatId]);
+        $nowMs = iso_ms($now);
+        foreach ($in['todos'] as $i => $t) {
+            // Listed newest first: each one sorts a moment before the one above it.
+            $db->run(
+                'INSERT INTO todos (id, flat_id, text, priority, created_by, created_at, updated_at, sort_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                [ulid(), $flatId, $t['text'], $t['priority'] ? 1 : 0, $t['created_by'] === null ? $me : $map[$t['created_by']], $now, $now, ms_iso($nowMs - $i)],
+            );
+        }
+
+        $db->run('UPDATE cleaning_tasks SET deleted_at = ?, updated_at = ?, version = version + 1 WHERE flat_id = ? AND deleted_at IS NULL', [$now, $now, $flatId]);
+        $db->run('UPDATE cleaning_plans SET deleted_at = ?, updated_at = ?, version = version + 1 WHERE flat_id = ? AND deleted_at IS NULL', [$now, $now, $flatId]);
+        foreach ($in['plans'] as $p) {
+            $planId = ulid();
+            $db->run(
+                'INSERT INTO cleaning_plans (id, flat_id, name, mode, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                [$planId, $flatId, $p['name'], $p['mode'], $me, $now, $now],
+            );
+            save_plan_tasks($ctx, $planId, $p['mode'], $p['tasks']);
+        }
+        $db->run('UPDATE tallies SET deleted_at = ?, updated_at = ?, version = version + 1 WHERE flat_id = ? AND deleted_at IS NULL', [$now, $now, $flatId]);
+        foreach ($in['tallies'] as $t) {
+            $db->run(
+                'INSERT INTO tallies (id, flat_id, name, period, rolling, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                [ulid(), $flatId, $t['name'], $t['period'], $t['rolling'] ? 1 : 0, $me, $now, $now],
+            );
+        }
+
+        foreach (['expenses', 'settlements', 'fixed_costs'] as $table) {
+            $db->run("UPDATE $table SET deleted_at = ?, updated_at = ?, version = version + 1 WHERE flat_id = ? AND deleted_at IS NULL", [$now, $now, $flatId]);
+        }
+        foreach ($in['expenses'] as $e) {
+            $id = ulid();
+            $db->run(
+                'INSERT INTO expenses (id, flat_id, title, amount_cents, paid_by, spent_on, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$id, $flatId, $e['title'], $e['amount'], $map[$e['paid_by']], $e['spent_on'], $me, $e['created_at'], $now],
+            );
+            $shares = [];
+            foreach ($e['shares'] as $memberId => $cents) {
+                $shares[$map[(string) $memberId]] = $cents;
+            }
+            insert_shares($db, $id, $shares);
+        }
+        foreach ($in['settlements'] as $s) {
+            $db->run(
+                'INSERT INTO settlements (id, flat_id, from_id, to_id, amount_cents, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                [ulid(), $flatId, $map[$s['from']], $map[$s['to']], $s['amount'], $me, $s['created_at'], $now],
+            );
+        }
+        foreach ($in['fixed_costs'] as $c) {
+            $db->run(
+                'INSERT INTO fixed_costs (id, flat_id, title, amount_cents, paid_by, split_equally, interval_months, start_month, active, created_by, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [ulid(), $flatId, $c['title'], $c['amount'], $map[$c['paid_by']], $c['equally'] ? 1 : 0, $c['interval'], $c['start_month'], $c['active'] ? 1 : 0, $me, $now, $now],
+            );
+        }
+
+        // The split is checked like a PUT /fixed-split, now that its members are this flat's.
+        $split = null;
+        if (is_array($in['split'])) {
+            $raw = $in['split'];
+            $raw['members'] = array_map(
+                static fn(mixed $m): mixed => is_array($m) ? ['member_id' => $map[as_string($m['member_id'])]] + $m : $m,
+                is_array($raw['members'] ?? null) ? $raw['members'] : [],
+            );
+            $split = within('money.fixed_split', static fn(): ?array => body_split($ctx, ['split' => $raw], 'split', array_values($map)));
+            $pool = 0;
+            foreach ($in['fixed_costs'] as $c) {
+                if ($c['active'] && !$c['equally']) {
+                    $pool += monthly_cents($c['amount'], $c['interval']);
+                }
+            }
+            if ($split !== null && $split['mode'] === 'area' && $pool > 0) {
+                within('money.fixed_split', static function () use ($pool, $split): void {
+                    check_hand_set_shares($pool, $split['members']);
+                });
+            }
+        }
+        $json = $split === null ? null : json_encode($split, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+        $changed = $db->run(
+            'UPDATE fixed_splits SET split = ?, buffer_cents = ?, updated_at = ?, version = version + 1 WHERE flat_id = ?',
+            [$json, $in['buffer'], $now, $flatId],
+        );
+        if ($changed === 0 && ($json !== null || $in['buffer'] !== 0)) {
+            $db->run('INSERT INTO fixed_splits (flat_id, split, buffer_cents, updated_at) VALUES (?, ?, ?, ?)', [$flatId, $json, $in['buffer'], $now]);
+        }
+
+        reassign_rotation($ctx, $flatId);
+        $counts = [
+            'members_added' => $added,
+            'todos' => count($in['todos']),
+            'cleaning_plans' => count($in['plans']),
+            'tallies' => count($in['tallies']),
+            'expenses' => count($in['expenses']),
+            'settlements' => count($in['settlements']),
+            'fixed_costs' => count($in['fixed_costs']),
+        ];
+        audit($db, $flatId, $me, 'flat.restore', 'flat', $flatId, $counts);
+        foreach (['flat', 'todos', 'cleaning', 'money'] as $scope) {
+            touch($db, $flatId, $scope);
+        }
+
+        return $counts;
+    });
+
+    return new Response(200, $result);
+}
+
 // ============================================================================ routing + main
 
 /**
@@ -5000,6 +5546,8 @@ function routes(): array
         ['PATCH', '#^/v1/flat$#', update_flat(...), true],
         ['DELETE', '#^/v1/flat$#', delete_flat(...), true],
         ['PUT', '#^/v1/flat/code$#', rotate_code(...), true],
+        ['GET', '#^/v1/flat/backup$#', get_backup(...), true],
+        ['POST', '#^/v1/flat/backup$#', restore_backup(...), true],
         ['POST', '#^/v1/flat/deletion$#', request_flat_deletion(...), true],
         ['DELETE', '#^/v1/flat/deletion$#', cancel_flat_deletion(...), true],
         ['POST', '#^/v1/members$#', add_member(...), true],
