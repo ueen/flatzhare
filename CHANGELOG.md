@@ -1,0 +1,26 @@
+# Changelog
+
+App and API are versioned separately; the API is at `/v1` (API version 1.0.0).
+
+## 0.8.0 beta (2026-12)
+
+The first public release.
+
+- **Flats without accounts:** create a flat, share the 4-word invitation code (link or QR),
+  join on several devices as the same flatmate. The code is made on the device; the server
+  only sees a value derived from it.
+- **To-dos:** shared list, priority on top, weekly bump, drag to reorder, done items stay
+  greyed out for 7 days.
+- **Putzplan:** several plans, rotation or pool, schedules every N days or on fixed weekdays,
+  small tasks, away status for any flatmate, fair-share history with a pie chart, reminders,
+  tally lists with rolling counts and a manual reset.
+- **Money:** expenses split equally between whoever shared them, balances, settle-up with the fewest
+  transfers, undo and full history; fixed costs split equally, by room size, percent or
+  income, with a buffer per person.
+- **Flat info:** notes and Wi-Fi QR, end-to-end encrypted between flatmates' devices
+  (X25519 + AES-256-GCM, keys tied to the invitation code), export and import.
+- **Backup:** export and import a whole flat (to-dos, Putzplan, money, flat info), also to
+  move it to another server.
+- **Self-hosting:** single-file PHP API (`php index.php check`, auto migrations), and the app
+  can use any server; invite links carry it.
+- English and German, light and dark, colour per device.

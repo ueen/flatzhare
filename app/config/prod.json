@@ -1,5 +1,5 @@
 {
   "FLAVOR": "prod",
-  "API_BASE_URL": "https://flatzhare.example.com/api/v1",
+  "API_BASE_URL": "https://u4n.de/flatzhare/v1",
   "WEB_BASE_URL": "https://ueen.github.io/flatzhare"
 }

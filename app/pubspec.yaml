@@ -1,7 +1,7 @@
 name: flatzhare
 description: "Flatzhare: to-dos, cleaning plan, money and a shared vault for your flat."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.8.0+8
 
 environment:
   sdk: ^3.11.5

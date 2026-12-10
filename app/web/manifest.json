@@ -1,11 +1,12 @@
 {
     "name": "Flatzhare",
     "short_name": "Flatzhare",
-    "start_url": "/",
+    "start_url": ".",
+    "scope": ".",
     "display": "standalone",
     "background_color": "#F5FBF8",
     "theme_color": "#2F7D6D",
-    "description": "To-dos, cleaning plan, money and a shared vault for your flat.",
+    "description": "To-dos, cleaning plan, money and shared flat info for your flat share.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
