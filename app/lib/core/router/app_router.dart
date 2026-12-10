@@ -111,6 +111,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         // The code comes after the #, so it never reaches a server.
         builder: (_, state) => JoinFlatScreen(
           initialCode: state.uri.fragment.isEmpty ? null : state.uri.fragment,
+          initialServer: state.uri.queryParameters['server'],
         ),
         routes: [
           // Older links: /join/<code>.

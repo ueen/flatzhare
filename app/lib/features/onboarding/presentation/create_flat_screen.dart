@@ -11,6 +11,7 @@ import '../../flat/data/invite_key_deriver.dart';
 import '../../flat/domain/flat_code.dart';
 import '../../flat/domain/member_names.dart';
 import 'onboarding_form.dart';
+import 'server_link.dart';
 
 /// Shows the 4-word code made on this device (read-only, it is the invite) and
 /// asks for a display name for the flat, the user's name and, optionally, the
@@ -136,6 +137,7 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
       busy: _busy,
       busyText: _securing ? l.inviteSecuring : null,
       onSubmit: _submit,
+      footer: ServerLink(enabled: !_busy),
       fields: [
         _CodeCard(code: _code, onNew: _busy ? null : _newWords),
         TextFormField(

@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_exception.dart';
+import '../../../core/api/api_server.dart';
 import '../../../core/api/generated/export.dart';
+import '../../../core/storage/session_storage.dart';
 import '../../../core/ui/errors.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
@@ -13,16 +15,20 @@ import '../../flat/data/invite_key_deriver.dart';
 import '../../flat/domain/flat_code.dart';
 import '../../flat/domain/member_names.dart';
 import 'onboarding_form.dart';
+import 'server_link.dart';
 
 /// Join with the invitation code. As soon as the code is complete, the screen
 /// looks up the flat and offers its flatmates ("Who are you?"), plus "Someone
 /// new". Picking a flatmate who already joined signs this device in as them
 /// too, so one person can use the app on several devices.
 class JoinFlatScreen extends ConsumerStatefulWidget {
-  const JoinFlatScreen({super.key, this.initialCode});
+  const JoinFlatScreen({super.key, this.initialCode, this.initialServer});
 
   /// From an invite link (`/join#<code>`, or the older `/join/<code>`).
   final String? initialCode;
+
+  /// A self-hosted server from the invite link (`/join?server=…#<code>`).
+  final String? initialServer;
 
   @override
   ConsumerState<JoinFlatScreen> createState() => _JoinFlatScreenState();
@@ -66,7 +72,30 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
   void initState() {
     super.initState();
     _code.addListener(_codeChanged);
-    if (_code.text.isNotEmpty) unawaited(_loadPreview(_code.text));
+    unawaited(_start());
+  }
+
+  /// Takes the server from the invite link, then looks up its code.
+  Future<void> _start() async {
+    final server = ApiServer.normalize(widget.initialServer ?? '');
+    if (server != null) {
+      await ref
+          .read(sessionStorageProvider)
+          .saveServer(ApiServer.isDefault(server) ? null : server);
+      ref.invalidate(apiServerProvider);
+    }
+    if (_code.text.isNotEmpty) await _loadPreview(_code.text);
+  }
+
+  /// Another server: the flat has to be looked up there.
+  void _serverChanged() {
+    setState(() {
+      _preview = null;
+      _previewCode = null;
+      _choice = null;
+      _codeError = null;
+    });
+    if (_normalizedCode case final code?) unawaited(_loadPreview(code));
   }
 
   @override
@@ -232,6 +261,7 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
       action: l.joinAction,
       busy: _busy,
       busyText: _checking ? l.inviteChecking : null,
+      footer: ServerLink(enabled: !_busy, onChanged: _serverChanged),
       onSubmit: _submit,
       fields: [
         TextFormField(

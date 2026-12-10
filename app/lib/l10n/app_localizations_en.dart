@@ -1872,4 +1872,37 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String serverLabel(String host) {
+    return 'Server: $host';
+  }
+
+  @override
+  String get serverTitle => 'Server';
+
+  @override
+  String get serverBody =>
+      'Flatzhare can run on your own server. Enter the address of its API. Everyone in a flat uses the same server; invite links bring flatmates to it.';
+
+  @override
+  String get serverFieldLabel => 'API address';
+
+  @override
+  String get serverFieldHelper => 'Leave empty for the default server.';
+
+  @override
+  String get serverUse => 'Use';
+
+  @override
+  String get serverInvalid => 'Enter an https:// address.';
+
+  @override
+  String get serverUnreachable =>
+      'No Flatzhare server answers at this address. A self-hosted server must also allow this app\'s web address (CORS).';
+
+  @override
+  String inviteServerNote(String host) {
+    return 'This flat is on the server $host. Invite links lead there; whoever types the code picks this server under \"Server\" first.';
+  }
 }

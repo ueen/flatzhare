@@ -15,6 +15,7 @@ class OnboardingForm extends StatelessWidget {
     required this.onSubmit,
     this.enabled = true,
     this.busyText,
+    this.footer,
   });
 
   final GlobalKey<FormState> formKey;
@@ -30,6 +31,9 @@ class OnboardingForm extends StatelessWidget {
 
   /// Shown under the button while [busy], for waits longer than a moment.
   final String? busyText;
+
+  /// Below everything, e.g. the faint server link.
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +73,10 @@ class OnboardingForm extends StatelessWidget {
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
+                ],
+                if (footer case final footer?) ...[
+                  const SizedBox(height: 24),
+                  footer,
                 ],
               ],
             ),

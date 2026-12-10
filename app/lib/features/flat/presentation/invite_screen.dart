@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/api/api_server.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/ui/errors.dart';
@@ -76,16 +77,17 @@ class InviteScreen extends ConsumerWidget {
 
 const double _gap = 16;
 
-class _CodeAndQr extends StatelessWidget {
+class _CodeAndQr extends ConsumerWidget {
   const _CodeAndQr({required this.code});
 
   final String code;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final link = AppConfig.inviteLink(code);
+    final server = ref.watch(apiServerProvider).value;
+    final link = AppConfig.inviteLink(code, server: server);
     final shareText = link == null
         ? l.inviteShareTextNoLink(code)
         : l.inviteShareText(code, link);
@@ -120,6 +122,15 @@ class _CodeAndQr extends StatelessWidget {
             ),
           ),
         ),
+        if (!ApiServer.isDefault(server)) ...[
+          const SizedBox(height: 12),
+          Text(
+            l.inviteServerNote(ApiServer.label(server!)),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
         if (link != null) ...[
           const SizedBox(height: 24),
           Center(

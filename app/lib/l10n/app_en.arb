@@ -1457,5 +1457,28 @@
         "type": "int"
       }
     }
+  },
+  "serverLabel": "Server: {host}",
+  "@serverLabel": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "serverTitle": "Server",
+  "serverBody": "Flatzhare can run on your own server. Enter the address of its API. Everyone in a flat uses the same server; invite links bring flatmates to it.",
+  "serverFieldLabel": "API address",
+  "serverFieldHelper": "Leave empty for the default server.",
+  "serverUse": "Use",
+  "serverInvalid": "Enter an https:// address.",
+  "serverUnreachable": "No Flatzhare server answers at this address. A self-hosted server must also allow this app's web address (CORS).",
+  "inviteServerNote": "This flat is on the server {host}. Invite links lead there; whoever types the code picks this server under \"Server\" first.",
+  "@inviteServerNote": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
   }
 }

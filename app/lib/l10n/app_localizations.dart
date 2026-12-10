@@ -3040,6 +3040,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 flatmate was added by name.} other{{count} flatmates were added by name.}}'**
   String backupMembersAdded(int count);
+
+  /// No description provided for @serverLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Server: {host}'**
+  String serverLabel(String host);
+
+  /// No description provided for @serverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get serverTitle;
+
+  /// No description provided for @serverBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Flatzhare can run on your own server. Enter the address of its API. Everyone in a flat uses the same server; invite links bring flatmates to it.'**
+  String get serverBody;
+
+  /// No description provided for @serverFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'API address'**
+  String get serverFieldLabel;
+
+  /// No description provided for @serverFieldHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty for the default server.'**
+  String get serverFieldHelper;
+
+  /// No description provided for @serverUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use'**
+  String get serverUse;
+
+  /// No description provided for @serverInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an https:// address.'**
+  String get serverInvalid;
+
+  /// No description provided for @serverUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'No Flatzhare server answers at this address. A self-hosted server must also allow this app\'s web address (CORS).'**
+  String get serverUnreachable;
+
+  /// No description provided for @inviteServerNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This flat is on the server {host}. Invite links lead there; whoever types the code picks this server under \"Server\" first.'**
+  String inviteServerNote(String host);
 }
 
 class _AppLocalizationsDelegate

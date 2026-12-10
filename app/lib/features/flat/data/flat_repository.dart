@@ -194,9 +194,12 @@ class FlatRepository {
     String code,
     InviteKeys keys,
   ) async {
-    // Nothing from an earlier flat may leak into this one.
+    // Nothing from an earlier flat may leak into this one, except the server
+    // this flat was made on or joined from.
+    final server = await _storage.readServer();
     await _db.clearAll();
     await _storage.clear();
+    await _storage.saveServer(server);
     await _storage.saveToken(session.token);
     await _storage.saveState(session.state);
     await _storage.saveInvite(

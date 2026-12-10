@@ -19,12 +19,22 @@ abstract final class AppConfig {
 
   /// The invite link for [code]: `<web app>/join#<code>`. The code sits after
   /// the `#`, which browsers never send to a server. Null without a web app.
-  static String? inviteLink(String code) {
+  /// A flat on a self-hosted [server] adds `?server=<its API>`, so whoever
+  /// joins lands on the right one.
+  static String? inviteLink(String code, {String? server}) {
     final base = webBaseUrl.isNotEmpty ? webBaseUrl : pageBaseUrl();
     if (base == null || base.isEmpty) return null;
+    return joinLink(base, code, server: server);
+  }
+
+  /// The invite link for [code] on the web app at [base].
+  static String joinLink(String base, String code, {String? server}) {
     final trimmed = base.endsWith('/')
         ? base.substring(0, base.length - 1)
         : base;
-    return '$trimmed/join#$code';
+    final query = server == null || server == apiBaseUrl
+        ? ''
+        : '?server=${Uri.encodeQueryComponent(server)}';
+    return '$trimmed/join$query#$code';
   }
 }

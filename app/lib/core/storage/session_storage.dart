@@ -20,6 +20,9 @@ class SessionStorage {
   static const _fairGuessesKey = 'fair_guesses';
   static const _cleaningSeenKey = 'cleaning_seen';
 
+  /// A self-hosted API's base URL; missing means the app's default.
+  static const _serverKey = 'server';
+
   /// Language and colour (DevicePrefs). Not part of the session: they stay
   /// when the member leaves the flat.
   static const _devicePrefsKey = 'device_prefs';
@@ -31,6 +34,8 @@ class SessionStorage {
   final FlutterSecureStorage _storage;
   String? _token;
   bool _tokenLoaded = false;
+  String? _server;
+  bool _serverLoaded = false;
 
   Future<String?> readToken() async {
     if (!_tokenLoaded) {
@@ -44,6 +49,26 @@ class SessionStorage {
     await _storage.write(key: _tokenKey, value: token);
     _token = token;
     _tokenLoaded = true;
+  }
+
+  /// The API this device uses, or null for the app's default. Picked before
+  /// creating or joining a flat, and kept until the device leaves it.
+  Future<String?> readServer() async {
+    if (!_serverLoaded) {
+      _server = await _storage.read(key: _serverKey);
+      _serverLoaded = true;
+    }
+    return _server;
+  }
+
+  Future<void> saveServer(String? base) async {
+    if (base == null) {
+      await _storage.delete(key: _serverKey);
+    } else {
+      await _storage.write(key: _serverKey, value: base);
+    }
+    _server = base;
+    _serverLoaded = true;
   }
 
   Future<FlatState?> readState() async {
@@ -143,8 +168,11 @@ class SessionStorage {
     await _storage.delete(key: _vaultDeviceKey);
     await _storage.delete(key: _fairGuessesKey);
     await _storage.delete(key: _cleaningSeenKey);
+    await _storage.delete(key: _serverKey);
     _token = null;
     _tokenLoaded = true;
+    _server = null;
+    _serverLoaded = true;
   }
 }
 

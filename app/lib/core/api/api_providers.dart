@@ -22,6 +22,8 @@ final dioProvider = Provider<Dio>((ref) {
   dio.interceptors.add(
     InterceptorsWrapper(
       onRequest: (options, handler) async {
+        // A self-hosted server, if this device uses one.
+        options.baseUrl = await storage.readServer() ?? AppConfig.apiBaseUrl;
         final token = await storage.readToken();
         if (token != null) {
           options.headers['Authorization'] = 'Bearer $token';

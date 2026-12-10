@@ -1884,4 +1884,37 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String serverLabel(String host) {
+    return 'Server: $host';
+  }
+
+  @override
+  String get serverTitle => 'Server';
+
+  @override
+  String get serverBody =>
+      'Flatzhare läuft auch auf einem eigenen Server. Gib die Adresse seiner API ein. Alle in einer WG nutzen denselben Server; Einladungslinks führen die Mitbewohner dorthin.';
+
+  @override
+  String get serverFieldLabel => 'API-Adresse';
+
+  @override
+  String get serverFieldHelper => 'Leer lassen für den Standardserver.';
+
+  @override
+  String get serverUse => 'Verwenden';
+
+  @override
+  String get serverInvalid => 'Gib eine https://-Adresse ein.';
+
+  @override
+  String get serverUnreachable =>
+      'Unter dieser Adresse antwortet kein Flatzhare-Server. Ein eigener Server muss zudem die Webadresse dieser App erlauben (CORS).';
+
+  @override
+  String inviteServerNote(String host) {
+    return 'Diese WG liegt auf dem Server $host. Einladungslinks führen dorthin; wer den Code eintippt, wählt zuerst unter „Server“ diesen Server.';
+  }
 }
