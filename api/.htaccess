@@ -11,6 +11,6 @@ DirectoryIndex index.php
     RewriteRule ^ index.php [L]
 </IfModule>
 
-<FilesMatch "^(config|config\.example)\.php$|\.(sqlite|sqlite-wal|sqlite-shm|json|lock|neon|xml|md)$">
+<FilesMatch "^(config|config\.example)\.php$|\.(sqlite|sqlite-wal|sqlite-shm|key|json|lock|neon|xml|md|dist)$">
     Require all denied
 </FilesMatch>

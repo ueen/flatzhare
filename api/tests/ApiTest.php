@@ -42,6 +42,8 @@ final class ApiTest extends TestCase
             'FLATZHARE_CREATE_LIMIT_IP' => '1000',
             'FLATZHARE_JOIN_LIMIT_FLAT' => '5',
             'FLATZHARE_CODE_KEY' => self::CODE_KEY,
+            'FLATZHARE_CORS_ORIGIN' => 'https://app.example, HTTP://localhost:5080/',
+            'FLATZHARE_MAX_BODY_BYTES' => (string) self::MAX_BODY,
         ];
         foreach ($env as $key => $value) {
             putenv("$key=$value");
@@ -88,6 +90,41 @@ final class ApiTest extends TestCase
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /**
+     * Status and response headers (lower-case names) of a request without a body.
+     *
+     * @param non-empty-string $method
+     * @param array<string, string> $headers
+     * @return array{int, array<string, string>}
+     */
+    private static function headersOf(string $method, string $path, array $headers = []): array
+    {
+        $headers += ['X-Flatzhare-App-Version' => '1.0.0'];
+        $lines = [];
+        foreach ($headers as $name => $value) {
+            $lines[] = "$name: $value";
+        }
+        $received = [];
+        $curl = curl_init(self::$baseUrl . $path);
+        curl_setopt_array($curl, [
+            CURLOPT_CUSTOMREQUEST => $method,
+            CURLOPT_HTTPHEADER => $lines,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 10,
+            CURLOPT_HEADERFUNCTION => static function ($curl, string $line) use (&$received): int {
+                $parts = explode(':', $line, 2);
+                if (count($parts) === 2) {
+                    $received[strtolower(trim($parts[0]))] = trim($parts[1]);
+                }
+
+                return strlen($line);
+            },
+        ]);
+        curl_exec($curl);
+
+        return [(int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE), $received];
+    }
 
     /**
      * @param non-empty-string $method
@@ -180,6 +217,8 @@ final class ApiTest extends TestCase
 
     private const CODE_KEY = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
 
+    private const MAX_BODY = 256 * 1024;
+
     private static function lookup(string $join): string
     {
         return join_lookup((string) base64_decode(strtr($join, '-_', '+/'), true), (string) hex2bin(self::CODE_KEY));
@@ -212,6 +251,41 @@ final class ApiTest extends TestCase
     public function testPreflight(): void
     {
         self::assertSame(204, self::call('OPTIONS', '/v1/flat')['status']);
+        [$status, $headers] = self::headersOf('OPTIONS', '/v1/flat', ['Origin' => 'http://localhost:5080']);
+        self::assertSame(204, $status);
+        self::assertSame('http://localhost:5080', $headers['access-control-allow-origin'] ?? null);
+        self::assertStringContainsString('If-Match', $headers['access-control-allow-headers'] ?? '');
+    }
+
+    public function testCorsAllowsOnlyListedOrigins(): void
+    {
+        [, $allowed] = self::headersOf('GET', '/v1/health', ['Origin' => 'https://app.example']);
+        self::assertSame('https://app.example', $allowed['access-control-allow-origin'] ?? null);
+        self::assertSame('Origin', $allowed['vary'] ?? null);
+
+        [$status, $other] = self::headersOf('GET', '/v1/health', ['Origin' => 'https://evil.example']);
+        self::assertSame(200, $status);
+        self::assertArrayNotHasKey('access-control-allow-origin', $other);
+        self::assertSame('Origin', $other['vary'] ?? null);
+
+        [, $none] = self::headersOf('GET', '/v1/health');
+        self::assertArrayNotHasKey('access-control-allow-origin', $none);
+    }
+
+    public function testSecurityHeaders(): void
+    {
+        [, $headers] = self::headersOf('GET', '/v1/nope');
+        self::assertSame("default-src 'none'; frame-ancestors 'none'", $headers['content-security-policy'] ?? null);
+        self::assertSame('DENY', $headers['x-frame-options'] ?? null);
+        self::assertSame('no-referrer', $headers['referrer-policy'] ?? null);
+        self::assertSame('nosniff', $headers['x-content-type-options'] ?? null);
+        self::assertSame('no-store', $headers['cache-control'] ?? null);
+    }
+
+    public function testOversizedBodyIsRefused(): void
+    {
+        $res = self::call('POST', '/v1/flats', ['join' => self::newJoin(), 'name' => str_repeat('x', self::MAX_BODY), 'member_name' => 'Anna']);
+        self::assertError($res, 413, 'payload_too_large');
     }
 
     public function testCreateFlat(): void

@@ -15,8 +15,13 @@ return [
     // The flat's calendar (away dates, due dates).
     'timezone' => 'Europe/Zurich',
 
-    // Origin allowed to call the API from a browser. '*' is fine: auth is a bearer token, not cookies.
+    // Web app origin(s) allowed to call the API from a browser, comma separated, e.g.
+    // 'https://ueen.github.io, https://flat.example.org'. Phone apps don't need this.
+    // '*' works too (auth is a bearer token, not cookies), but a list is tidier.
     'cors_origin' => '*',
+
+    // Largest request body in bytes (a whole-flat backup import is the biggest request).
+    'max_body_bytes' => 4 * 1024 * 1024,
 
     // Apply pending migrations on the first request after an upload. Set false and run
     // `php index.php migrate` over SSH if you prefer to migrate by hand.

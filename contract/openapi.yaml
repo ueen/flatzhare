@@ -106,6 +106,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/ValidationFailed'
         '426':
@@ -1598,6 +1600,14 @@ components:
             $ref: '#/components/schemas/ErrorBody'
     ValidationFailed:
       description: The request body is invalid; `error.field` names the offending field.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    PayloadTooLarge:
+      description: >-
+        The request body is larger than the server accepts (`payload_too_large`; the host sets
+        the limit, 4 MiB by default). Any request with a body can get this.
       content:
         application/json:
           schema:

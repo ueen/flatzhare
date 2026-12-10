@@ -5,8 +5,10 @@
  * deploy = upload index.php + .htaccess + config.php.
  *
  * Contract: contract/openapi.yaml (the single source of truth; tests validate responses against it).
- * CLI:      php index.php migrate
+ * CLI:      php index.php check     (is this server set up right? exit 1 if not)
+ *           php index.php migrate   (apply schema migrations; also done on requests by default)
  * Local:    php -S localhost:8080 index.php   (SQLite in ./data unless configured otherwise)
+ * Hosting:  docs/HOSTING.md
  */
 
 declare(strict_types=1);
@@ -33,7 +35,8 @@ final readonly class Config
         public ?string $dbPass,
         public string $minAppVersion,
         public string $timezone,
-        public string $corsOrigin,
+        /** @var list<string> browser origins allowed to call the API, or ['*'] for any */
+        public array $corsOrigins,
         public bool $autoMigrate,
         public bool $trustProxy,
         public int $joinLimitIp,
@@ -42,6 +45,9 @@ final readonly class Config
         public int $todoDoneDays,
         /** 32 raw bytes: keys the join lookup (see join_lookup). */
         public string $codeKey,
+        public int $maxBodyBytes,
+        /** Where the config came from, for `php index.php check`. */
+        public ?string $configFile = null,
     ) {}
 
     /**
@@ -50,10 +56,12 @@ final readonly class Config
     public static function load(string $dir): self
     {
         $file = [];
+        $configFile = null;
         if (is_file($dir . '/config.php')) {
             $loaded = require $dir . '/config.php';
             if (is_array($loaded)) {
                 $file = $loaded;
+                $configFile = $dir . '/config.php';
             }
         }
         $get = static function (string $key, mixed $default) use ($file): mixed {
@@ -74,7 +82,7 @@ final readonly class Config
             dbPass: $pass === null ? null : as_string($pass),
             minAppVersion: as_string($get('min_app_version', '0.1.0')),
             timezone: as_string($get('timezone', 'Europe/Zurich')),
-            corsOrigin: as_string($get('cors_origin', '*')),
+            corsOrigins: self::origins(as_string($get('cors_origin', '*'))),
             autoMigrate: as_bool($get('auto_migrate', true)),
             trustProxy: as_bool($get('trust_proxy', false)),
             joinLimitIp: as_int($get('join_limit_ip', 20)),
@@ -82,7 +90,28 @@ final readonly class Config
             createLimitIp: as_int($get('create_limit_ip', 10)),
             todoDoneDays: max(1, as_int($get('todo_done_days', 7))),
             codeKey: self::codeKey(as_string($get('code_key', '')), $dir . '/data/code.key'),
+            maxBodyBytes: max(1024, as_int($get('max_body_bytes', 4 * 1024 * 1024))),
+            configFile: $configFile,
         );
+    }
+
+    /**
+     * 'https://a.example, https://b.example' → ['https://a.example', 'https://b.example'].
+     * Anything with a '*' allows every origin.
+     *
+     * @return list<string>
+     */
+    private static function origins(string $setting): array
+    {
+        $origins = [];
+        foreach (preg_split('/[\s,]+/', strtolower($setting), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $origin) {
+            if (str_contains($origin, '*')) {
+                return ['*'];
+            }
+            $origins[] = rtrim($origin, '/');
+        }
+
+        return $origins === [] ? ['*'] : array_values(array_unique($origins));
     }
 
     /**
@@ -94,6 +123,7 @@ final readonly class Config
     {
         $hex = $configured !== '' ? $configured : (is_file($file) ? trim((string) file_get_contents($file)) : '');
         if ($hex === '') {
+            ensure_private_dir(dirname($file));
             $hex = bin2hex(random_bytes(32));
             $old = umask(0o077);
             $written = @file_put_contents($file, $hex . "\n", LOCK_EX);
@@ -108,6 +138,23 @@ final readonly class Config
         }
 
         return $key;
+    }
+}
+
+/**
+ * Creates [$dir] for the server's own files (SQLite database, code key) and makes sure a web
+ * server never serves it, even where the root .htaccess is missing or mod_rewrite is off.
+ */
+function ensure_private_dir(string $dir): void
+{
+    if (!is_dir($dir) && !@mkdir($dir, 0o770, true) && !is_dir($dir)) {
+        throw new RuntimeException("Could not create $dir; create it and make it writable for PHP.");
+    }
+    if (!is_file($dir . '/.htaccess')) {
+        @file_put_contents($dir . '/.htaccess', "Require all denied\n");
+    }
+    if (!is_file($dir . '/index.html')) {
+        @file_put_contents($dir . '/index.html', '');
     }
 }
 
@@ -166,7 +213,7 @@ final readonly class Request
         public array $query = [],
     ) {}
 
-    public static function fromGlobals(bool $trustProxy): self
+    public static function fromGlobals(bool $trustProxy, int $maxBodyBytes = PHP_INT_MAX): self
     {
         $headers = [];
         foreach ($_SERVER as $key => $value) {
@@ -198,7 +245,15 @@ final readonly class Request
             $ip = trim(explode(',', $headers['x-forwarded-for'])[0]);
         }
 
-        $raw = file_get_contents('php://input');
+        // Refuse oversized bodies before reading them (the Content-Length can be missing or wrong,
+        // so the read itself is capped too).
+        if (as_int($_SERVER['CONTENT_LENGTH'] ?? 0) > $maxBodyBytes) {
+            throw new ApiError(413, 'payload_too_large', 'The request body is too large.');
+        }
+        $raw = file_get_contents('php://input', false, null, 0, $maxBodyBytes >= PHP_INT_MAX - 1 ? null : max(0, $maxBodyBytes + 1));
+        if ($raw !== false && strlen($raw) > $maxBodyBytes) {
+            throw new ApiError(413, 'payload_too_large', 'The request body is too large.');
+        }
         parse_str(as_string(parse_url($uri, PHP_URL_QUERY)), $query);
 
         return new self(
@@ -232,21 +287,51 @@ final readonly class Request
     }
 }
 
-function emit(Response $res, string $corsOrigin): void
+/**
+ * The Access-Control-Allow-Origin value for a request from [$origin], or null when that origin
+ * is not allowed (the browser then blocks the response; apps outside a browser don't care).
+ *
+ * @param list<string> $allowed
+ */
+function cors_origin(array $allowed, ?string $origin): ?string
+{
+    if ($allowed === ['*']) {
+        return '*';
+    }
+    $origin = $origin === null ? '' : rtrim(strtolower(trim($origin)), '/');
+
+    return $origin !== '' && in_array($origin, $allowed, true) ? $origin : null;
+}
+
+/** @param list<string> $corsOrigins */
+function emit(Response $res, array $corsOrigins, ?string $origin): void
 {
     http_response_code($res->status);
-    header('Access-Control-Allow-Origin: ' . $corsOrigin);
-    header('Access-Control-Allow-Headers: Authorization, Content-Type, If-Match, X-Flatzhare-App-Version');
-    header('Access-Control-Allow-Methods: GET, POST, PATCH, PUT, DELETE, OPTIONS');
-    header('Access-Control-Max-Age: 86400');
+    $allow = cors_origin($corsOrigins, $origin);
+    if ($allow !== null) {
+        header('Access-Control-Allow-Origin: ' . $allow);
+        header('Access-Control-Allow-Headers: Authorization, Content-Type, If-Match, X-Flatzhare-App-Version');
+        header('Access-Control-Allow-Methods: GET, POST, PATCH, PUT, DELETE, OPTIONS');
+        header('Access-Control-Max-Age: 86400');
+    }
+    if ($corsOrigins !== ['*']) {
+        header('Vary: Origin');
+    }
     header('Cache-Control: no-store');
     header('X-Content-Type-Options: nosniff');
+    // Only JSON comes from here: nothing may be framed, run or leak a referrer.
+    header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: no-referrer');
     foreach ($res->headers as $name => $value) {
         header($name . ': ' . $value);
     }
     if ($res->body !== null) {
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode($res->body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        echo json_encode(
+            $res->body,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR,
+        );
     }
 }
 
@@ -271,10 +356,7 @@ final class Db
     public static function connect(Config $config): self
     {
         if (str_starts_with($config->dbDsn, 'sqlite:')) {
-            $dir = dirname(substr($config->dbDsn, strlen('sqlite:')));
-            if (!is_dir($dir)) {
-                mkdir($dir, 0o770, true);
-            }
+            ensure_private_dir(dirname(substr($config->dbDsn, strlen('sqlite:'))));
         }
         $pdo = new PDO($config->dbDsn, $config->dbUser, $config->dbPass, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -776,18 +858,83 @@ function migrations(Config $config): array
     ];
 }
 
+/** @param array<int, mixed> $migrations */
+function latest_migration(array $migrations): int
+{
+    return $migrations === [] ? 0 : max(array_keys($migrations));
+}
+
+/** The schema version the database is at (0 for a fresh one). */
+function schema_version(Db $db): int
+{
+    try {
+        return as_int($db->one('SELECT MAX(version) AS v FROM schema_migrations')['v'] ?? 0);
+    } catch (PDOException) {
+        return 0;
+    }
+}
+
 /** @return list<int> the versions applied now */
 function migrate(Db $db, Config $config): array
+{
+    $migrations = migrations($config);
+    $latest = latest_migration($migrations);
+    // The common case on every request: one cheap query, no DDL, no lock.
+    if (schema_version($db) >= $latest) {
+        return [];
+    }
+
+    // Two requests right after an update must not both run the same migration.
+    $release = migration_lock($db, $config);
+    try {
+        return migrate_locked($db, $migrations);
+    } finally {
+        $release();
+    }
+}
+
+/** @return Closure(): void releases the lock */
+function migration_lock(Db $db, Config $config): Closure
+{
+    if ($db->driver === 'mysql') {
+        $got = as_int($db->one("SELECT GET_LOCK('flatzhare_migrate', 60) AS l")['l'] ?? 0);
+        if ($got !== 1) {
+            throw new RuntimeException('Timed out waiting for another migration to finish.');
+        }
+
+        return static function () use ($db): void {
+            $db->one("SELECT RELEASE_LOCK('flatzhare_migrate') AS l");
+        };
+    }
+    if ($db->driver === 'sqlite' && str_starts_with($config->dbDsn, 'sqlite:') && !str_contains($config->dbDsn, ':memory:')) {
+        $handle = fopen(substr($config->dbDsn, strlen('sqlite:')) . '.migrate.lock', 'c');
+        if ($handle !== false && flock($handle, LOCK_EX)) {
+            return static function () use ($handle): void {
+                flock($handle, LOCK_UN);
+                fclose($handle);
+            };
+        }
+    }
+
+    return static function (): void {};
+}
+
+/**
+ * @param array<int, list<string|Closure(Db): void>> $migrations
+ * @return list<int>
+ */
+function migrate_locked(Db $db, array $migrations): array
 {
     $opts = $db->driver === 'mysql' ? 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci' : '';
     $db->pdo->exec('CREATE TABLE IF NOT EXISTS schema_migrations (
         version INTEGER NOT NULL PRIMARY KEY,
         applied_at VARCHAR(20) NOT NULL
     ) ' . $opts);
-    $current = as_int($db->one('SELECT MAX(version) AS v FROM schema_migrations')['v'] ?? 0);
+    // Read again under the lock: another request may have just finished.
+    $current = schema_version($db);
 
     $applied = [];
-    foreach (migrations($config) as $version => $statements) {
+    foreach ($migrations as $version => $statements) {
         if ($version <= $current) {
             continue;
         }
@@ -4930,11 +5077,19 @@ function check_app_version(Request $req, Config $config): void
 
 function main(): void
 {
-    $config = Config::load(__DIR__);
+    $origin = isset($_SERVER['HTTP_ORIGIN']) && is_string($_SERVER['HTTP_ORIGIN']) ? $_SERVER['HTTP_ORIGIN'] : null;
     try {
-        $req = Request::fromGlobals($config->trustProxy);
+        $config = Config::load(__DIR__);
+    } catch (Throwable $e) {
+        error_log('[flatzhare] ' . $e);
+        emit(new Response(500, error_body('server_error', 'The server is not set up correctly.')), [], $origin);
+
+        return;
+    }
+    try {
+        $req = Request::fromGlobals($config->trustProxy, $config->maxBodyBytes);
         if ($req->method === 'OPTIONS') {
-            emit(new Response(204), $config->corsOrigin);
+            emit(new Response(204), $config->corsOrigins, $origin);
 
             return;
         }
@@ -4956,15 +5111,20 @@ function main(): void
         error_log('[flatzhare] ' . $e);
         $res = new Response(500, error_body('server_error', 'Something went wrong on the server.'));
     }
-    emit($res, $config->corsOrigin);
+    emit($res, $config->corsOrigins, $origin);
 }
 
 /** @param list<string> $argv */
 function cli(array $argv): int
 {
     $command = $argv[1] ?? '';
+    if ($command === 'check') {
+        return check_setup(__DIR__);
+    }
     if ($command !== 'migrate') {
-        fwrite(STDERR, "Usage: php index.php migrate\n");
+        fwrite(STDERR, "Usage: php index.php check|migrate\n"
+            . "  check    checks PHP, extensions, config, data folder and database\n"
+            . "  migrate  applies pending database migrations\n");
 
         return 1;
     }
@@ -4973,6 +5133,78 @@ function cli(array $argv): int
     echo $applied === [] ? "Database is up to date.\n" : 'Applied migrations: ' . implode(', ', $applied) . "\n";
 
     return 0;
+}
+
+/**
+ * `php index.php check`: everything a host needs, as a list of OK / WARN / FAIL lines.
+ * Returns 1 if anything failed.
+ */
+function check_setup(string $dir): int
+{
+    $failed = false;
+    $line = static function (string $status, string $text) use (&$failed): void {
+        if ($status === 'FAIL') {
+            $failed = true;
+        }
+        echo str_pad($status, 5) . ' ' . $text . "\n";
+    };
+
+    $line(version_compare(PHP_VERSION, '8.3.0', '>=') ? 'OK' : 'FAIL', 'PHP ' . PHP_VERSION . ' (needs 8.3 or newer)');
+    foreach (['pdo', 'mbstring', 'json'] as $ext) {
+        $line(extension_loaded($ext) ? 'OK' : 'FAIL', "PHP extension $ext");
+    }
+
+    try {
+        $config = Config::load($dir);
+    } catch (Throwable $e) {
+        $line('FAIL', 'Config: ' . $e->getMessage());
+        echo "\nNot ready.\n";
+
+        return 1;
+    }
+    $line($config->configFile !== null ? 'OK' : 'WARN', $config->configFile !== null
+        ? 'Config file ' . $config->configFile
+        : 'No config.php (copy config.example.php); using defaults and FLATZHARE_* variables');
+
+    $driver = strtolower(explode(':', $config->dbDsn, 2)[0]);
+    $line(in_array($driver, PDO::getAvailableDrivers(), true) ? 'OK' : 'FAIL', "PDO driver $driver");
+
+    $data = $dir . '/data';
+    $line(is_dir($data) && is_writable($data) ? 'OK' : 'FAIL', "Data folder $data is writable");
+    $line(is_file($data . '/.htaccess') ? 'OK' : 'WARN', 'Data folder has .htaccess (Require all denied); on nginx deny /data yourself');
+    $line(strlen($config->codeKey) === 32 ? 'OK' : 'FAIL', 'Code key (config code_key or data/code.key)');
+
+    try {
+        new DateTimeZone($config->timezone);
+        $line('OK', "Timezone {$config->timezone}");
+    } catch (Throwable) {
+        $line('FAIL', "Timezone {$config->timezone} is not valid");
+    }
+
+    try {
+        $db = Db::connect($config);
+        $line('OK', "Database connects ($driver)");
+        $latest = latest_migration(migrations($config));
+        $version = schema_version($db);
+        if ($version >= $latest) {
+            $line('OK', "Database schema is up to date (version $version)");
+        } else {
+            $line($config->autoMigrate ? 'WARN' : 'FAIL', "Database schema is at version $version of $latest; "
+                . ($config->autoMigrate ? 'the next request migrates it' : 'run: php index.php migrate'));
+        }
+    } catch (Throwable $e) {
+        $line('FAIL', 'Database: ' . $e->getMessage());
+    }
+
+    $line($config->corsOrigins === ['*'] ? 'WARN' : 'OK', $config->corsOrigins === ['*']
+        ? "CORS allows every website (cors_origin '*'); set it to your web app's origin"
+        : 'CORS allows ' . implode(', ', $config->corsOrigins));
+    $line('OK', 'Max request body ' . $config->maxBodyBytes . ' bytes; min app version ' . $config->minAppVersion
+        . '; auto migrate ' . ($config->autoMigrate ? 'on' : 'off'));
+
+    echo $failed ? "\nNot ready: fix the FAIL lines above.\n" : "\nReady.\n";
+
+    return $failed ? 1 : 0;
 }
 
 // ============================================================================ entry point
