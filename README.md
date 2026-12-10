@@ -35,3 +35,15 @@ App tests: `cd app && flutter test`.
 3. Regenerate the Dart client: `cd app && rm -rf lib/core/api/generated && dart run swagger_parser && dart run build_runner build -d`.
 
 CI fails if the generated client is out of date with the contract.
+
+## License
+
+Copyright (C) 2026 the Flatzhare contributors.
+
+Flatzhare is free software: you can redistribute it and/or modify it under the terms of the
+[GNU Affero General Public License](LICENSE) as published by the Free Software Foundation, either
+version 3 of the License, or (at your option) any later version (`AGPL-3.0-or-later`).
+
+In short: you may use, change and share it, and if you share a changed version, or run one as a
+service that others use over a network (for example your own copy of the API), you must make its
+source available under the same license.
