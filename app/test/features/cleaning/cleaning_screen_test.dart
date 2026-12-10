@@ -403,14 +403,14 @@ void main() {
       verify(() => cleaningRepo.complete(task, memberId: null)).called(1);
     });
 
-    testWidgets('the menu has Done and Take over', (tester) async {
+    testWidgets('Take over marks it done by me', (tester) async {
       final task = cleaningTask(
         'bath',
         'Clean the bathroom',
         assigneeId: 'jonas',
       );
       when(
-        () => cleaningRepo.assign(task, 'me'),
+        () => cleaningRepo.complete(task, memberId: null),
       ).thenAnswer((_) async => cleaningPlan('p', 'Weekly', [task]));
 
       await openCleaning(
@@ -430,13 +430,25 @@ void main() {
         ),
         findsNWidgets(2),
       );
+      expect(find.text('Anna did it instead of Jonas'), findsOneWidget);
       await tester.tap(find.text('Take over'));
       await tester.pumpAndSettle();
-      expect(find.text('Who does it?'), findsOneWidget);
-      expect(find.text('has it now'), findsOneWidget);
-      await tester.tap(find.text('Me'));
+      verify(() => cleaningRepo.complete(task, memberId: null)).called(1);
+    });
+
+    testWidgets('my own task has no Take over', (tester) async {
+      final task = cleaningTask('bath', 'Clean the bathroom');
+      await openCleaning(
+        tester,
+        overview: cleaningOverview(
+          plans: [
+            cleaningPlan('p', 'Weekly', [task]),
+          ],
+        ),
+      );
+      await tester.longPress(find.text('Clean the bathroom'));
       await tester.pumpAndSettle();
-      verify(() => cleaningRepo.assign(task, 'me')).called(1);
+      expect(find.text('Take over'), findsNothing);
     });
 
     testWidgets('a tap on the task does what its Done button does', (

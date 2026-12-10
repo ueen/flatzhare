@@ -94,3 +94,47 @@ class CleaningNames {
   String labelled(String id) =>
       id == meId ? '${of(id)} (${l.memberYou})' : of(id);
 }
+
+/// The symbol for a small task (counts a third), as on its switch.
+const smallTaskIcon = Icons.compress;
+
+/// A task's name with its small-task symbol and any [badges] right after it.
+class TaskTitle extends StatelessWidget {
+  const TaskTitle(
+    this.text, {
+    super.key,
+    this.small = false,
+    this.badges = const [],
+    this.style,
+  });
+
+  final String text;
+  final bool small;
+  final List<Widget> badges;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    if (!small && badges.isEmpty) return Text(text, style: style);
+    return Row(
+      spacing: 6,
+      children: [
+        Flexible(child: Text(text, style: style)),
+        if (small)
+          Tooltip(
+            message: l.cleaningSmallTask,
+            child: Icon(
+              smallTaskIcon,
+              key: const ValueKey('small-badge'),
+              size: 16,
+              color: theme.colorScheme.outline,
+              semanticLabel: l.cleaningSmallTask,
+            ),
+          ),
+        ...badges,
+      ],
+    );
+  }
+}

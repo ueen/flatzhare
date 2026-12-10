@@ -386,19 +386,16 @@ class _TaskDraftTile extends StatelessWidget {
       weekday: task.weekday,
       intervalDays: task.intervalDays,
     );
-    final subtitle = removed
-        ? l.cleaningTaskRemovedOnSave
-        : task.small
-        ? '$schedule, ${l.cleaningSmallTag}'
-        : schedule;
+    final subtitle = removed ? l.cleaningTaskRemovedOnSave : schedule;
     return ListTile(
       contentPadding: const EdgeInsets.only(right: 4),
       leading: Checkbox(
         value: task.included,
         onChanged: (v) => onTick(v ?? false),
       ),
-      title: Text(
+      title: TaskTitle(
         task.name,
+        small: task.small,
         style: task.included
             ? null
             : TextStyle(color: theme.colorScheme.outline),

@@ -526,6 +526,11 @@
   "cleaningDone": "Done",
   "cleaningMarkDone": "Mark as done",
   "cleaningTakeOver": "Take over",
+  "cleaningTakeOverHint": "{me} did it instead of {assignee}",
+  "@cleaningTakeOverHint": {
+    "description": "Under Take over in the task menu: taking over marks the task done by this member.",
+    "placeholders": {"me": {"type": "String"}, "assignee": {"type": "String"}}
+  },
   "cleaningUndoDone": "Undo “done”",
   "cleaningNeverDone": "Not done yet",
   "cleaningNobodyHome": "Nobody at home",
@@ -936,15 +941,10 @@
   "cleaningScheduleMissing": "Pick a weekday, an interval, or both.",
   "cleaningSmallTask": "Small task",
   "cleaningSmallTaskHint": "Counts a third in the rotation, e.g. taking out the trash.",
-  "cleaningSmallTag": "small",
   "cleaningDidYouDoIt": "Did you do it?",
   "cleaningYesMe": "Yes, I did",
   "cleaningNoItWas": "No, it was",
   "cleaningWasUp": "was up",
-  "cleaningWhoDoesIt": "Who does it?",
-  "cleaningMe": "Me",
-  "cleaningOrSomeoneElse": "Or",
-  "cleaningHasItNow": "has it now",
   "splitCommonTitle": "Common space",
   "splitRoomsTitle": "Rooms",
   "ok": "OK",
@@ -1123,7 +1123,6 @@
       }
     }
   },
-  "cleaningHistorySmall": "small",
   "cleaningHistoryOthers": "Others",
   "cleaningHistoryInfo": "How tasks are shared",
   "cleaningHistoryInfoAssign": "Each task goes to whoever has done the least compared with their fair share over the last 4 weeks.",

@@ -671,31 +671,25 @@ class _EntryTile extends StatelessWidget {
         : entry.taskName;
     return ListTile(
       leading: avatar,
-      title: forId == null
-          ? Text(title)
-          : Row(
-              children: [
-                Flexible(child: Text(title)),
-                const SizedBox(width: 6),
-                Tooltip(
-                  message: l.cleaningHistoryFor(names.of(forId)),
-                  child: Icon(
-                    helpedIcon,
-                    key: const ValueKey('helped-badge'),
-                    size: 16,
-                    color: theme.colorScheme.primary,
-                    semanticLabel: l.cleaningHistoryFor(names.of(forId)),
-                  ),
-                ),
-              ],
+      title: TaskTitle(
+        title,
+        small: entry.small,
+        badges: [
+          if (forId != null)
+            Tooltip(
+              message: l.cleaningHistoryFor(names.of(forId)),
+              child: Icon(
+                helpedIcon,
+                key: const ValueKey('helped-badge'),
+                size: 16,
+                color: theme.colorScheme.primary,
+                semanticLabel: l.cleaningHistoryFor(names.of(forId)),
+              ),
             ),
-      // Only names: "You" reads oddly next to them, in German even more.
-      subtitle: Text(
-        [
-          names.of(entry.memberId),
-          if (entry.small) l.cleaningHistorySmall,
-        ].join(' '),
+        ],
       ),
+      // Only names: "You" reads oddly next to them, in German even more.
+      subtitle: Text(names.of(entry.memberId)),
       trailing: Text(
         pastDayText(context, today, entry.doneOn),
         style: theme.textTheme.bodySmall,

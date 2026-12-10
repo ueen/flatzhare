@@ -1075,8 +1075,12 @@ paths:
     post:
       tags: [cleaning]
       operationId: assignCleaningTask
-      summary: Take over or hand over a rotation task
-      description: Sets who does the task this time. Logged; does not change fairness until it is done.
+      deprecated: true
+      summary: Hand over a rotation task (old apps only)
+      description: >-
+        Sets who does the task this time. Logged; does not change fairness until it is done.
+        Kept for app versions up to 0.7: since then, taking over a task means doing it, which
+        is `POST /cleaning/tasks/{taskId}/complete`.
       parameters:
         - $ref: '#/components/parameters/TaskId'
         - $ref: '#/components/parameters/IfMatch'

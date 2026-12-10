@@ -685,6 +685,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get cleaningTakeOver => 'Übernehmen';
 
   @override
+  String cleaningTakeOverHint(String me, String assignee) {
+    return '$me hat es statt $assignee gemacht';
+  }
+
+  @override
   String get cleaningUndoDone => '„Erledigt“ zurücknehmen';
 
   @override
@@ -1226,9 +1231,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Zählt in der Rotation ein Drittel, z. B. Müll rausbringen.';
 
   @override
-  String get cleaningSmallTag => 'klein';
-
-  @override
   String get cleaningDidYouDoIt => 'Hast du\'s gemacht?';
 
   @override
@@ -1239,18 +1241,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get cleaningWasUp => 'war dran';
-
-  @override
-  String get cleaningWhoDoesIt => 'Wer macht\'s?';
-
-  @override
-  String get cleaningMe => 'Ich';
-
-  @override
-  String get cleaningOrSomeoneElse => 'Oder';
-
-  @override
-  String get cleaningHasItNow => 'hat\'s gerade';
 
   @override
   String get splitCommonTitle => 'Gemeinschaftsfläche';
@@ -1480,9 +1470,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String cleaningHistoryFor(String name) {
     return 'für $name';
   }
-
-  @override
-  String get cleaningHistorySmall => 'klein';
 
   @override
   String get cleaningHistoryOthers => 'Andere';

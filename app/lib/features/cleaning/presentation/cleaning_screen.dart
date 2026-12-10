@@ -28,7 +28,7 @@ class CleaningScreen extends ConsumerStatefulWidget {
   ConsumerState<CleaningScreen> createState() => _CleaningScreenState();
 }
 
-enum _TaskAction { done, doneBy, reassign, undo }
+enum _TaskAction { done, doneBy, takeOver, undo }
 
 class _CleaningScreenState extends ConsumerState<CleaningScreen> {
   /// Members or tasks with a request in flight.
@@ -78,9 +78,6 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
     await _run(task.id, () => _repo.undo(id));
   }
 
-  Future<void> _assign(CleaningTask task, String memberId) =>
-      _run(task.id, () => _repo.assign(task, memberId));
-
   /// "Did you do it?": me, or one of the others, with the one whose turn it
   /// was highlighted. Then the task is done for whoever was picked.
   Future<void> _doneBy(
@@ -111,32 +108,6 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
     final assignee = task.assigneeId;
     if (assignee == null || assignee == flat.meId) return _complete(task);
     return _doneBy(task, flat, names);
-  }
-
-  /// "Übernehmen": who does it next time, me or someone else at home.
-  Future<void> _reassign(
-    CleaningTask task,
-    FlatState flat,
-    CleaningNames names,
-  ) async {
-    final l = AppLocalizations.of(context);
-    final id = await showDialog<String>(
-      context: context,
-      builder: (context) => _WhoDialog(
-        title: l.cleaningWhoDoesIt,
-        meLabel: l.cleaningMe,
-        othersLabel: l.cleaningOrSomeoneElse,
-        highlightHint: l.cleaningHasItNow,
-        meId: flat.meId,
-        members: [
-          for (final m in flat.members)
-            if (m.status != MemberStatus.away) m,
-        ],
-        highlightId: task.assigneeId,
-        names: names,
-      ),
-    );
-    if (id != null && id != task.assigneeId) await _assign(task, id);
   }
 
   Future<void> _taskActions(
@@ -171,8 +142,9 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
         await _doneBy(task, flat, names);
       case _TaskAction.doneBy:
         await _complete(task, by: memberId == flat.meId ? null : memberId);
-      case _TaskAction.reassign:
-        await _reassign(task, flat, names);
+      case _TaskAction.takeOver:
+        // Taking over means doing it: done, by me, instead of the assignee.
+        await _complete(task);
       case _TaskAction.undo:
         await _undo(task);
     }
@@ -790,11 +762,20 @@ class _TaskActionsSheet extends StatelessWidget {
               title: Text(l.cleaningDone),
               onTap: () => pick(_TaskAction.done),
             ),
-          if (rotation)
+          if (!doneToday &&
+              rotation &&
+              task.assigneeId != null &&
+              task.assigneeId != meId)
             ListTile(
               leading: const Icon(Icons.swap_horiz),
               title: Text(l.cleaningTakeOver),
-              onTap: () => pick(_TaskAction.reassign),
+              subtitle: Text(
+                l.cleaningTakeOverHint(
+                  names.of(meId),
+                  names.of(task.assigneeId),
+                ),
+              ),
+              onTap: () => pick(_TaskAction.takeOver),
             ),
           // Only for a slip of the finger: today's tick can be taken back.
           if (task.lastCompletionId != null && on == today)

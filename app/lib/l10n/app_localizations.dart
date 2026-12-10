@@ -1211,6 +1211,12 @@ abstract class AppLocalizations {
   /// **'Take over'**
   String get cleaningTakeOver;
 
+  /// Under Take over in the task menu: taking over marks the task done by this member.
+  ///
+  /// In en, this message translates to:
+  /// **'{me} did it instead of {assignee}'**
+  String cleaningTakeOverHint(String me, String assignee);
+
   /// No description provided for @cleaningUndoDone.
   ///
   /// In en, this message translates to:
@@ -2033,12 +2039,6 @@ abstract class AppLocalizations {
   /// **'Counts a third in the rotation, e.g. taking out the trash.'**
   String get cleaningSmallTaskHint;
 
-  /// No description provided for @cleaningSmallTag.
-  ///
-  /// In en, this message translates to:
-  /// **'small'**
-  String get cleaningSmallTag;
-
   /// No description provided for @cleaningDidYouDoIt.
   ///
   /// In en, this message translates to:
@@ -2062,30 +2062,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'was up'**
   String get cleaningWasUp;
-
-  /// No description provided for @cleaningWhoDoesIt.
-  ///
-  /// In en, this message translates to:
-  /// **'Who does it?'**
-  String get cleaningWhoDoesIt;
-
-  /// No description provided for @cleaningMe.
-  ///
-  /// In en, this message translates to:
-  /// **'Me'**
-  String get cleaningMe;
-
-  /// No description provided for @cleaningOrSomeoneElse.
-  ///
-  /// In en, this message translates to:
-  /// **'Or'**
-  String get cleaningOrSomeoneElse;
-
-  /// No description provided for @cleaningHasItNow.
-  ///
-  /// In en, this message translates to:
-  /// **'has it now'**
-  String get cleaningHasItNow;
 
   /// No description provided for @splitCommonTitle.
   ///
@@ -2440,12 +2416,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'for {name}'**
   String cleaningHistoryFor(String name);
-
-  /// No description provided for @cleaningHistorySmall.
-  ///
-  /// In en, this message translates to:
-  /// **'small'**
-  String get cleaningHistorySmall;
 
   /// No description provided for @cleaningHistoryOthers.
   ///

@@ -101,11 +101,12 @@ abstract class CleaningClient {
     @Body() CompleteTaskRequest? body,
   });
 
-  /// Take over or hand over a rotation task.
+  /// Hand over a rotation task (old apps only).
   ///
-  /// Sets who does the task this time. Logged; does not change fairness until it is done.
+  /// Sets who does the task this time. Logged; does not change fairness until it is done. Kept for app versions up to 0.7: since then, taking over a task means doing it, which is `POST /cleaning/tasks/{taskId}/complete`.
   ///
   /// [ifMatch] - The `version` the client last saw. A mismatch answers 409.
+  @Deprecated('This method is marked as deprecated')
   @POST('/cleaning/tasks/{taskId}/assign')
   Future<CleaningPlan> assignCleaningTask({
     @Path('taskId') required String taskId,

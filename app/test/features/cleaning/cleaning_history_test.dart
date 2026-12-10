@@ -108,7 +108,8 @@ void main() {
       expect(find.byType(CustomPaint), findsWidgets);
       expect(find.text('2 tasks'), findsOneWidget);
       expect(find.text('Anna (you)'), findsOneWidget);
-      expect(find.text('Jonas'), findsOneWidget);
+      // In the shares, and under the trash he took out.
+      expect(find.text('Jonas'), findsNWidgets(2));
       expect(find.text('75% fair 50%'), findsOneWidget);
       expect(find.text('25% fair 50%'), findsOneWidget);
       expect(
@@ -122,7 +123,9 @@ void main() {
       expect(find.byTooltip('for Jonas'), findsOneWidget);
       expect(find.text('today'), findsOneWidget);
       expect(find.text('Trash'), findsOneWidget);
-      expect(find.text('Jonas small'), findsOneWidget);
+      // Small tasks carry their symbol after the title, not a word.
+      expect(find.byKey(const ValueKey('small-badge')), findsOneWidget);
+      expect(find.textContaining('small'), findsNothing);
       expect(find.text('yesterday'), findsOneWidget);
 
       // Only the task done for someone else carries the helping hand, after

@@ -72,14 +72,6 @@ class CleaningRepository {
       );
 
   /// Rotation only: [memberId] does it (take over / hand over).
-  Future<CleaningPlan> assign(CleaningTask task, String memberId) => _change(
-    () => _api.cleaning.assignCleaningTask(
-      taskId: task.id,
-      ifMatch: '${task.version}',
-      body: AssignTaskRequest(memberId: memberId),
-    ),
-  );
-
   Future<CleaningPlan> undo(String completionId) => _change(
     () => _api.cleaning.undoCleaningCompletion(completionId: completionId),
   );

@@ -213,7 +213,8 @@ class _TaskSheetState extends State<TaskSheet> {
           isDense: true,
           prefixText: '${l.cleaningIntervalLabel} ',
           suffixText: l.cleaningIntervalSuffix,
-          hintText: '7',
+          // Not a number: an empty box must never look filled in.
+          hintText: 'X',
           errorText: _intervalError(l),
         ),
       ),
@@ -300,7 +301,7 @@ class _TaskSheetState extends State<TaskSheet> {
             if (!widget.allTasks)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                secondary: const Icon(Icons.compress),
+                secondary: const Icon(smallTaskIcon),
                 title: Text(l.cleaningSmallTask),
                 subtitle: Text(l.cleaningSmallTaskHint),
                 value: _d.small,
