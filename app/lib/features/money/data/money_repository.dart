@@ -20,10 +20,7 @@ class MoneyRepository {
   static const _key = 'money.overview';
 
   /// The cached overview, updated on every change. `null` until the first fetch.
-  Stream<MoneyOverview?> watch() => _db
-      .customSelect('SELECT 1', readsFrom: {_db.cacheMeta})
-      .watch()
-      .asyncMap((_) => _load());
+  Stream<MoneyOverview?> watch() => _db.watchTables([_db.cacheMeta], _load);
 
   /// Changes running, and a counter that moves on every start and end of
   /// one. A background fetch that overlaps a change may be older than the

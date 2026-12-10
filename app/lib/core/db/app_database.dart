@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -59,6 +61,30 @@ class AppDatabase extends _$AppDatabase {
       driftWorker: Uri.parse('drift_worker.js'),
     ),
   );
+
+  /// [load] now and again after every write to [tables].
+  ///
+  /// Listens to drift's table updates rather than watching a query: a query
+  /// stream drops a result equal to the last one, and on the web that hid
+  /// local changes until the next sync replaced the whole table.
+  Stream<T> watchTables<T>(
+    Iterable<ResultSetImplementation<dynamic, dynamic>> tables,
+    Future<T> Function() load,
+  ) {
+    StreamSubscription<void>? updates;
+    late final StreamController<void> ticks;
+    ticks = StreamController<void>(
+      onListen: () {
+        // Listen first, so a write during the first read is not missed.
+        updates = tableUpdates(
+          TableUpdateQuery.onAllTables(tables),
+        ).listen((_) => ticks.add(null));
+        ticks.add(null);
+      },
+      onCancel: () => updates?.cancel(),
+    );
+    return ticks.stream.asyncMap((_) => load());
+  }
 
   Future<void> setMeta(String key, String value) => into(
     cacheMeta,

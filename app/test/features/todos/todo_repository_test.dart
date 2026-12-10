@@ -76,6 +76,29 @@ void main() {
     expect((await next)!.items.map((t) => t.text), ['New']);
   });
 
+  test('watch shows a priority toggle before the server answers', () async {
+    serverHas([todo('a', 'Milk')]);
+    await repo.refresh();
+    final seen = <bool>[];
+    final sub = repo.watch().listen((l) => seen.add(l!.items.single.priority));
+    await pumpEventQueue();
+    final answer = Completer<Todo>();
+    when(
+      () => todos.updateTodo(
+        todoId: any(named: 'todoId'),
+        ifMatch: any(named: 'ifMatch'),
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) => answer.future);
+    final a = todo('a', 'Milk');
+    final saving = repo.update(a, a.copyWith(priority: true));
+    await pumpEventQueue();
+    expect(seen, [false, true]);
+    answer.complete(todo('a', 'Milk', priority: true, version: 2));
+    await saving;
+    await sub.cancel();
+  });
+
   test(
     'update sends the full body with If-Match and caches the result',
     () async {

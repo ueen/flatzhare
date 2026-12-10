@@ -19,10 +19,7 @@ class CleaningRepository {
   static const _key = 'cleaning.overview';
 
   /// The cached overview, updated on every change. `null` until the first fetch.
-  Stream<CleaningOverview?> watch() => _db
-      .customSelect('SELECT 1', readsFrom: {_db.cacheMeta})
-      .watch()
-      .asyncMap((_) => _load());
+  Stream<CleaningOverview?> watch() => _db.watchTables([_db.cacheMeta], _load);
 
   /// Changes running, and a counter that moves on every start and end of
   /// one. A background fetch that overlaps a change may be older than the

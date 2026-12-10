@@ -42,11 +42,9 @@ class TodoRepository {
   }
 
   /// The cached list, updated on every change. `null` until the first fetch.
-  /// Drift's query stream listens before its first read, so no write is missed.
-  Stream<TodoList?> watch() => _db
-      .customSelect('SELECT 1', readsFrom: {_db.cachedTodos, _db.cacheMeta})
-      .watch()
-      .asyncMap((_) => _load());
+  /// Every cache write wakes it, so the tab shows a change at once.
+  Stream<TodoList?> watch() =>
+      _db.watchTables([_db.cachedTodos, _db.cacheMeta], _load);
 
   /// Replaces the cache with the server's list. Waits for local changes in
   /// flight, and fetches again if one started meanwhile, so a toggle or a new
