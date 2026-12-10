@@ -286,6 +286,26 @@ void main() {
       expect(find.text('Jonas asks for the flat info'), findsNothing);
     });
 
+    testWidgets('a first copy names the sender and waits for an OK', (
+      tester,
+    ) async {
+      final vault = FakeVaultController(
+        const VaultView(
+          offers: [VaultOffer(id: 'e1', memberId: 'jonas', entries: 3)],
+        ),
+      );
+      await openInfo(tester, vault: () => vault);
+
+      expect(find.text('Jonas sent you the flat info'), findsOneWidget);
+      expect(find.text('3 entries'), findsOneWidget);
+      expect(find.textContaining('Is Jonas one of your flatmates?'), findsOne);
+
+      await tester.tap(find.text('Not my flatmate'));
+      await tester.pumpAndSettle();
+      expect(vault.calls, contains('refuse e1'));
+      expect(find.text('Jonas sent you the flat info'), findsNothing);
+    });
+
     testWidgets('a linked device says it syncs, and shows no waiting card', (
       tester,
     ) async {

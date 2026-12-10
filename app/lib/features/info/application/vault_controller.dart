@@ -48,6 +48,7 @@ class VaultController extends Notifier<VaultView> {
     final view = await _sync.refresh();
     state = VaultView(
       asks: view.asks,
+      offers: view.offers,
       mine: view.mine,
       myFingerprint: view.myFingerprint,
       received: view.received ?? state.received,
@@ -75,6 +76,20 @@ class VaultController extends Notifier<VaultView> {
 
   Future<void> decline(VaultAsk ask) async {
     await _sync.decline(ask);
+    await refresh();
+  }
+
+  /// The person confirmed the sender of [offer] is a flatmate.
+  Future<void> takeOffer(VaultOffer offer) async {
+    final merge = await _sync.takeOffer(offer);
+    await refresh();
+    if (merge != null && !merge.isEmpty) {
+      state = state.copyWith(received: () => merge);
+    }
+  }
+
+  Future<void> refuseOffer(VaultOffer offer) async {
+    await _sync.refuseOffer(offer);
     await refresh();
   }
 

@@ -161,6 +161,18 @@ class FakeVaultController extends VaultController {
   }
 
   @override
+  Future<void> takeOffer(VaultOffer offer) async {
+    calls.add('take ${offer.id}');
+    state = state.copyWith(offers: const []);
+  }
+
+  @override
+  Future<void> refuseOffer(VaultOffer offer) async {
+    calls.add('refuse ${offer.id}');
+    state = state.copyWith(offers: const []);
+  }
+
+  @override
   Future<void> cancelMine() async {
     calls.add('cancel');
     state = state.copyWith(mine: () => null);

@@ -21,7 +21,8 @@ invitation code, and against attacks on the web app itself.**
 - An **outsider with no code** gets nothing. The join endpoint is rate limited, and guessing the
   code online is hopeless.
 - **Anyone with the code** (an old group chat, a former flatmate) can join the flat. They can't
-  get the flat info without a flatmate tapping *Send*, with one exception (H1 below).
+  get the flat info without a flatmate tapping *Send*, and a new device asks its person before
+  it takes a first copy from anyone (H1 below).
 - The **weak points are the code and the devices**, not the cryptography. Treat the code like
   a house key: rotate it when someone moves out or when it may have leaked.
 
@@ -47,7 +48,7 @@ invitation code, and against attacks on the web app itself.**
 
 | # | Severity | Finding | Status |
 |---|---|---|---|
-| H1 | High | Any code holder could push a forged copy of the flat info | **Fixed** in this branch |
+| H1 | High | Any code holder could push a forged copy of the flat info | **Fixed**; first copy needs a person's OK |
 | M1 | Medium | The web app shares the `ueen.github.io` origin | Open: recommendation |
 | M2 | Medium | Web app supply chain (Pages build, CDN for the Flutter engine) | Open: recommendation |
 | M3 | Medium | Former members keep their copy and K until the code is rotated | By design, documented |
@@ -74,14 +75,22 @@ another request. Tests in `app/test/features/info/vault_sync_test.dart` cover ea
 fail on the old code.
 
 **This changes the protocol the owner approved on 2026-12-07** (the sender key is no longer
-fresh per message). The envelope format and the test vectors stay the same.
+fresh per message). The envelope format and the test vectors stay the same. The owner approved
+the change on 2026-12-10.
 
-**What remains:** a new device trusts the first member device that answers its request (trust
-on first use). A code holder who has joined as a member, runs a modified app, and is quicker
-than the real flatmates could hand a new device a forged copy, and that device would then
-spread the forged trust entry. That attacker is visible in the member list. Proper fix for
-later: sign trust entries (Ed25519), or show the sender's name on the new device and let the
-person confirm it.
+**First copy, confirmed by hand (2026-12-10):** a new device used to trust the first member
+device that answered its request (trust on first use). A code holder who had joined as a
+member, ran a modified app, and was quicker than the real flatmates could hand a new device a
+forged copy, and that device would then spread the forged trust entry. Now the new device
+shows the sender's member name ("Jonas sent you the flat info. Is Jonas one of your
+flatmates?") and merges nothing until the person taps *Take it*. *Not my flatmate* drops the
+copy. Tests: `a first copy from a code holder is dropped when refused` and `a first copy waits
+for an OK across refreshes`.
+
+**What remains:** the name comes from the member list, and every member can rename anyone, so
+an attacker could take a flatmate's name (the audit log shows it). The person also has to
+read the card rather than tap through. Signing trust entries (Ed25519) would close this fully;
+not worth the complexity for now.
 
 ### M1: shared web origin
 

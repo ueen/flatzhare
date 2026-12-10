@@ -3094,6 +3094,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This flat is on the server {host}. Invite links lead there; whoever types the code picks this server under \"Server\" first.'**
   String inviteServerNote(String host);
+
+  /// No description provided for @vaultOfferTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} sent you the flat info'**
+  String vaultOfferTitle(String name);
+
+  /// No description provided for @vaultOfferEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry} other{{count} entries}}'**
+  String vaultOfferEntries(int count);
+
+  /// No description provided for @vaultOfferCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Is {name} one of your flatmates? Only take it if you\'re sure: from now on, your device trusts updates from their devices.'**
+  String vaultOfferCheck(String name);
+
+  /// No description provided for @vaultOfferTake.
+  ///
+  /// In en, this message translates to:
+  /// **'Take it'**
+  String get vaultOfferTake;
+
+  /// No description provided for @vaultOfferRefuse.
+  ///
+  /// In en, this message translates to:
+  /// **'Not my flatmate'**
+  String get vaultOfferRefuse;
 }
 
 class _AppLocalizationsDelegate

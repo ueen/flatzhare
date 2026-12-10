@@ -1917,4 +1917,31 @@ class AppLocalizationsDe extends AppLocalizations {
   String inviteServerNote(String host) {
     return 'Diese WG liegt auf dem Server $host. Einladungslinks führen dorthin; wer den Code eintippt, wählt zuerst unter „Server“ diesen Server.';
   }
+
+  @override
+  String vaultOfferTitle(String name) {
+    return '$name hat dir die WG-Infos geschickt';
+  }
+
+  @override
+  String vaultOfferEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Einträge',
+      one: '1 Eintrag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultOfferCheck(String name) {
+    return 'Wohnt $name wirklich mit dir zusammen? Nimm sie nur an, wenn du sicher bist: Dein Gerät vertraut ab jetzt den Änderungen von dieser Person.';
+  }
+
+  @override
+  String get vaultOfferTake => 'Annehmen';
+
+  @override
+  String get vaultOfferRefuse => 'Nicht aus meiner WG';
 }

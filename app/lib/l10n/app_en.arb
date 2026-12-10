@@ -1480,5 +1480,31 @@
         "type": "String"
       }
     }
-  }
+  },
+  "vaultOfferTitle": "{name} sent you the flat info",
+  "@vaultOfferTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultOfferEntries": "{count, plural, =1{1 entry} other{{count} entries}}",
+  "@vaultOfferEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultOfferCheck": "Is {name} one of your flatmates? Only take it if you're sure: from now on, your device trusts updates from their devices.",
+  "@vaultOfferCheck": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultOfferTake": "Take it",
+  "vaultOfferRefuse": "Not my flatmate"
 }

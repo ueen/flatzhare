@@ -79,6 +79,12 @@ class VaultCards extends ConsumerWidget {
           ask: ask,
           name: names[ask.request.memberId],
         ),
+      for (final offer in view.offers)
+        _OfferCard(
+          key: ValueKey(offer.id),
+          offer: offer,
+          name: names[offer.memberId],
+        ),
       // A linked device's open request is only its check for updates.
       if (mine != null &&
           mine.status == VaultRequestStatus.open &&
@@ -231,6 +237,47 @@ class _AskCard extends ConsumerWidget {
               FilledButton(
                 onPressed: () => run(() => vault.approve(ask)),
                 child: Text(l.vaultSend),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A flatmate's device sent the first copy: is it really a flatmate?
+class _OfferCard extends ConsumerWidget {
+  const _OfferCard({super.key, required this.offer, required this.name});
+
+  final VaultOffer offer;
+  final String? name;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final vault = ref.read(vaultControllerProvider.notifier);
+    final who = name ?? l.vaultSomeone;
+    return _VaultCard(
+      icon: Icons.mark_email_unread_outlined,
+      title: l.vaultOfferTitle(who),
+      body: [
+        Text(l.vaultOfferEntries(offer.entries)),
+        const SizedBox(height: 4),
+        Text(l.vaultOfferCheck(who)),
+      ],
+      actions: [
+        _Busy(
+          builder: (run) => Wrap(
+            spacing: 8,
+            children: [
+              TextButton(
+                onPressed: () => run(() => vault.refuseOffer(offer)),
+                child: Text(l.vaultOfferRefuse),
+              ),
+              FilledButton(
+                onPressed: () => run(() => vault.takeOffer(offer)),
+                child: Text(l.vaultOfferTake),
               ),
             ],
           ),

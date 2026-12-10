@@ -23,12 +23,20 @@ void main() {
     await anna.sync.refresh(); // registers Anna's device
   });
 
-  /// Ben asks, Anna approves, Ben has the notes.
+  /// A new device confirms the first copy it was offered and takes it.
+  Future<InfoMerge?> takeFirst(_Device d) async {
+    final offer = (await d.sync.refresh()).offers.single;
+    final merge = await d.sync.takeOffer(offer);
+    await d.sync.refresh();
+    return merge;
+  }
+
+  /// Ben asks, Anna approves, Ben confirms it's Anna and has the notes.
   Future<void> pair() async {
     expect(await ben.sync.request('bahnhofstr 12'), 1);
     final view = await anna.sync.refresh();
     await anna.sync.approve(view.asks.single);
-    await ben.sync.refresh();
+    await takeFirst(ben);
   }
 
   test('a new flatmate asks, a flatmate approves, the notes arrive', () async {
@@ -41,8 +49,18 @@ void main() {
     expect(ask.fingerprint, (await ben.sync.refresh()).myFingerprint);
 
     await anna.sync.approve(ask);
+    // Ben's device asks him first whether Anna is a flatmate.
+    final offered = await ben.sync.refresh();
+    expect(offered.received, isNull);
+    expect(ben.local.info.visible, isEmpty);
+    final offer = offered.offers.single;
+    expect(offer.memberId, 'anna');
+    expect(offer.entries, 1);
+    expect(offered.mine?.status, VaultRequestStatus.answered);
+
+    expect((await ben.sync.takeOffer(offer))?.added, 1);
     final got = await ben.sync.refresh();
-    expect(got.received?.added, 1);
+    expect(got.offers, isEmpty);
     expect(got.mine, isNull, reason: 'the answered request is closed');
     expect(ben.local.info.visible.single.content, 'Wi-Fi\nsecret');
     expect(server.requests, isEmpty);
@@ -199,7 +217,7 @@ void main() {
     await carla.sync.request('Bahnhofstr 12');
     final asks = (await anna.sync.refresh()).asks;
     await anna.sync.approve(asks.single);
-    await carla.sync.refresh();
+    await takeFirst(carla);
 
     await anna.sync.memberRemoved('ben');
     await ben.sync.refresh(); // drains whatever was sent before
@@ -304,7 +322,14 @@ void main() {
       await ben.sync.refresh();
       ben.local.edit('door', 'Door code 4711');
       await ben.sync.changed();
-      await carla.sync.refresh();
+      // Both copies ask for an OK; once Carla takes one, the other comes
+      // from a device she trusts and is taken on its own.
+      final offers = (await carla.sync.refresh()).offers;
+      expect(offers.map((o) => o.memberId), unorderedEquals(['anna', 'ben']));
+      await carla.sync.takeOffer(
+        offers.firstWhere((o) => o.memberId == 'anna'),
+      );
+      expect((await carla.sync.refresh()).offers, isEmpty);
       expect(carla.local.info.visible.length, 2);
       expect(carla.local.info.trusts(ben.pubkey), isTrue);
       expect(
@@ -313,6 +338,41 @@ void main() {
       );
     },
   );
+
+  test('a first copy from a code holder is dropped when refused', () async {
+    // Mallory joined with the code and answers Ben's request with a copy
+    // that lists her device, before any real flatmate does.
+    final mallory = _Device(server, 'mallory', knowsCode: true);
+    await mallory.sync.refresh(); // registers
+    await ben.sync.request('bahnhofstr 12');
+    await ben.sync.refresh(); // registers Ben's device
+    mallory.local.info = _info(notes: {'x': 'Fake Wi-Fi'})
+        .withDevice(TrustedDevice(pubkey: mallory.pubkey, memberId: 'mallory'))
+        .withDevice(TrustedDevice(pubkey: ben.pubkey, memberId: 'ben'));
+    await mallory.sync.changed();
+
+    final offer = (await ben.sync.refresh()).offers.single;
+    expect(offer.memberId, 'mallory', reason: 'the name Ben sees is hers');
+    expect(ben.local.info.trusts(mallory.pubkey), isFalse);
+
+    await ben.sync.refuseOffer(offer);
+    final view = await ben.sync.refresh();
+    expect(view.offers, isEmpty);
+    expect(view.mine, isNull, reason: 'Ben can ask again');
+    expect(ben.local.info.visible, isEmpty);
+    expect(ben.local.info.trusts(mallory.pubkey), isFalse);
+    expect(server.envelopes.values.where((e) => e.to == ben.deviceId), isEmpty);
+  });
+
+  test('a first copy waits for an OK across refreshes', () async {
+    await ben.sync.request('bahnhofstr 12');
+    await anna.sync.approve((await anna.sync.refresh()).asks.single);
+    expect((await ben.sync.refresh()).offers, hasLength(1));
+    expect((await ben.sync.refresh()).offers, hasLength(1));
+    expect(ben.local.info.visible, isEmpty);
+    expect(await takeFirst(ben), isNotNull);
+    expect(ben.local.info.trusts(anna.pubkey), isTrue);
+  });
 
   test('an offline push is sent on the next refresh', () async {
     await pair();

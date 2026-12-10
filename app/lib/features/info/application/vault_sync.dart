@@ -69,10 +69,31 @@ class VaultAsk {
   final String fingerprint;
 }
 
+/// A first copy of the flat info, from a flatmate's device this device
+/// doesn't know yet. Taken only once the person here says the sender is
+/// really a flatmate: taking it also means trusting the devices it lists.
+class VaultOffer {
+  const VaultOffer({
+    required this.id,
+    required this.memberId,
+    required this.entries,
+  });
+
+  /// The envelope's id.
+  final String id;
+
+  /// Whose device sent it, as the server lists it.
+  final String memberId;
+
+  /// How many entries the copy holds.
+  final int entries;
+}
+
 /// What the tab shows about the transfer.
 class VaultView {
   const VaultView({
     this.asks = const [],
+    this.offers = const [],
     this.mine,
     this.myFingerprint,
     this.received,
@@ -82,6 +103,9 @@ class VaultView {
 
   /// Requests waiting for this member's OK.
   final List<VaultAsk> asks;
+
+  /// First copies waiting for this person's OK.
+  final List<VaultOffer> offers;
 
   /// This device's own request (open or declined), if any.
   final VaultRequest? mine;
@@ -103,10 +127,12 @@ class VaultView {
 
   VaultView copyWith({
     List<VaultAsk>? asks,
+    List<VaultOffer>? offers,
     VaultRequest? Function()? mine,
     InfoMerge? Function()? received,
   }) => VaultView(
     asks: asks ?? this.asks,
+    offers: offers ?? this.offers,
     mine: mine != null ? mine() : this.mine,
     myFingerprint: myFingerprint,
     received: received != null ? received() : this.received,
@@ -149,6 +175,9 @@ class VaultSync {
   /// When this device last asked for updates it may have missed.
   DateTime? _askedLatest;
 
+  /// First copies from the last refresh, opened, waiting for an OK.
+  var _held = <String, _Held>{};
+
   /// How often a linked device asks for missed updates on its own. An
   /// envelope waits a day at most, so a device that was off longer missed it.
   static const latestEvery = Duration(hours: 6);
@@ -172,8 +201,9 @@ class VaultSync {
     // 1. Copies from flatmates. A copy counts only from a device on this
     // device's trusted list: senders seal with their own device key, so the
     // envelope's key names the sender. A device that asked and isn't linked
-    // yet has no list to go by; it takes the copy from the flatmate who
-    // answered: a device the server lists, whose copy trusts both.
+    // yet has no list to go by. It offers the copy from the flatmate who
+    // answered (a device the server lists, whose copy trusts both) and
+    // takes it once the person here confirms the sender's name.
     // Anything else (a code holder slipping in a list with their own device
     // on it) stays unopened and expires on the server.
     final asked = requests.any(
@@ -185,6 +215,7 @@ class VaultSync {
     var invite = await _local.readInvite();
     final keys = [?invite?.flatKey];
     List<VaultDevice>? listed;
+    final held = <String, _Held>{};
     var pending = envelopes;
     var progress = true, gotCopy = false;
     // Again while something came in: it may vouch for a sender skipped
@@ -206,43 +237,48 @@ class VaultSync {
         }
         if (!trusted) {
           listed ??= await _repo.devices();
+          final sender = listed
+              .where((d) => d.pubkey == env.ephemeral)
+              .firstOrNull;
           final answer =
-              listed.any((d) => d.pubkey == env.ephemeral) &&
+              sender != null &&
               payload.info.trusts(env.ephemeral) &&
               payload.info.trusts(me.key.pubkey);
           if (!answer) {
             later.add(env);
             continue;
           }
+          // Waits on the server until the person here says yes or no.
+          held[env.id] = (
+            env: env,
+            payload: payload,
+            offer: VaultOffer(
+              id: env.id,
+              memberId: sender.memberId,
+              entries: payload.info.visible.length,
+            ),
+          );
+          continue;
         }
         progress = gotCopy = true;
-        final merge = known.mergeCopy(payload.info);
-        final after = await _local.update(
-          (i) => i.mergeCopy(payload.info).info,
-        );
-        if (!merge.isEmpty) {
+        final took = await _take(env, payload, invite);
+        if (!took.merge.isEmpty) {
           received = InfoMerge(
-            after,
-            added: (received?.added ?? 0) + merge.added,
-            changed: (received?.changed ?? 0) + merge.changed,
-            removed: (received?.removed ?? 0) + merge.removed,
+            took.merge.info,
+            added: (received?.added ?? 0) + took.merge.added,
+            changed: (received?.changed ?? 0) + took.merge.changed,
+            removed: (received?.removed ?? 0) + took.merge.removed,
           );
         }
-        // The sender lacks something this copy has: send everyone the union.
-        if (!payload.info.covers(after)) echo = true;
-        if (invite == null || payload.codeRev > invite.codeRev) {
-          invite = StoredInvite(
-            code: payload.code,
-            codeRev: payload.codeRev,
-            flatKey: await _flatKeyOf(payload.code),
-          );
-          await _local.saveInvite(invite);
-          keys.insert(0, invite.flatKey);
+        echo |= took.echo;
+        if (took.invite != invite) {
+          invite = took.invite;
+          keys.insert(0, invite!.flatKey);
         }
-        await _ignoreGone(() => _repo.deleteEnvelope(env.id));
       }
       pending = later;
     }
+    _held = held;
 
     // 2. Requests.
     var info = await _local.read();
@@ -273,8 +309,11 @@ class VaultSync {
       if (ask != null) asks.add(ask);
     }
 
-    // Answered: the copy came with the envelopes above.
-    if (mine != null && mine.status == VaultRequestStatus.answered) {
+    // Answered: the copy came with the envelopes above. Kept while a copy
+    // waits for an OK, so the copy still counts as asked for.
+    if (mine != null &&
+        mine.status == VaultRequestStatus.answered &&
+        held.isEmpty) {
       final id = mine.id;
       await _ignoreGone(() => _repo.cancelRequest(id));
       mine = null;
@@ -307,6 +346,7 @@ class VaultSync {
 
     return VaultView(
       asks: asks,
+      offers: [for (final h in held.values) h.offer],
       mine: mine,
       myFingerprint: await fingerprint(me.key.publicKey),
       received: received,
@@ -377,6 +417,32 @@ class VaultSync {
     await _push(ctx, requestId: ask.request.id, rethrowErrors: true);
     // Just sent the newest copy; the new device echoes anything it has.
     _askedLatest = _clock();
+  });
+
+  /// The person here confirmed that [offer] comes from a flatmate: takes
+  /// the copy and trusts the devices it lists. Returns what changed; null if
+  /// the copy is gone (refresh to see what's there).
+  Future<InfoMerge?> takeOffer(VaultOffer offer) => _serial(() async {
+    final h = _held.remove(offer.id);
+    if (h == null) return null;
+    final took = await _take(h.env, h.payload, await _local.readInvite());
+    if (took.echo) _pushPending = true;
+    _askedLatest = _clock();
+    return took.merge;
+  });
+
+  /// [offer] isn't from a flatmate: drops the copy. Once no other copy
+  /// waits, closes this device's request, so the person can ask again.
+  Future<void> refuseOffer(VaultOffer offer) => _serial(() async {
+    _held.remove(offer.id);
+    await _ignoreGone(() => _repo.deleteEnvelope(offer.id));
+    if (_held.isNotEmpty) return;
+    final me = await _device();
+    for (final r in await _repo.requests()) {
+      if (r.deviceId == me.deviceId) {
+        await _ignoreGone(() => _repo.cancelRequest(r.id));
+      }
+    }
   });
 
   Future<void> decline(VaultAsk ask) =>
@@ -495,7 +561,39 @@ class VaultSync {
     await _repo.send(envelopes, requestId: requestId);
   }
 
-  Future<({FlatInfo info, String code, int codeRev})?> _openInfo(
+  /// Merges an opened copy, takes a newer invitation code from it, and
+  /// drops the envelope. [echo]: the sender lacks something this device
+  /// has, so everyone should get the union.
+  Future<({InfoMerge merge, bool echo, StoredInvite? invite})> _take(
+    VaultEnvelope env,
+    _Payload payload,
+    StoredInvite? invite,
+  ) async {
+    final known = await _local.read();
+    final merge = known.mergeCopy(payload.info);
+    final after = await _local.update((i) => i.mergeCopy(payload.info).info);
+    if (invite == null || payload.codeRev > invite.codeRev) {
+      invite = StoredInvite(
+        code: payload.code,
+        codeRev: payload.codeRev,
+        flatKey: await _flatKeyOf(payload.code),
+      );
+      await _local.saveInvite(invite);
+    }
+    await _ignoreGone(() => _repo.deleteEnvelope(env.id));
+    return (
+      merge: InfoMerge(
+        after,
+        added: merge.added,
+        changed: merge.changed,
+        removed: merge.removed,
+      ),
+      echo: !payload.info.covers(after),
+      invite: invite,
+    );
+  }
+
+  Future<_Payload?> _openInfo(
     VaultContext ctx,
     VaultDeviceState me,
     VaultEnvelope env,
@@ -625,6 +723,10 @@ class VaultSync {
     }
   }
 }
+
+typedef _Payload = ({FlatInfo info, String code, int codeRev});
+
+typedef _Held = ({VaultEnvelope env, _Payload payload, VaultOffer offer});
 
 /// This device doesn't know the flat's current invitation code, so it can't
 /// seal or open anything yet.

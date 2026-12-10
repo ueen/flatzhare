@@ -1905,4 +1905,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String inviteServerNote(String host) {
     return 'This flat is on the server $host. Invite links lead there; whoever types the code picks this server under \"Server\" first.';
   }
+
+  @override
+  String vaultOfferTitle(String name) {
+    return '$name sent you the flat info';
+  }
+
+  @override
+  String vaultOfferEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultOfferCheck(String name) {
+    return 'Is $name one of your flatmates? Only take it if you\'re sure: from now on, your device trusts updates from their devices.';
+  }
+
+  @override
+  String get vaultOfferTake => 'Take it';
+
+  @override
+  String get vaultOfferRefuse => 'Not my flatmate';
 }
