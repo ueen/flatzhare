@@ -153,6 +153,13 @@ void main() {
       await tester.tap(find.text('Someone new'));
       await tester.pumpAndSettle();
       expect(find.byType(TextFormField), findsNWidgets(2));
+      final name = tester.widget<EditableText>(
+        find.descendant(
+          of: find.widgetWithText(TextFormField, 'Your name'),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(name.focusNode.hasFocus, isTrue, reason: 'ready to type');
 
       await tester.tap(find.text('Mia'));
       await tester.pumpAndSettle();

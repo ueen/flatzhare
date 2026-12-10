@@ -58,6 +58,10 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
   /// From the server: a joined flatmate already has the typed name.
   String? _nameError;
 
+  /// Picking "Someone new" puts the cursor in the name field (and opens the
+  /// keyboard on a phone), so typing can start at once.
+  final _nameFocus = FocusNode();
+
   @override
   void initState() {
     super.initState();
@@ -70,6 +74,7 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
     _debounce?.cancel();
     _code.dispose();
     _memberName.dispose();
+    _nameFocus.dispose();
     super.dispose();
   }
 
@@ -271,14 +276,22 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
             members: _members,
             choice: _choice,
             error: _choiceError,
-            onChoose: (id) => setState(() {
-              _choice = id;
-              _choiceError = null;
-            }),
+            onChoose: (id) {
+              setState(() {
+                _choice = id;
+                _choiceError = null;
+              });
+              if (id == _newMember) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _nameFocus.requestFocus();
+                });
+              }
+            },
           ),
         if (_asNew)
           TextFormField(
             controller: _memberName,
+            focusNode: _nameFocus,
             autofocus: hasCode && _members.isEmpty,
             maxLength: 40,
             textCapitalization: TextCapitalization.words,
