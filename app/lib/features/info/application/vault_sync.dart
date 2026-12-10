@@ -169,38 +169,79 @@ class VaultSync {
     final requests = await _repo.requests();
     final envelopes = await _repo.envelopes();
 
-    // 1. Copies from flatmates.
+    // 1. Copies from flatmates. A copy counts only from a device on this
+    // device's trusted list: senders seal with their own device key, so the
+    // envelope's key names the sender. A device that asked and isn't linked
+    // yet has no list to go by; it takes the copy from the flatmate who
+    // answered: a device the server lists, whose copy trusts both.
+    // Anything else (a code holder slipping in a list with their own device
+    // on it) stays unopened and expires on the server.
+    final asked = requests.any(
+      (r) =>
+          r.deviceId == me.deviceId && r.status != VaultRequestStatus.declined,
+    );
     InfoMerge? received;
     var echo = false;
     var invite = await _local.readInvite();
     final keys = [?invite?.flatKey];
-    for (final env in envelopes) {
-      final opened = await _openInfo(ctx, me, env, keys);
-      if (opened == null) continue; // maybe a newer K; it expires on its own
-      final payload = opened;
-      final before = await _local.read();
-      final merge = before.mergeCopy(payload.info);
-      final after = await _local.update((i) => i.mergeCopy(payload.info).info);
-      if (!merge.isEmpty) {
-        received = InfoMerge(
-          after,
-          added: (received?.added ?? 0) + merge.added,
-          changed: (received?.changed ?? 0) + merge.changed,
-          removed: (received?.removed ?? 0) + merge.removed,
+    List<VaultDevice>? listed;
+    var pending = envelopes;
+    var progress = true, gotCopy = false;
+    // Again while something came in: it may vouch for a sender skipped
+    // before, or bring the code another copy was sealed with.
+    while (progress && pending.isNotEmpty) {
+      progress = false;
+      final later = <VaultEnvelope>[];
+      for (final env in pending) {
+        final known = await _local.read();
+        final trusted = known.trusts(env.ephemeral);
+        if (!trusted && (!asked || _linked(known, me))) {
+          later.add(env);
+          continue;
+        }
+        final payload = await _openInfo(ctx, me, env, keys);
+        if (payload == null) {
+          later.add(env); // maybe a newer K; it expires on its own
+          continue;
+        }
+        if (!trusted) {
+          listed ??= await _repo.devices();
+          final answer =
+              listed.any((d) => d.pubkey == env.ephemeral) &&
+              payload.info.trusts(env.ephemeral) &&
+              payload.info.trusts(me.key.pubkey);
+          if (!answer) {
+            later.add(env);
+            continue;
+          }
+        }
+        progress = gotCopy = true;
+        final merge = known.mergeCopy(payload.info);
+        final after = await _local.update(
+          (i) => i.mergeCopy(payload.info).info,
         );
+        if (!merge.isEmpty) {
+          received = InfoMerge(
+            after,
+            added: (received?.added ?? 0) + merge.added,
+            changed: (received?.changed ?? 0) + merge.changed,
+            removed: (received?.removed ?? 0) + merge.removed,
+          );
+        }
+        // The sender lacks something this copy has: send everyone the union.
+        if (!payload.info.covers(after)) echo = true;
+        if (invite == null || payload.codeRev > invite.codeRev) {
+          invite = StoredInvite(
+            code: payload.code,
+            codeRev: payload.codeRev,
+            flatKey: await _flatKeyOf(payload.code),
+          );
+          await _local.saveInvite(invite);
+          keys.insert(0, invite.flatKey);
+        }
+        await _ignoreGone(() => _repo.deleteEnvelope(env.id));
       }
-      // The sender lacks something this copy has: send everyone the union.
-      if (!payload.info.covers(after)) echo = true;
-      if (invite == null || payload.codeRev > invite.codeRev) {
-        invite = StoredInvite(
-          code: payload.code,
-          codeRev: payload.codeRev,
-          flatKey: await _flatKeyOf(payload.code),
-        );
-        await _local.saveInvite(invite);
-        keys.insert(0, invite.flatKey);
-      }
-      await _ignoreGone(() => _repo.deleteEnvelope(env.id));
+      pending = later;
     }
 
     // 2. Requests.
@@ -216,7 +257,7 @@ class VaultSync {
       if (info.trusts(r.pubkey)) {
         // "Get latest" from a device a flatmate approved: no tap needed.
         if (info.hasContent && _fresh(ctx, invite)) {
-          await _sendTo(ctx, info, invite!, [
+          await _sendTo(ctx, me, info, invite!, [
             VaultDevice(
               deviceId: r.deviceId,
               memberId: r.memberId,
@@ -248,12 +289,10 @@ class VaultSync {
     // swap changes on their own. Now and then a linked device also asks for
     // anything it missed; trusted devices answer without a tap.
     final trusted = info.trusts(me.key.pubkey);
-    final linked =
-        trusted &&
-        info.devices.any((d) => !d.removed && d.pubkey != me.key.pubkey);
+    final linked = _linked(info, me);
     final now = _clock();
     // A copy just came in: no need to ask for one.
-    if (envelopes.isNotEmpty) _askedLatest = now;
+    if (gotCopy) _askedLatest = now;
     if (linked &&
         mine == null &&
         (_askedLatest == null ||
@@ -301,6 +340,9 @@ class VaultSync {
               holderDeviceId: d.deviceId,
             ),
             plaintext: utf8.encode(address.trim()),
+            // The device's own key, so the box can't be moved to another
+            // device's request.
+            sender: me.key,
           ),
         ),
     ];
@@ -395,6 +437,7 @@ class VaultSync {
     // A stale code: K is no longer the flat's. Wait for the new one.
     if (invite == null || (sealKey == null && !_fresh(ctx, invite))) return;
     try {
+      final me = await _device();
       final info = await _local.read();
       final targets = [
         for (final d in await _repo.devices())
@@ -406,6 +449,7 @@ class VaultSync {
       if (targets.isEmpty || (!info.hasContent && requestId == null)) return;
       await _sendTo(
         ctx,
+        me,
         info,
         invite,
         targets,
@@ -419,8 +463,11 @@ class VaultSync {
     }
   }
 
+  /// Seals [info] to each of [targets] with this device's own key, so the
+  /// receivers know who sent it.
   Future<void> _sendTo(
     VaultContext ctx,
+    VaultDeviceState me,
     FlatInfo info,
     StoredInvite invite,
     List<VaultDevice> targets, {
@@ -441,6 +488,7 @@ class VaultSync {
             to: b64uDecode(d.pubkey),
             info: SealFor.info(flatId: ctx.flatId, deviceId: d.deviceId),
             plaintext: payload,
+            sender: me.key,
           ),
         ),
     ];
@@ -478,7 +526,8 @@ class VaultSync {
     List<List<int>> keys,
   ) async {
     final ephemeral = r.ephemeral, box = r.box;
-    if (ephemeral == null || box == null) return null;
+    // Sealed with the requesting device's own key, or it isn't theirs.
+    if (ephemeral == null || box == null || ephemeral != r.pubkey) return null;
     for (final k in keys) {
       final bytes = await open(
         flatKey: k,
@@ -551,6 +600,11 @@ class VaultSync {
       await call();
     }
   }
+
+  /// Whether this device and a flatmate's are both on [info]'s trusted list.
+  static bool _linked(FlatInfo info, VaultDeviceState me) =>
+      info.trusts(me.key.pubkey) &&
+      info.devices.any((d) => !d.removed && d.pubkey != me.key.pubkey);
 
   static bool _fresh(VaultContext ctx, StoredInvite? invite) =>
       invite != null && invite.codeRev >= ctx.codeRev;

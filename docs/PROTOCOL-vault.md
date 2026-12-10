@@ -18,7 +18,7 @@ The *Flat info* tab (internally: the vault) holds the Wi-Fi details, door codes 
 | Who | What they have | What they get |
 |---|---|---|
 | A database dump | Join lookups (HMAC with the server's secret), public keys, ciphertext from the last day | Nothing readable. Guessing the code needs the server's secret *and* the Argon2id search below. |
-| Someone with the invitation code only (an old group chat, a former flatmate) | Can join, knows K | Can ask for the flat info. Gets it only if a flatmate taps *Send* on a card showing their name and the address they typed. Can't open anyone else's envelopes, because those are sealed to device keys. |
+| Someone with the invitation code only (an old group chat, a former flatmate) | Can join, knows K | Can ask for the flat info. Gets it only if a flatmate taps *Send* on a card showing their name and the address they typed. Can't open anyone else's envelopes, because those are sealed to device keys. Copies they send are ignored, because devices only take copies from devices on their trusted list (see "Whose copies a device takes"). One gap remains: a new device that has no copy yet takes its first one from a member device that answers its request, so a code holder who joined as a visible member and runs a modified app could race the real flatmates to answer first. Members see each other in the app; remove strangers and rotate the code. |
 | The server, run maliciously or hacked | Join values, everything in transit | **Can't read the flat info.** It can't make or open anything without K. To get K it would have to guess the code from a join value: 2⁴¹ codes, each costing one Argon2id run (64 MiB, about 0.14 s on a laptop core), about **5,000 CPU-years on average**. Big clusters cut that down, so this is *expensive*, not *impossible*. It can still block or delete transfers. |
 | The server **and** the code | Everything | Everything. **Accepted risk.** If the code may have leaked, rotate it (see below). |
 | The web app, when the server is malicious | The server delivers the web app's code | Everything that browser shows. No protocol can fix this. The tab says so on the web. |
@@ -29,7 +29,7 @@ The *Flat info* tab (internally: the vault) holds the Wi-Fi details, door codes 
 |---|---|---|
 | **Flat key K** | Until the code is rotated | Secure storage, on every phone that knows the code |
 | **Device key** `(d, D)`, X25519 | Made the first time a device needs the flat info, kept until the member leaves. It can simply be regenerated, for example after a reinstall (a flatmate then approves it again). | Private part in secure storage. Public part registered on the server, one per member token. |
-| **Sender key** `(e, E)`, X25519 | One sealed message | In memory only |
+| **Sender key** `(e, E)` | The sender's own device key `(d, D)` | Not a separate key: using the device key lets the receiver see which device sent a message |
 
 ### From the code to K
 
@@ -49,11 +49,13 @@ The salt is fixed because a joining phone doesn't know the flat yet. Argon2id ru
 Everything sent between devices uses one function, `seal(P, purpose, ids, plaintext)` for the recipient's public key `P`:
 
 ```
-(e, E) = fresh X25519 pair
+(e, E) = the sender's device key (d, D)
 key    = HKDF(ikm = X25519(e, P), salt = K, info = "flatzhare/v1/" ‖ purpose ‖ ids)
 box    = nonce ‖ AES-256-GCM(key, nonce, plaintext, aad = E ‖ P)       random 12-byte nonce
 send     {ephemeral: E, box}
 ```
+
+`E` is the sender's device key, not a fresh one, so the receiver knows which device sealed the message. A device only takes the flat info from devices it trusts (below), and a request's address boxes must be sealed with the requesting device's own key (`ephemeral == pubkey`), so the server can't move a box from one request to another. Two devices reuse the same pair key for many messages; that is safe because every message has its own random 96-bit nonce (far below the 2³² messages per key where GCM nonces start to collide).
 
 `HKDF` = HKDF-SHA256 with 32-byte output; it has no salt unless one is given. `‖` joins bytes; ids are their UTF-8 bytes, and public keys are their 32 raw bytes. Binary values go over the API as base64.
 
@@ -118,6 +120,15 @@ DELETE /vault/envelopes/{id} ────────▶ deletes it
 
 Because the trusted list travels inside the encrypted info, the server can't add anyone to it.
 
+### Whose copies a device takes
+
+Anyone who knows the code knows K and could seal something to a device. So a device takes a copy only when:
+
+1. the sender (`E`) is on its own trusted list, **or**
+2. the device has no copy that links it to the flat yet (it's not trusted, or it's the only trusted device), it has its own open or answered request, and the copy itself lists both the sender and this device as trusted, and the sender is a registered device of a current member.
+
+Everything else is left on the server and expires after a day. Copies are tried again in a loop, so a copy from a sender that becomes known through another copy in the same batch is still taken. Case 2 is the one place where a device trusts on first use; see the threat model.
+
 ## Rotating the invitation code
 
 Any member can rotate (for example after someone moves out, or if the link ended up somewhere it shouldn't).
@@ -143,7 +154,7 @@ Removing a member marks their devices `removed` in the info and suggests rotatin
 | `GET /vault/requests` | → `{requests: [{id, member_id, device_id, pubkey, status, closed_by, ephemeral, box, created_at, expires_at}]}` | Open requests of other devices, each with only the box sealed to your key (or null), plus your own request in any status (`open`, `answered`, `declined`) so the requester sees the outcome |
 | `POST /vault/requests/{id}/decline` | → `204` | `409 own_request` / `request_closed` |
 | `DELETE /vault/requests/{id}` | → `204` | The requester cancels, or clears it after the outcome |
-| `POST /vault/envelopes` | `{request_id?, envelopes: [{device_id, ephemeral, box}]}` → `204` | Push or answer. With `request_id`, an open request closes as `answered`; later answers still deliver. |
+| `POST /vault/envelopes` | `{request_id?, envelopes: [{device_id, ephemeral, box}]}` → `204` | Push or answer. With `request_id`, an open request closes as `answered`; later answers still deliver. The server keeps the newest 5 envelopes per sender and recipient device, so nobody can flood a device. |
 | `GET /vault/envelopes` | → `{envelopes: [{id, from_member_id, ephemeral, box, created_at}]}` | Only those for your device |
 | `DELETE /vault/envelopes/{id}` | → `204` | After opening |
 

@@ -76,7 +76,9 @@ abstract class VaultClient {
   /// Send the flat info to devices.
   ///
   /// One sealed envelope per device: a push after a change, or the answer to `request_id`.
-  /// (which closes it as `answered`). Envelopes last 1 day at most.
+  /// (which closes it as `answered`). Envelopes last 1 day at most, and the server keeps.
+  /// only the newest 5 per sender and recipient device. `ephemeral` is the sender's.
+  /// device key.
   @POST('/vault/envelopes')
   Future<void> sendVaultEnvelopes({@Body() required SendVaultEnvelopes body});
 

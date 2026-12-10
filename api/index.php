@@ -4599,6 +4599,11 @@ const VAULT_INFO_BOX_MAX = 262144;
 const VAULT_BOX_MIN = 29;
 const VAULT_MAX_RECIPIENTS = 50;
 const VAULT_REQUESTS_PER_HOUR = 10;
+/**
+ * Envelopes kept per sender (member) and receiving device; older ones go. Each is a whole copy,
+ * so the newest matter; a few allow for a rotation (one under the old key, then the new one).
+ */
+const VAULT_PENDING_PER_SENDER = 5;
 
 /** Decodes canonical base64url without padding; null unless it is $min..$max bytes. */
 function b64url_bytes(mixed $raw, int $min, int $max): ?string
@@ -4933,6 +4938,14 @@ function send_vault_envelopes(Ctx $ctx): Response
                 'INSERT INTO vault_envelopes (id, device_id, from_member_id, ephemeral, box, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
                 [ulid(), $e['device_id'], $ctx->memberId(), $e['ephemeral'], $e['box'], $now, $expires],
             );
+            // Bounded storage: one member can't pile up copies for a device.
+            $old = $ctx->db->all(
+                'SELECT id FROM vault_envelopes WHERE device_id = ? AND from_member_id = ? ORDER BY created_at DESC, id DESC',
+                [$e['device_id'], $ctx->memberId()],
+            );
+            foreach (array_slice($old, VAULT_PENDING_PER_SENDER) as $row) {
+                $ctx->db->run('DELETE FROM vault_envelopes WHERE id = ?', [as_string($row['id'])]);
+            }
         }
         // Several flatmates may answer the same request; the first one closes it.
         if ($request !== null) {

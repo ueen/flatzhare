@@ -228,6 +228,92 @@ void main() {
     );
   });
 
+  /// Mallory joined with the invitation code and runs a changed app: she
+  /// sends a copy that puts her own device on the list, with a "new" code.
+  Future<_Device> forger() async {
+    final mallory = _Device(server, 'mallory', knowsCode: true)
+      ..local.info = _info(notes: {'x': 'Nothing to see'});
+    mallory.local.invite = StoredInvite(
+      code: 'fake-code-words-here',
+      codeRev: 9,
+      flatKey: _flatKey(_code), // seals with the real K
+    );
+    await mallory.sync.refresh(); // registers
+    mallory.local.info = mallory.local.info.withDevice(
+      TrustedDevice(pubkey: anna.pubkey, memberId: 'anna'),
+    );
+    await mallory.sync.changed(); // adds herself, sends to Anna
+    expect(server.envelopes.values.map((e) => e.to), [anna.deviceId]);
+    return mallory;
+  }
+
+  test('a copy from a device nobody approved is not taken', () async {
+    await pair();
+    final mallory = await forger();
+    final view = await anna.sync.refresh();
+    expect(view.received, isNull);
+    expect(anna.local.info.trusts(mallory.pubkey), isFalse);
+    expect(anna.local.invite?.code, _code, reason: 'no code from her');
+    expect(server.envelopes, hasLength(1), reason: 'left to expire');
+
+    anna.local.edit('bin', 'Bins on Tuesday');
+    await anna.sync.changed();
+    expect(
+      server.envelopes.values.where((e) => e.to == mallory.deviceId),
+      isEmpty,
+    );
+  });
+
+  test('a device that holds the notes alone takes no copy unasked', () async {
+    final mallory = await forger();
+    expect((await anna.sync.refresh()).received, isNull);
+    expect(anna.local.info.trusts(mallory.pubkey), isFalse);
+    anna.local.edit('bin', 'Bins on Tuesday');
+    await anna.sync.changed();
+    expect(
+      server.envelopes.values.where((e) => e.to == mallory.deviceId),
+      isEmpty,
+    );
+  });
+
+  test('a request box moved to another device opens nowhere', () async {
+    final mallory = _Device(server, 'mallory', knowsCode: false);
+    await mallory.sync.getLatest(); // registers
+    server.requests.clear();
+    await ben.sync.request('Bahnhofstr 12');
+    // The server hands Ben's sealed address out with Mallory's key.
+    for (final r in server.requests.values.toList()) {
+      server.requests[r.id] = _Request(
+        r.id,
+        r.memberId, // still Ben's name on it, Mallory's device
+        mallory.deviceId!,
+        r.boxes,
+      );
+    }
+    expect((await anna.sync.refresh()).asks, isEmpty);
+  });
+
+  test(
+    'a copy waiting on its sender is taken once the sender is known',
+    () async {
+      final carla = _Device(server, 'carla', knowsCode: true);
+      await pair();
+      await carla.sync.request('Bahnhofstr 12');
+      await anna.sync.approve((await anna.sync.refresh()).asks.single);
+      // Ben learns about Carla and sends her a change before she looks.
+      await ben.sync.refresh();
+      ben.local.edit('door', 'Door code 4711');
+      await ben.sync.changed();
+      await carla.sync.refresh();
+      expect(carla.local.info.visible.length, 2);
+      expect(carla.local.info.trusts(ben.pubkey), isTrue);
+      expect(
+        server.envelopes.values.where((e) => e.to == carla.deviceId),
+        isEmpty,
+      );
+    },
+  );
+
   test('an offline push is sent on the next refresh', () async {
     await pair();
     server.offline = true;

@@ -2277,6 +2277,31 @@ final class ApiTest extends TestCase
         self::assertSame([], self::envelopes($mia['token']));
     }
 
+    public function testVaultKeepsAFewEnvelopesPerSender(): void
+    {
+        $anna = self::createFlat();
+        $jonas = self::join($anna['join'], 'Jonas');
+        $mia = self::join($anna['join'], 'Mia');
+        self::device($anna['token']);
+        self::device($jonas['token']);
+        $miaDevice = self::device($mia['token']);
+
+        $fromJonas = self::box($miaDevice);
+        self::call('POST', '/v1/vault/envelopes', ['envelopes' => [$fromJonas]], $jonas['token']);
+        $boxes = [];
+        for ($i = 0; $i < 7; $i++) {
+            $boxes[] = $box = self::box($miaDevice);
+            self::assertSame(204, self::call('POST', '/v1/vault/envelopes', ['envelopes' => [$box]], $anna['token'])['status']);
+        }
+
+        // Anna's five newest, and Jonas's one: her pile doesn't push his out.
+        $got = self::envelopes($mia['token']);
+        self::assertSame(
+            [$fromJonas['box'], ...array_column(array_slice($boxes, 2), 'box')],
+            array_column($got, 'box'),
+        );
+    }
+
     public function testVaultDataExpiresAfterADay(): void
     {
         $anna = self::createFlat();
