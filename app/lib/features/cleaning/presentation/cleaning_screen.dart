@@ -59,11 +59,11 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
 
   // ── presence ──────────────────────────────────────────────────────────────
 
-  Future<void> _toggleAway(Member member, {required bool isMe}) async {
+  Future<void> _toggleAway(Member member) async {
     if (member.status == MemberStatus.away) {
       return _run(member.id, () => _session.setPresent(member.id));
     }
-    final action = await askAway(context, _session, member: member, isMe: isMe);
+    final action = await askAway(context, _session, member: member);
     if (action != null) await _run(member.id, action);
   }
 
@@ -324,7 +324,7 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
                 member: m,
                 isMe: m.id == flat.meId,
                 busy: _busy.contains(m.id),
-                onToggle: () => _toggleAway(m, isMe: m.id == flat.meId),
+                onToggle: () => _toggleAway(m),
               ),
             AddFlatmateLink(onAdded: _refresh),
           ],

@@ -497,7 +497,7 @@ abstract class AppLocalizations {
   /// No description provided for @awayNoDates.
   ///
   /// In en, this message translates to:
-  /// **'Until I\'m back'**
+  /// **'Until back'**
   String get awayNoDates;
 
   /// No description provided for @awayDialogTitle.
@@ -2986,12 +2986,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Done by'**
   String get cleaningDoneByWho;
-
-  /// No description provided for @awayDatesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Away until when?'**
-  String get awayDatesTitle;
 
   /// No description provided for @awayLeaves.
   ///

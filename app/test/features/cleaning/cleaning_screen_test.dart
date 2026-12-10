@@ -4,6 +4,7 @@ import 'package:flatzhare/features/cleaning/presentation/tally_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../fakes.dart';
@@ -97,7 +98,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('How long is Jonas away?'), findsOneWidget);
-      await tester.tap(find.text("Until I'm back"));
+      await tester.tap(find.text('Until back'));
       await tester.pumpAndSettle();
 
       final body =
@@ -124,20 +125,18 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        // The default sits on the right, filled.
-        expect(
-          find.widgetWithText(FilledButton, "Until I'm back"),
-          findsOneWidget,
-        );
+        // The default sits on the right, tinted.
+        expect(find.widgetWithText(FilledButton, 'Until back'), findsOneWidget);
         await tester.tap(find.text('Pick dates'));
         await tester.pumpAndSettle();
         expect(find.text('Today'), findsOneWidget);
         final save = find.widgetWithText(FilledButton, 'Save');
         expect(tester.widget<FilledButton>(save).onPressed, isNull);
 
-        await tester.tap(find.text('Back on'));
+        // Straight into the calendar: one tap on the day back is enough.
+        await tester.tap(find.byTooltip('Next month'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('OK'));
+        await tester.tap(find.text('15'));
         await tester.pumpAndSettle();
         await tester.tap(save);
         await tester.pumpAndSettle();
@@ -149,7 +148,9 @@ void main() {
                 as UpdateMemberRequest;
         expect(body.status, MemberStatus.away);
         expect(body.awayFrom, isNull);
-        expect(body.awayUntil, isNotNull);
+        final now = DateTime.now();
+        final back = DateTime(now.year, now.month + 1, 15);
+        expect(body.awayUntil, DateFormat('yyyy-MM-dd').format(back));
       },
     );
   });

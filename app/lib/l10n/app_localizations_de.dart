@@ -230,7 +230,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get awayPickDates => 'Daten wählen';
 
   @override
-  String get awayNoDates => 'Bis ich zurück bin';
+  String get awayNoDates => 'Bis zurück';
 
   @override
   String get awayDialogTitle => 'Wie lange bist du weg?';
@@ -1830,9 +1830,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get cleaningDoneByWho => 'Erledigt von';
-
-  @override
-  String get awayDatesTitle => 'Weg bis wann?';
 
   @override
   String get awayLeaves => 'Geht';
