@@ -5,9 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/ui/errors.dart' show confirm;
-import '../../../core/widgets/content_width.dart';
 import '../../../core/widgets/copy_button.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../shell/presentation/tab_page.dart';
 import '../application/flat_info_controller.dart';
 import '../application/vault_controller.dart';
 import '../domain/flat_info.dart';
@@ -15,8 +15,8 @@ import 'info_sheet.dart';
 import 'vault_cards.dart';
 
 /// Tab 4: the flat's shared notes (Wi-Fi, door codes, contacts, house
-/// rules), each one text whose first line is its title. Kept only on members' devices, encrypted by the OS keystore;
-/// the server never sees it.
+/// rules), each one text whose first line is its title. Kept only on
+/// members' devices, encrypted by the OS keystore; the server never sees it.
 class InfoScreen extends ConsumerWidget {
   const InfoScreen({super.key});
 
@@ -24,36 +24,37 @@ class InfoScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final info = ref.watch(flatInfoProvider).value;
-    if (info == null) return const Center(child: CircularProgressIndicator());
+    if (info == null) {
+      return TabPage(
+        slivers: [TabPage.fill(const CircularProgressIndicator())],
+      );
+    }
     final entries = info.visible;
 
-    return Scaffold(
-      body: ContentWidth(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-          children: [
-            const VaultCards(),
-            if (entries.isEmpty)
-              const _Empty()
-            else
-              for (final e in entries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _NoteCard(key: ValueKey(e.id), entry: e),
-                ),
-            const SizedBox(height: 12),
-            _SyncNote(hasContent: info.hasContent),
-          ],
+    return TabPage(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          sliver: SliverList.list(
+            children: [
+              const VaultCards(),
+              if (entries.isEmpty)
+                const _Empty()
+              else
+                for (final e in entries)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _NoteCard(key: ValueKey(e.id), entry: e),
+                  ),
+              const SizedBox(height: 12),
+              _SyncNote(hasContent: info.hasContent),
+            ],
+          ),
         ),
-      ),
-      floatingActionButton: entries.isEmpty
-          ? null
-          : FloatingActionButton(
-              heroTag: null,
-              tooltip: l.infoNew,
-              onPressed: () => _edit(context, ref),
-              child: const Icon(Icons.add),
-            ),
+      ],
+      // The empty state has its own button.
+      addTooltip: entries.isEmpty ? null : l.infoNew,
+      onAdd: entries.isEmpty ? null : () => _edit(context, ref),
     );
   }
 }

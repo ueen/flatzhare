@@ -6,12 +6,12 @@ import '../../../core/api/api_exception.dart';
 import '../../../core/api/generated/export.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/ui/errors.dart';
-import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
 import '../../flat/presentation/add_flatmate_link.dart';
 import '../../flat/presentation/away.dart';
 import '../../flat/presentation/flat_member_avatar.dart';
+import '../../shell/presentation/tab_page.dart';
 import '../../sync/application/sync_controller.dart';
 import '../data/cleaning_repository.dart';
 import 'cleaning_format.dart';
@@ -257,12 +257,9 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
 
     final memberIds = [for (final m in members) m.id];
 
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: ContentWidth(
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 32),
+    return TabPage(
+      slivers: [
+        SliverList.list(
           children: [
             ...plans,
             if (o != null) ...[
@@ -301,7 +298,7 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
             AddFlatmateLink(onAdded: _refresh),
           ],
         ),
-      ),
+      ],
     );
   }
 }

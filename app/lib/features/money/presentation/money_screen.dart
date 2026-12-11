@@ -1,10 +1,7 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/api/api_exception.dart';
 import '../../../core/api/generated/export.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/ui/errors.dart';
@@ -12,7 +9,7 @@ import '../../../core/ui/member_colors.dart';
 import '../../../core/ui/message_view.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
-import '../../sync/application/sync_controller.dart';
+import '../../shell/presentation/tab_page.dart';
 import '../data/money_repository.dart';
 import 'expense_sheet.dart';
 import 'money_format.dart';
@@ -36,20 +33,14 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
 
   MoneyRepository get _repo => ref.read(moneyRepositoryProvider);
 
+  /// Runs [action] and shows what went wrong (a lapsed session ends there).
   Future<void> _act(Future<void> Function() action) async {
     try {
       await action();
     } on Object catch (e) {
-      if (ApiException.from(e).kind == ApiErrorKind.unauthorized) {
-        await ref.read(sessionControllerProvider.notifier).expire(e);
-        return;
-      }
       if (mounted) showError(context, e);
     }
   }
-
-  Future<void> _refresh() =>
-      _act(() => ref.read(syncControllerProvider).syncAll());
 
   Future<void> _settle(Transfer t, MoneyNames names) async {
     final l = AppLocalizations.of(context);
@@ -111,33 +102,27 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
     if (flat == null) return const SizedBox.shrink();
 
     final cached = overview.value;
-    final Widget body;
-    if (cached == null) {
-      body = overview.hasError
-          ? MessageView(
-              icon: Icons.cloud_off_outlined,
-              title: errorText(l, overview.error!),
-            )
-          // The first fetch runs with the sync; until then, a spinner.
-          : const Center(child: CircularProgressIndicator());
-    } else {
-      body = _buildList(context, flat, cached);
-    }
-
-    return Scaffold(
-      body: RefreshIndicator(onRefresh: _refresh, child: body),
-      floatingActionButton: FloatingActionButton(
-        // The tabs stay alive side by side; default hero tags would clash
-        // whenever a route is pushed on top.
-        heroTag: null,
-        tooltip: l.expenseNew,
-        onPressed: () => showExpenseSheet(context),
-        child: const Icon(Icons.add),
-      ),
+    return TabPage(
+      slivers: [
+        if (cached != null)
+          _list(context, flat, cached)
+        else
+          TabPage.fill(
+            overview.hasError
+                ? MessageView(
+                    icon: Icons.cloud_off_outlined,
+                    title: errorText(l, overview.error!),
+                  )
+                // The first fetch runs with the sync; until then, a spinner.
+                : const CircularProgressIndicator(),
+          ),
+      ],
+      addTooltip: l.expenseNew,
+      onAdd: () => showExpenseSheet(context),
     );
   }
 
-  Widget _buildList(BuildContext context, FlatState flat, MoneyOverview o) {
+  Widget _list(BuildContext context, FlatState flat, MoneyOverview o) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final names = MoneyNames(l, flat.meId, o.people);
@@ -168,97 +153,87 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
         .where((c) => c.active)
         .fold(0, (sum, c) => sum + c.monthlyCents);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final side = math.max(0.0, (constraints.maxWidth - 560) / 2);
-        return ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(side, 0, side, 96),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: ListTile(
-                  leading: const Icon(Icons.event_repeat_outlined),
-                  title: Text(l.fixedCostsTitle),
-                  subtitle: Text(
-                    myFixed > 0
-                        ? l.fixedCostsNamePays(
-                            names.of(flat.meId),
-                            amountText(context, myFixed),
-                          )
-                        : o.fixedCosts.isEmpty
-                        ? l.fixedCostsNone
-                        : l.fixedCostsTogether(
-                            amountText(context, fixedTogether),
-                          ),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push(Routes.fixedCosts),
-                ),
+    return SliverList.list(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: Card(
+            margin: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.event_repeat_outlined),
+              title: Text(l.fixedCostsTitle),
+              subtitle: Text(
+                myFixed > 0
+                    ? l.fixedCostsNamePays(
+                        names.of(flat.meId),
+                        amountText(context, myFixed),
+                      )
+                    : o.fixedCosts.isEmpty
+                    ? l.fixedCostsNone
+                    : l.fixedCostsTogether(amountText(context, fixedTogether)),
               ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push(Routes.fixedCosts),
             ),
-            if (!hasAny)
-              _EmptyHint(title: l.moneyEmptyTitle, body: l.moneyEmptyBody)
-            else ...[
-              header(l.moneyBalances),
-              for (final b in _sortedBalances(o.balances, flat.meId))
-                _BalanceTile(balance: b, names: names),
-              // Settling up stays folded away so the balances and the list
-              // below get the attention.
-              if (o.transfers.isNotEmpty) ...[
-                ListTile(
-                  leading: const Icon(Icons.swap_horiz),
-                  title: Text(
-                    l.moneySettleUp,
-                    style: TextStyle(color: theme.colorScheme.primary),
-                  ),
-                  trailing: AnimatedRotation(
-                    turns: _settleOpen ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: const Icon(Icons.expand_more),
-                  ),
-                  onTap: () => setState(() => _settleOpen = !_settleOpen),
-                ),
-                if (_settleOpen)
-                  for (final t in o.transfers)
-                    _TransferTile(
-                      transfer: t,
-                      names: names,
-                      meId: flat.meId,
-                      onPaid: () => _settle(t, names),
-                    ),
-              ],
-            ],
-            if (rows.isNotEmpty) header(l.moneyExpensesAndPayments),
-            for (final row in rows)
-              switch (row) {
-                _ExpenseRow(:final expense) => _ExpenseTile(
-                  key: ValueKey(expense.id),
-                  expense: expense,
+          ),
+        ),
+        if (!hasAny)
+          _EmptyHint(title: l.moneyEmptyTitle, body: l.moneyEmptyBody)
+        else ...[
+          header(l.moneyBalances),
+          for (final b in _sortedBalances(o.balances, flat.meId))
+            _BalanceTile(balance: b, names: names),
+          // Settling up stays folded away so the balances and the list
+          // below get the attention.
+          if (o.transfers.isNotEmpty) ...[
+            ListTile(
+              leading: const Icon(Icons.swap_horiz),
+              title: Text(
+                l.moneySettleUp,
+                style: TextStyle(color: theme.colorScheme.primary),
+              ),
+              trailing: AnimatedRotation(
+                turns: _settleOpen ? 0.5 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: const Icon(Icons.expand_more),
+              ),
+              onTap: () => setState(() => _settleOpen = !_settleOpen),
+            ),
+            if (_settleOpen)
+              for (final t in o.transfers)
+                _TransferTile(
+                  transfer: t,
                   names: names,
                   meId: flat.meId,
-                  onTap: () => showExpenseSheet(context, expense: expense),
-                  confirmDelete: () => _confirmDeleteExpense(expense),
-                  onDelete: () =>
-                      _delete(expense.id, () => _repo.deleteExpense(expense)),
+                  onPaid: () => _settle(t, names),
                 ),
-                _PaymentRow(:final settlement) => _PaymentTile(
-                  key: ValueKey(settlement.id),
-                  settlement: settlement,
-                  names: names,
-                  confirmDelete: () =>
-                      _confirmDeleteSettlement(settlement, names),
-                  onDelete: () => _delete(
-                    settlement.id,
-                    () => _repo.deleteSettlement(settlement),
-                  ),
-                ),
-              },
           ],
-        );
-      },
+        ],
+        if (rows.isNotEmpty) header(l.moneyExpensesAndPayments),
+        for (final row in rows)
+          switch (row) {
+            _ExpenseRow(:final expense) => _ExpenseTile(
+              key: ValueKey(expense.id),
+              expense: expense,
+              names: names,
+              meId: flat.meId,
+              onTap: () => showExpenseSheet(context, expense: expense),
+              confirmDelete: () => _confirmDeleteExpense(expense),
+              onDelete: () =>
+                  _delete(expense.id, () => _repo.deleteExpense(expense)),
+            ),
+            _PaymentRow(:final settlement) => _PaymentTile(
+              key: ValueKey(settlement.id),
+              settlement: settlement,
+              names: names,
+              confirmDelete: () => _confirmDeleteSettlement(settlement, names),
+              onDelete: () => _delete(
+                settlement.id,
+                () => _repo.deleteSettlement(settlement),
+              ),
+            ),
+          },
+      ],
     );
   }
 

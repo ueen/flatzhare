@@ -1,15 +1,12 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/api/api_exception.dart';
 import '../../../core/api/generated/export.dart';
 import '../../../core/ui/errors.dart';
 import '../../../core/ui/message_view.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
-import '../../sync/application/sync_controller.dart';
+import '../../shell/presentation/tab_page.dart';
 import '../data/todo_repository.dart';
 import '../domain/todo_order.dart';
 import 'priority_icon.dart';
@@ -38,20 +35,14 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
 
   TodoRepository get _repo => ref.read(todoRepositoryProvider);
 
+  /// Runs [action] and shows what went wrong (a lapsed session ends there).
   Future<void> _act(Future<void> Function() action) async {
     try {
       await action();
     } on Object catch (e) {
-      if (ApiException.from(e).kind == ApiErrorKind.unauthorized) {
-        await ref.read(sessionControllerProvider.notifier).expire(e);
-        return;
-      }
       if (mounted) showError(context, e);
     }
   }
-
-  Future<void> _refresh() =>
-      _act(() => ref.read(syncControllerProvider).syncAll());
 
   void _toggleDone(Todo todo, String meId) => _act(
     () => _repo.update(
@@ -119,43 +110,41 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
 
     final cached = list.value;
     final now = DateTime.now();
-    final Widget body;
+    final List<Widget> slivers;
     if (cached == null) {
-      body = list.hasError
-          ? MessageView(
-              icon: Icons.cloud_off_outlined,
-              title: errorText(l, list.error!),
-            )
-          : const Center(child: CircularProgressIndicator());
+      slivers = [
+        TabPage.fill(
+          list.hasError
+              ? MessageView(
+                  icon: Icons.cloud_off_outlined,
+                  title: errorText(l, list.error!),
+                )
+              : const CircularProgressIndicator(),
+        ),
+      ];
     } else {
       final sections = TodoSections.of([
         for (final t in cached.items)
           if (!_dismissed.contains(t.id))
             _moved.containsKey(t.id) ? t.copyWith(sortAt: _moved[t.id]) : t,
       ], now: now);
-      body = sections.isEmpty
-          ? MessageView(
-              icon: Icons.checklist,
-              title: l.todosEmptyTitle,
-              body: l.todosEmptyBody,
-            )
-          : _buildList(context, flat, sections, cached.doneRetentionDays, now);
+      slivers = sections.isEmpty
+          ? [
+              TabPage.fill(
+                MessageView(
+                  icon: Icons.checklist,
+                  title: l.todosEmptyTitle,
+                  body: l.todosEmptyBody,
+                ),
+              ),
+            ]
+          : _slivers(context, flat, sections, cached.doneRetentionDays, now);
     }
 
-    return Scaffold(
-      body: RefreshIndicator(onRefresh: _refresh, child: body),
-      floatingActionButton: FloatingActionButton(
-        // The tabs stay alive side by side; default hero tags would clash
-        // whenever a route is pushed on top.
-        heroTag: null,
-        tooltip: l.todoNew,
-        onPressed: _openSheet,
-        child: const Icon(Icons.add),
-      ),
-    );
+    return TabPage(slivers: slivers, addTooltip: l.todoNew, onAdd: _openSheet);
   }
 
-  Widget _buildList(
+  List<Widget> _slivers(
     BuildContext context,
     FlatState flat,
     TodoSections sections,
@@ -176,72 +165,59 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
     );
     final open = sections.open;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // Mobile-first: phone-width column, but the whole width scrolls.
-        final side = math.max(0.0, (constraints.maxWidth - 560) / 2);
-        return CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(side, 8, side, 0),
-              sliver: SliverReorderableList(
-                itemCount: open.length,
-                onReorder: (from, to) => _reorder(open, from, to, now),
-                proxyDecorator: (child, _, animation) => AnimatedBuilder(
-                  animation: animation,
-                  builder: (context, child) => Material(
-                    elevation: 6 * Curves.easeOut.transform(animation.value),
-                    color: theme.colorScheme.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(12),
-                    clipBehavior: Clip.antiAlias,
-                    child: child,
-                  ),
-                  child: child,
-                ),
-                itemBuilder: (context, i) =>
-                    ReorderableDelayedDragStartListener(
-                      key: ValueKey(open[i].id),
-                      index: i,
-                      child: Semantics(
-                        onLongPressHint: l.todoReorderHint,
-                        child: tile(open[i]),
-                      ),
-                    ),
-              ),
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.only(top: 8),
+        sliver: SliverReorderableList(
+          itemCount: open.length,
+          onReorder: (from, to) => _reorder(open, from, to, now),
+          proxyDecorator: (child, _, animation) => AnimatedBuilder(
+            animation: animation,
+            builder: (context, child) => Material(
+              elevation: 6 * Curves.easeOut.transform(animation.value),
+              color: theme.colorScheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(12),
+              clipBehavior: Clip.antiAlias,
+              child: child,
             ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(side, 0, side, 96),
-              sliver: SliverList.list(
+            child: child,
+          ),
+          itemBuilder: (context, i) => ReorderableDelayedDragStartListener(
+            key: ValueKey(open[i].id),
+            index: i,
+            child: Semantics(
+              onLongPressHint: l.todoReorderHint,
+              child: tile(open[i]),
+            ),
+          ),
+        ),
+      ),
+      SliverList.list(
+        children: [
+          if (sections.done.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Row(
                 children: [
-                  if (sections.done.isNotEmpty) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                      child: Row(
-                        children: [
-                          const Expanded(child: Divider()),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(
-                              l.todosDoneHint(retentionDays),
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: theme.colorScheme.outline,
-                              ),
-                            ),
-                          ),
-                          const Expanded(child: Divider()),
-                        ],
+                  const Expanded(child: Divider()),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(
+                      l.todosDoneHint(retentionDays),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.outline,
                       ),
                     ),
-                    for (final todo in sections.done) tile(todo),
-                  ],
+                  ),
+                  const Expanded(child: Divider()),
                 ],
               ),
             ),
+            for (final todo in sections.done) tile(todo),
           ],
-        );
-      },
-    );
+        ],
+      ),
+    ];
   }
 }
 

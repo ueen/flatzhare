@@ -5,14 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/router/app_router.dart';
 import '../../../core/settings/device_prefs.dart';
-import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../cleaning/application/cleaning_notifications.dart';
 import '../../cleaning/data/cleaning_repository.dart';
-import '../../flat/application/session_controller.dart';
-import '../../flat/presentation/deletion.dart';
 import '../../sync/application/sync_controller.dart';
 
 enum HomeTab { todos, cleaning, money, info }
@@ -40,7 +36,7 @@ extension HomeTabX on HomeTab {
   };
 }
 
-/// The four tabs with the flat name on top. Keeps everything fresh while the
+/// The four tabs and the bottom navigation (each tab is a TabPage). Keeps everything fresh while the
 /// app is in the foreground: on open, on resume and every 30 s.
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key, required this.shell});
@@ -122,29 +118,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    // The display name; the 4-word code is only for inviting.
-    final name = ref.watch(
-      sessionControllerProvider.select((s) => s.value?.flat.name),
-    );
+    // Each tab draws its own app bar and content through TabPage.
     return Scaffold(
-      appBar: AppBar(
-        title: Text(name ?? l.appTitle),
-        actions: [
-          IconButton(
-            tooltip: l.settingsTitle,
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => context.push(Routes.settings),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          const ContentWidth(
-            child: DeletionCard(margin: EdgeInsets.fromLTRB(12, 4, 12, 8)),
-          ),
-          Expanded(child: widget.shell),
-        ],
-      ),
+      body: widget.shell,
       bottomNavigationBar: NavigationBar(
         selectedIndex: widget.shell.currentIndex,
         onDestinationSelected: (i) => widget.shell.goBranch(
