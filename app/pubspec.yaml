@@ -51,3 +51,18 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+  assets:
+    - assets/fonts/roboto/OFL.txt
+  # Roboto (SIL OFL 1.1), bundled so the web app doesn't fetch it from Google.
+  # Static 400/500/600/700 cut from Roboto 3's variable font, Latin, Greek and
+  # Cyrillic only; other scripts and emoji use Flutter's fallback fonts.
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/roboto/Roboto-Regular.ttf
+        - asset: assets/fonts/roboto/Roboto-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/roboto/Roboto-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/roboto/Roboto-Bold.ttf
+          weight: 700

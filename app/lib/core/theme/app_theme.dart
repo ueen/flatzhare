@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../settings/device_prefs.dart';
@@ -38,6 +39,9 @@ abstract final class AppTheme {
       colorScheme: scheme,
       useMaterial3: true,
       brightness: brightness,
+      // The web uses the bundled Roboto instead of fetching it from Google;
+      // the phones keep their system font.
+      fontFamily: kIsWeb ? 'Roboto' : null,
     );
     // ThemeData only adds font sizes later (Theme.of localizes them), so
     // merge the geometry in here, or styles copied into component themes

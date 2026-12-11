@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -11,6 +13,11 @@ import 'features/cleaning/application/background_check.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The bundled Roboto's licence, for the licences page.
+  LicenseRegistry.addLicense(() async* {
+    final ofl = await rootBundle.loadString('assets/fonts/roboto/OFL.txt');
+    yield LicenseEntryWithLineBreaks(['Roboto'], ofl);
+  });
   // Clean URLs on web, keeping the #code of invite links (/join#<code>).
   setUrlStrategy(PathUrlStrategy(BrowserPlatformLocation(), true));
   final info = await PackageInfo.fromPlatform();
