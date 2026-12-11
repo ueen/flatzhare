@@ -18,7 +18,9 @@ The first public release.
   transfers, undo and full history; fixed costs split equally, by room size, percent or
   income, with a buffer per person.
 - **Flat info:** notes and Wi-Fi QR, end-to-end encrypted between flatmates' devices
-  (X25519 + AES-256-GCM, keys tied to the invitation code), export and import.
+  (X25519 + AES-256-GCM, keys tied to the invitation code), export and import. A new device
+  asks before it takes its first copy ("Is Jonas one of your flatmates?") and afterwards only
+  takes copies from devices it trusts.
 - **Backup:** export and import a whole flat (to-dos, Putzplan, money, flat info), also to
   move it to another server.
 - **Self-hosting:** single-file PHP API (`php index.php check`, auto migrations), and the app
