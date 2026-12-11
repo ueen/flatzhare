@@ -34,13 +34,8 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
   MoneyRepository get _repo => ref.read(moneyRepositoryProvider);
 
   /// Runs [action] and shows what went wrong (a lapsed session ends there).
-  Future<void> _act(Future<void> Function() action) async {
-    try {
-      await action();
-    } on Object catch (e) {
-      if (mounted) showError(context, e);
-    }
-  }
+  Future<void> _act(Future<void> Function() action) =>
+      runOrShowError(context, action);
 
   Future<void> _settle(Transfer t, MoneyNames names) async {
     final l = AppLocalizations.of(context);

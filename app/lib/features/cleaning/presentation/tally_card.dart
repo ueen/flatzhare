@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/generated/export.dart';
 import '../../../core/ui/errors.dart';
+import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/cleaning_repository.dart';
 import 'cleaning_format.dart';
@@ -281,7 +282,7 @@ Future<void> showTallySheet(BuildContext context, {Tally? tally}) =>
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      constraints: const BoxConstraints(maxWidth: 560),
+      constraints: const BoxConstraints(maxWidth: ContentWidth.phone),
       builder: (_) => TallySheet(tally: tally),
     );
 

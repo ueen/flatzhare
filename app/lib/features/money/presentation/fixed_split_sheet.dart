@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/generated/export.dart';
 import '../../../core/ui/errors.dart';
+import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
 import '../../flat/presentation/add_flatmate_link.dart';
@@ -22,7 +23,7 @@ Future<void> showFixedSplitSheet(BuildContext context) =>
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      constraints: const BoxConstraints(maxWidth: 560),
+      constraints: const BoxConstraints(maxWidth: ContentWidth.phone),
       builder: (_) => const FixedSplitSheet(),
     );
 

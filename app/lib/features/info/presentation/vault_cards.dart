@@ -175,13 +175,8 @@ class _BusyState extends State<_Busy> {
 
   Future<void> _run(Future<void> Function() action) async {
     setState(() => _busy = true);
-    try {
-      await action();
-    } on Object catch (e) {
-      if (mounted) showError(context, e);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    await runOrShowError(context, action);
+    if (mounted) setState(() => _busy = false);
   }
 
   @override

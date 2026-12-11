@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/generated/export.dart';
 import '../../../core/ui/errors.dart';
+import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/todo_repository.dart';
 import 'priority_icon.dart';
@@ -17,7 +18,7 @@ Future<bool> showTodoSheet(BuildContext context, {Todo? todo}) async =>
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      constraints: const BoxConstraints(maxWidth: 560),
+      constraints: const BoxConstraints(maxWidth: ContentWidth.phone),
       builder: (_) => TodoSheet(todo: todo),
     ) ??
     false;

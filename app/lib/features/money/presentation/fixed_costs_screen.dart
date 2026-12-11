@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../../core/api/generated/export.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/ui/member_colors.dart';
+import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
 import '../../flat/presentation/add_flatmate_link.dart';
@@ -87,7 +88,10 @@ class FixedCostsScreen extends ConsumerWidget {
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
-          final side = math.max(0.0, (constraints.maxWidth - 560) / 2);
+          final side = math.max(
+            0.0,
+            (constraints.maxWidth - ContentWidth.phone) / 2,
+          );
           return ListView(
             padding: EdgeInsets.fromLTRB(side, 8, side, 96),
             children: [

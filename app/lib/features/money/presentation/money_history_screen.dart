@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/api/generated/export.dart';
+import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
 import '../data/money_repository.dart';
@@ -30,7 +31,10 @@ class MoneyHistoryScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(l.moneyHistoryTitle)),
       body: LayoutBuilder(
         builder: (context, constraints) {
-          final side = math.max(0.0, (constraints.maxWidth - 560) / 2);
+          final side = math.max(
+            0.0,
+            (constraints.maxWidth - ContentWidth.phone) / 2,
+          );
           if (events.isEmpty) {
             return Center(child: Text(l.moneyHistoryEmpty));
           }

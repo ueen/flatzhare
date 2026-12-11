@@ -63,7 +63,7 @@ class InviteScreen extends ConsumerWidget {
         child: Align(
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
+            constraints: const BoxConstraints(maxWidth: ContentWidth.phone),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
               child: FilledButton(onPressed: done, child: Text(l.done)),

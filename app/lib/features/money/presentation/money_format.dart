@@ -19,13 +19,6 @@ String dayText(BuildContext context, String ymd) {
   return DateFormat.yMMMd(_locale(context)).format(date);
 }
 
-/// `November 2026` for a `YYYY-MM` month.
-String monthText(BuildContext context, String ym) {
-  final date = DateTime.tryParse('$ym-01');
-  if (date == null) return ym;
-  return DateFormat.yMMMM(_locale(context)).format(date);
-}
-
 String ymd(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
 
 String ym(DateTime d) => DateFormat('yyyy-MM').format(d);
@@ -54,8 +47,6 @@ class MoneyNames {
     for (final p in _people.values)
       if (!p.removed) p.id,
   ];
-
-  bool isRemoved(String id) => _people[id]?.removed ?? true;
 }
 
 String intervalText(AppLocalizations l, FixedCostInterval interval) =>

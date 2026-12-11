@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/api/api_exception.dart';
 import '../../../core/api/generated/export.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/ui/errors.dart';
+import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
 import '../../flat/presentation/add_flatmate_link.dart';
@@ -41,17 +41,8 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
 
   Future<void> _run(String id, Future<void> Function() action) async {
     setState(() => _busy.add(id));
-    try {
-      await action();
-    } on Object catch (e) {
-      if (ApiException.from(e).kind == ApiErrorKind.unauthorized) {
-        await _session.expire(e);
-        return;
-      }
-      if (mounted) showError(context, e);
-    } finally {
-      if (mounted) setState(() => _busy.remove(id));
-    }
+    await runOrShowError(context, action);
+    if (mounted) setState(() => _busy.remove(id));
   }
 
   Future<void> _refresh() =>
@@ -124,7 +115,7 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
       context: context,
       useSafeArea: true,
       showDragHandle: true,
-      constraints: const BoxConstraints(maxWidth: 560),
+      constraints: const BoxConstraints(maxWidth: ContentWidth.phone),
       builder: (context) => _TaskActionsSheet(
         task: task,
         today: o.today,

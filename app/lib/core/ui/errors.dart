@@ -63,6 +63,21 @@ void showError(BuildContext context, Object error) {
   );
 }
 
+/// Runs [action] and shows its error, if any, with [showError]. Returns
+/// whether it worked, e.g. to close a sheet only on success.
+Future<bool> runOrShowError(
+  BuildContext context,
+  Future<void> Function() action,
+) async {
+  try {
+    await action();
+    return true;
+  } on Object catch (e) {
+    if (context.mounted) showError(context, e);
+    return false;
+  }
+}
+
 /// A yes/no dialog. Returns true only when the user confirms.
 Future<bool> confirm(
   BuildContext context, {

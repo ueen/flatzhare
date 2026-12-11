@@ -30,11 +30,7 @@ class _FlatBackupTilesState extends ConsumerState<FlatBackupTiles> {
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
-    try {
-      await action();
-    } on Object catch (e) {
-      if (mounted) showError(context, e);
-    }
+    await runOrShowError(context, action);
   }
 
   /// Shows progress while [work] talks to the server.

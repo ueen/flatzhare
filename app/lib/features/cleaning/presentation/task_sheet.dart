@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/api/generated/export.dart';
+import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import 'cleaning_format.dart';
 
@@ -78,7 +79,7 @@ Future<bool> showTaskSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    constraints: const BoxConstraints(maxWidth: 560),
+    constraints: const BoxConstraints(maxWidth: ContentWidth.phone),
     builder: (_) =>
         TaskSheet(draft: draft, today: today, isNew: isNew, allTasks: allTasks),
   );

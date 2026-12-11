@@ -36,13 +36,8 @@ class _TodosScreenState extends ConsumerState<TodosScreen> {
   TodoRepository get _repo => ref.read(todoRepositoryProvider);
 
   /// Runs [action] and shows what went wrong (a lapsed session ends there).
-  Future<void> _act(Future<void> Function() action) async {
-    try {
-      await action();
-    } on Object catch (e) {
-      if (mounted) showError(context, e);
-    }
-  }
+  Future<void> _act(Future<void> Function() action) =>
+      runOrShowError(context, action);
 
   void _toggleDone(Todo todo, String meId) => _act(
     () => _repo.update(

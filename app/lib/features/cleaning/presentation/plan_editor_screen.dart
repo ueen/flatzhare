@@ -173,15 +173,10 @@ class _PlanEditorScreenState extends ConsumerState<PlanEditorScreen> {
 
   Future<void> _run(Future<void> Function() action) async {
     setState(() => _busy = true);
-    try {
-      await action();
-      if (mounted) Navigator.pop(context);
-    } on Object catch (e) {
-      if (mounted) {
-        setState(() => _busy = false);
-        showError(context, e);
-      }
-    }
+    final ok = await runOrShowError(context, action);
+    if (!mounted) return;
+    if (ok) return Navigator.pop(context);
+    setState(() => _busy = false);
   }
 
   @override

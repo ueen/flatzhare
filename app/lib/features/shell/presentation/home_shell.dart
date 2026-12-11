@@ -36,8 +36,9 @@ extension HomeTabX on HomeTab {
   };
 }
 
-/// The four tabs and the bottom navigation (each tab is a TabPage). Keeps everything fresh while the
-/// app is in the foreground: on open, on resume and every 30 s.
+/// The four tabs and the bottom navigation (each tab draws its own frame with
+/// TabPage). Keeps everything fresh while the app is in the foreground: on
+/// open, on resume and every 30 s.
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key, required this.shell});
 

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/ui/errors.dart';
+import '../../../core/widgets/content_width.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
 import '../../flat/presentation/deletion.dart';
@@ -27,9 +28,6 @@ class TabPage extends ConsumerWidget {
   /// Shows the round add button when set.
   final VoidCallback? onAdd;
   final String? addTooltip;
-
-  /// Mobile-first: wider screens get a centred column this wide.
-  static const maxWidth = 560.0;
 
   /// Fills the space below the app bar, for a spinner, an error or an empty
   /// state, and keeps it centred.
@@ -63,7 +61,10 @@ class TabPage extends ConsumerWidget {
         onRefresh: () => _refresh(context, ref),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final side = math.max(0.0, (constraints.maxWidth - maxWidth) / 2);
+            final side = math.max(
+              0.0,
+              (constraints.maxWidth - ContentWidth.phone) / 2,
+            );
             final content = [
               const SliverToBoxAdapter(
                 child: DeletionCard(margin: EdgeInsets.fromLTRB(12, 4, 12, 8)),
