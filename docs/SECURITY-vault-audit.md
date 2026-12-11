@@ -117,7 +117,8 @@ exposed because a store update takes longer and is signed.
 - ~~Add a Content-Security-Policy.~~ Done as a `<meta>` tag in `app/web/index.html` (Pages
   can't send headers): scripts only from the app's origin plus `'wasm-unsafe-eval'`.
   `connect-src` allows any `https:` host, not only the API, because the app can talk to
-  self-hosted servers. Fonts still come from `fonts.gstatic.com` (Flutter's default Roboto).
+  self-hosted servers. Roboto is bundled; only Flutter's fallback fonts (emoji, scripts
+  other than Latin, Greek and Cyrillic) still come from `fonts.gstatic.com` when needed.
 - Pin Action versions to commit hashes.
 
 The flat info tab already says that the web is the weaker option.
