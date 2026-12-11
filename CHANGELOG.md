@@ -23,6 +23,7 @@ The first public release.
   takes copies from devices it trusts.
 - **Backup:** export and import a whole flat (to-dos, Putzplan, money, flat info), also to
   move it to another server.
-- **Self-hosting:** single-file PHP API (`php index.php check`, auto migrations), and the app
-  can use any server; invite links carry it.
+- **Self-hosting:** single-file PHP API (`php index.php check`, auto migrations). Whoever
+  creates a flat picks the server (default `www.u4n.de/flatzhare`); invite links carry it,
+  and the join screen shows it read-only.
 - English and German, light and dark, colour per device.

@@ -137,7 +137,7 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
       busy: _busy,
       busyText: _securing ? l.inviteSecuring : null,
       onSubmit: _submit,
-      footer: ServerLink(enabled: !_busy),
+      footer: ServerLink(editable: true, enabled: !_busy),
       fields: [
         _CodeCard(code: _code, onNew: _busy ? null : _newWords),
         TextFormField(

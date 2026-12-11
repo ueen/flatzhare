@@ -87,17 +87,6 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
     if (_code.text.isNotEmpty) await _loadPreview(_code.text);
   }
 
-  /// Another server: the flat has to be looked up there.
-  void _serverChanged() {
-    setState(() {
-      _preview = null;
-      _previewCode = null;
-      _choice = null;
-      _codeError = null;
-    });
-    if (_normalizedCode case final code?) unawaited(_loadPreview(code));
-  }
-
   @override
   void dispose() {
     _debounce?.cancel();
@@ -261,7 +250,7 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
       action: l.joinAction,
       busy: _busy,
       busyText: _checking ? l.inviteChecking : null,
-      footer: ServerLink(enabled: !_busy, onChanged: _serverChanged),
+      footer: const ServerLink(),
       onSubmit: _submit,
       fields: [
         TextFormField(

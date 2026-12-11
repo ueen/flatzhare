@@ -100,6 +100,17 @@ void main() {
     expect(find.text('Server: flat.example.com/api'), findsNothing);
   });
 
+  testWidgets('joining shows the server but does not let you change it', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Join with an invitation code'));
+    await tester.pumpAndSettle();
+    await tapServerLink(tester);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.textContaining('Server: '), findsOneWidget);
+  });
+
   testWidgets('an invite link brings its server along', (tester) async {
     await pumpApp(tester);
     final container = ProviderScope.containerOf(
