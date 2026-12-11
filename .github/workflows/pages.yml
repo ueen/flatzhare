@@ -39,7 +39,7 @@ jobs:
       - run: tool/build_web_worker.sh
       - name: Build
         run: >-
-          flutter build web --release
+          flutter build web --release --no-web-resources-cdn
           --base-href "/${{ github.event.repository.name }}/"
           --dart-define-from-file=config/prod.json
       # Pages has no rewrites: unknown paths such as /join get 404.html, which is the app too.

@@ -50,7 +50,7 @@ invitation code, and against attacks on the web app itself.**
 |---|---|---|---|
 | H1 | High | Any code holder could push a forged copy of the flat info | **Fixed**; first copy needs a person's OK |
 | M1 | Medium | The web app shares the `ueen.github.io` origin | Open: recommendation |
-| M2 | Medium | Web app supply chain (Pages build, CDN for the Flutter engine) | Open: recommendation |
+| M2 | Medium | Web app supply chain (Pages build, CDN for the Flutter engine) | Partly fixed: no CDN, CSP |
 | M3 | Medium | Former members keep their copy and K until the code is rotated | By design, documented |
 | L1 | Low | Backup export is plaintext JSON | Warned in the UI, open |
 | L2 | Low | Envelope flooding | **Fixed** in this branch (cap of 5 per sender) |
@@ -112,9 +112,12 @@ exposed because a store update takes longer and is signed.
 
 **Recommendations:**
 - 2FA on the GitHub account (and a hardware key if possible).
-- Build with `--no-web-resources-cdn` so the whole app comes from one place.
-- Add a Content-Security-Policy that allows scripts only from the app's own origin and
-  `connect-src` only to the API.
+- ~~Build with `--no-web-resources-cdn` so the whole app comes from one place.~~ Done: CI and
+  the Pages build use it.
+- ~~Add a Content-Security-Policy.~~ Done as a `<meta>` tag in `app/web/index.html` (Pages
+  can't send headers): scripts only from the app's origin plus `'wasm-unsafe-eval'`.
+  `connect-src` allows any `https:` host, not only the API, because the app can talk to
+  self-hosted servers. Fonts still come from `fonts.gstatic.com` (Flutter's default Roboto).
 - Pin Action versions to commit hashes.
 
 The flat info tab already says that the web is the weaker option.

@@ -18,6 +18,14 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <!--
+    Scripts only from this origin (the build uses --no-web-resources-cdn, so
+    CanvasKit is served from here too). WebAssembly (CanvasKit, sqlite3, Argon2
+    in the worker) needs 'wasm-unsafe-eval'. connect-src allows any https
+    server because the app can talk to self-hosted APIs; localhost is for dev.
+    Pages can't send headers, so this lives in a meta tag.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="description" content="To-dos, cleaning plan, money and shared flat info for your flat share.">
 
   <!-- iOS meta tags & icons -->
