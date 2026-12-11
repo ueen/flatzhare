@@ -152,23 +152,32 @@ class _CreateFlatScreenState extends ConsumerState<CreateFlatScreen> {
           ),
           validator: (v) => requiredText(v, l.fieldRequired),
         ),
-        TextFormField(
-          controller: _memberName,
-          maxLength: 40,
-          textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.next,
-          autofillHints: const [AutofillHints.givenName],
-          decoration: InputDecoration(
-            labelText: l.yourNameLabel,
-            hintText: l.yourNameHint,
-          ),
-          validator: (v) => requiredText(v, l.fieldRequired),
-        ),
-        _FlatmateFields(
-          controllers: _flatmates,
-          onAdd: _addField,
-          onRemove: _removeField,
-          validator: (c) => _validateFlatmate(l, c),
+        // The flatmates follow right under the user's name, without the
+        // usual gap between fields.
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextFormField(
+              controller: _memberName,
+              maxLength: 40,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.givenName],
+              decoration: InputDecoration(
+                labelText: l.yourNameLabel,
+                hintText: l.yourNameHint,
+                // No "0/40" line, so "+ Add flatmate" sits right below.
+                counterText: '',
+              ),
+              validator: (v) => requiredText(v, l.fieldRequired),
+            ),
+            _FlatmateFields(
+              controllers: _flatmates,
+              onAdd: _addField,
+              onRemove: _removeField,
+              validator: (c) => _validateFlatmate(l, c),
+            ),
+          ],
         ),
       ],
     );
@@ -239,7 +248,8 @@ class _FlatmateFields extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final (i, c) in controllers.indexed)
+        for (final (i, c) in controllers.indexed) ...[
+          const SizedBox(height: 12),
           TextFormField(
             key: ObjectKey(c),
             controller: c,
@@ -253,6 +263,7 @@ class _FlatmateFields extends StatelessWidget {
               helperText: i == 0 ? l.flatmatesHelper : null,
               helperMaxLines: 3,
               errorMaxLines: 3,
+              counterText: '',
               prefixIcon: const Icon(Icons.person_outline),
               suffixIcon: IconButton(
                 tooltip: l.flatmateRemove,
@@ -262,6 +273,8 @@ class _FlatmateFields extends StatelessWidget {
             ),
             validator: (_) => validator(c),
           ),
+        ],
+        const SizedBox(height: 4),
         TextButton.icon(
           icon: const Icon(Icons.add),
           label: Text(l.addFlatmate),
