@@ -44,7 +44,7 @@ class _LogoColors {
       Color(0xFFEE7FAC),
       Color(0xFFF47230),
     ],
-    Color(0xFFCDE8DF),
+    Color(0xFFA0F2DD),
     Color(0xFF1F5A4E),
   );
 
@@ -56,7 +56,7 @@ class _LogoColors {
       Color(0xFFF29BBE),
       Color(0xFFF68A52),
     ],
-    Color(0xFFB1CCC4),
+    Color(0xFF3FA28C),
     Color(0xFFDDF3EC),
   );
 }
