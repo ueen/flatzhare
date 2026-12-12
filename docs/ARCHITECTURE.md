@@ -81,4 +81,4 @@ lib/
 | App | generated code up to date, format, analyze, tests, then web + Android (prod) builds |
 | Contract | Spectral lint |
 
-Dependencies are updated by hand (no Dependabot for now). GitHub still sends security alerts.
+Dependencies are updated by hand (no Dependabot for now).
