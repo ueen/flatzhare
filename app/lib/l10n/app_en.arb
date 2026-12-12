@@ -1640,5 +1640,28 @@
   "infoAboutDevices": "Flat info is encrypted and kept only on your devices. The server never sees it.",
   "infoAboutSync": "Changes go to every synced device on their own. The server only passes on sealed copies and deletes them within a day.",
   "infoAboutJoin": "A new flatmate asks with the flat's address. Someone whose device is synced checks it and sends the info by hand.",
-  "infoAboutCode": "Each device has a code. Compare it on both screens before you send or take the flat info."
+  "infoAboutCode": "Each device has a code. Compare it on both screens before you send or take the flat info.",
+  "tallyShortWeek": "This week",
+  "tallyShortMonth": "This month",
+  "tallyShortRollingWeek": "Last 7 days",
+  "tallyShortRollingMonth": "Last 4 weeks",
+  "tallyShortSinceReset": "Since {start}",
+  "@tallyShortSinceReset": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      }
+    }
+  },
+  "tallyHint": "Tap a box to add a mark, hold it to take one back.",
+  "tallyShares": "Who did how much",
+  "tallySharesFair": "Fair means the same for everyone in the flat.",
+  "tallyMarks": "{count, plural, =1{1 mark} other{{count} marks}}",
+  "@tallyMarks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

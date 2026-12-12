@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -16,6 +15,7 @@ import '../application/fair_guesses.dart';
 import '../data/cleaning_repository.dart';
 import '../domain/fair_guess.dart';
 import 'cleaning_format.dart';
+import 'share_chart.dart';
 
 /// Who did which task, and a pie of the effort per member next to their fair
 /// share, so everyone can see that it is fair (and who helps out).
@@ -294,83 +294,41 @@ class _ShareCard extends StatelessWidget {
                 onPressed: () => showFairnessInfo(context),
               ),
             ),
-            Center(
-              child: SizedBox.square(
-                dimension: 168,
-                child: CustomPaint(
-                  painter: DonutPainter(
-                    values: [for (final s in slices) s.effort.toDouble()],
-                    colors: [
-                      for (final s in slices) memberColor(context, s.slot),
-                    ],
-                    gapColor:
-                        theme.cardTheme.color ?? scheme.surfaceContainerLow,
-                    emptyColor: scheme.surfaceContainerHighest,
-                  ),
-                  child: Center(
-                    child: Text(
-                      l.cleaningHistoryTasks(tasks),
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ),
-                ),
+            ShareDonut(
+              values: [for (final s in slices) s.effort.toDouble()],
+              colors: [for (final s in slices) memberColor(context, s.slot)],
+              center: Text(
+                l.cleaningHistoryTasks(tasks),
+                style: theme.textTheme.titleMedium,
               ),
             ),
             const SizedBox(height: 16),
             for (final s in slices)
-              Padding(
-                padding: const EdgeInsets.only(right: 8, top: 6),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: memberColor(context, s.slot),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(s.label, overflow: TextOverflow.ellipsis),
-                          Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(text: l.cleaningHistoryTasks(s.done)),
-                                if (s.helped > 0) ...[
-                                  const TextSpan(text: ' '),
-                                  WidgetSpan(
-                                    alignment: PlaceholderAlignment.middle,
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(right: 3),
-                                      child: Icon(
-                                        helpedIcon,
-                                        size: 14,
-                                        color: scheme.primary,
-                                      ),
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text: l.cleaningHistoryHelped(s.helped),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
+              ShareLegendRow(
+                color: memberColor(context, s.slot),
+                label: s.label,
+                share: l.cleaningHistoryShare(pct(s.effort), pct(s.fair)),
+                detail: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: l.cleaningHistoryTasks(s.done)),
+                      if (s.helped > 0) ...[
+                        const TextSpan(text: ' '),
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 3),
+                            child: Icon(
+                              helpedIcon,
+                              size: 14,
+                              color: scheme.primary,
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    Text(
-                      l.cleaningHistoryShare(pct(s.effort), pct(s.fair)),
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ],
+                        ),
+                        TextSpan(text: l.cleaningHistoryHelped(s.helped)),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             if (guess case (:final guess, :final actual)) ...[
@@ -542,63 +500,6 @@ class _GuessPanel extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A ring of [values] with a thin gap between slices.
-@visibleForTesting
-class DonutPainter extends CustomPainter {
-  DonutPainter({
-    required this.values,
-    required this.colors,
-    required this.gapColor,
-    required this.emptyColor,
-  });
-
-  final List<double> values;
-  final List<Color> colors;
-  final Color gapColor;
-  final Color emptyColor;
-
-  static const _thickness = 26.0;
-  static const _gap = 2.0;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final radius = math.min(size.width, size.height) / 2 - _thickness / 2;
-    final rect = Rect.fromCircle(
-      center: size.center(Offset.zero),
-      radius: radius,
-    );
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = _thickness;
-    final total = values.fold(0.0, (a, b) => a + b);
-    if (total <= 0) {
-      canvas.drawArc(rect, 0, 2 * math.pi, false, paint..color = emptyColor);
-      return;
-    }
-    final shown = values.where((v) => v > 0).length;
-    final gap = shown > 1 ? _gap / radius : 0.0;
-    var start = -math.pi / 2;
-    for (var i = 0; i < values.length; i++) {
-      if (values[i] <= 0) continue;
-      final sweep = values[i] / total * 2 * math.pi;
-      canvas.drawArc(
-        rect,
-        start + gap / 2,
-        math.max(0.0, sweep - gap),
-        false,
-        paint..color = colors[i],
-      );
-      start += sweep;
-    }
-  }
-
-  @override
-  bool shouldRepaint(DonutPainter old) =>
-      old.values.toString() != values.toString() ||
-      old.colors.toString() != colors.toString() ||
-      old.gapColor != gapColor;
 }
 
 /// The fairness rule in plain words.

@@ -2054,4 +2054,41 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get infoAboutCode =>
       'Each device has a code. Compare it on both screens before you send or take the flat info.';
+
+  @override
+  String get tallyShortWeek => 'This week';
+
+  @override
+  String get tallyShortMonth => 'This month';
+
+  @override
+  String get tallyShortRollingWeek => 'Last 7 days';
+
+  @override
+  String get tallyShortRollingMonth => 'Last 4 weeks';
+
+  @override
+  String tallyShortSinceReset(String start) {
+    return 'Since $start';
+  }
+
+  @override
+  String get tallyHint => 'Tap a box to add a mark, hold it to take one back.';
+
+  @override
+  String get tallyShares => 'Who did how much';
+
+  @override
+  String get tallySharesFair => 'Fair means the same for everyone in the flat.';
+
+  @override
+  String tallyMarks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count marks',
+      one: '1 mark',
+    );
+    return '$_temp0';
+  }
 }

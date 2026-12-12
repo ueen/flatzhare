@@ -40,8 +40,9 @@ void main() {
   Future<void> openCleaning(
     WidgetTester tester, {
     CleaningOverview? overview,
+    double width = 800,
   }) async {
-    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.physicalSize = Size(width, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -624,7 +625,7 @@ void main() {
   });
 
   group('tally', () {
-    testWidgets('tapping a name adds a mark, the minus takes one back', (
+    testWidgets('tapping a box adds a mark, holding it takes one back', (
       tester,
     ) async {
       final dishes = tally(
@@ -637,26 +638,78 @@ void main() {
         () => cleaningRepo.addMark(dishes, memberId: 'jonas'),
       ).thenAnswer((_) async {});
       when(
+        () => cleaningRepo.addMark(dishes, memberId: 'me'),
+      ).thenAnswer((_) async {});
+      when(
         () => cleaningRepo.removeMark(dishes, memberId: 'me'),
       ).thenAnswer((_) async {});
 
       await openCleaning(tester, overview: cleaningOverview(tallies: [dishes]));
       expect(find.text('Empty the dishwasher'), findsOneWidget);
-      expect(find.text('Last week Jonas 4, Anna 2'), findsOneWidget);
+      expect(find.text('This week'), findsOneWidget);
 
       await tester.tap(
-        find.descendant(
-          of: find.byType(TallyCard),
-          matching: find.text('Jonas'),
-        ),
+        find.bySemanticsLabel('Empty the dishwasher: +1 for Jonas'),
       );
       await tester.pumpAndSettle();
       verify(() => cleaningRepo.addMark(dishes, memberId: 'jonas')).called(1);
       expect(find.byType(SnackBar), findsNothing);
 
-      await tester.tap(find.byTooltip('−1 for Anna'));
+      await tester.tap(
+        find.bySemanticsLabel('Empty the dishwasher: +1 for Anna'),
+      );
+      await tester.pumpAndSettle();
+      verifyNever(() => cleaningRepo.removeMark(any(), memberId: 'me'));
+      await tester.longPress(
+        find.bySemanticsLabel('Empty the dishwasher: +1 for Anna'),
+      );
       await tester.pumpAndSettle();
       verify(() => cleaningRepo.removeMark(dishes, memberId: 'me')).called(1);
+    });
+
+    testWidgets('several lists share one box, as columns', (tester) async {
+      final lists = [
+        for (final n in ['Dishes', 'Bins', 'Plants', 'Towels', 'Glass'])
+          tally(n, n, counts: const {'me': 12, 'jonas': 2}),
+      ];
+      // A phone: three columns fit, so five lists are 3 + 2.
+      await openCleaning(
+        tester,
+        overview: cleaningOverview(tallies: lists),
+        width: 390,
+      );
+      expect(find.byKey(const ValueKey('tally-box')), findsNWidgets(2));
+      for (final n in ['Dishes', 'Bins', 'Plants', 'Towels', 'Glass']) {
+        expect(find.text(n), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull, reason: 'nothing overflows');
+      // The headers and the marks make their rows tall enough.
+      final header = find.ancestor(
+        of: find.text('Dishes'),
+        matching: find.byType(InkWell),
+      );
+      expect(tester.getSize(header.first).height, greaterThan(30));
+      final cell = find.bySemanticsLabel('Dishes: +1 for Anna');
+      expect(tester.getSize(cell).height, greaterThan(46));
+    });
+
+    testWidgets('the ring shows who did how much, and the last period', (
+      tester,
+    ) async {
+      final dishes = tally(
+        't',
+        'Dishes',
+        counts: const {'me': 3, 'jonas': 1},
+        previous: const {'jonas': 4, 'me': 2},
+      );
+      await openCleaning(tester, overview: cleaningOverview(tallies: [dishes]));
+      await tester.tap(find.byTooltip('Who did how much'));
+      await tester.pumpAndSettle();
+      expect(find.text('4 marks'), findsOneWidget);
+      expect(find.text('3 marks'), findsOneWidget);
+      expect(find.text('75% fair 50%'), findsOneWidget);
+      expect(find.text('25% fair 50%'), findsOneWidget);
+      expect(find.text('Last week Jonas 4, Anna 2'), findsOneWidget);
     });
 
     testWidgets('a new tally needs a name', (tester) async {
@@ -700,8 +753,13 @@ void main() {
       ).thenAnswer((_) async => dishes);
 
       await openCleaning(tester, overview: cleaningOverview(tallies: [dishes]));
+      expect(find.text('Last 7 days'), findsOneWidget);
+      await tester.tap(find.byTooltip('Who did how much'));
+      await tester.pumpAndSettle();
       expect(find.textContaining('Last 7 days, since'), findsOneWidget);
       expect(find.text('Before that Jonas 1'), findsOneWidget);
+      Navigator.of(tester.element(find.text('Before that Jonas 1'))).pop();
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Edit'));
       await tester.pumpAndSettle();
@@ -745,7 +803,7 @@ void main() {
         resetOn: '2026-11-26',
       );
       await openCleaning(tester, overview: cleaningOverview(tallies: [dishes]));
-      expect(find.textContaining('Since the reset on'), findsOneWidget);
+      expect(find.textContaining('Since '), findsOneWidget);
     });
   });
 }

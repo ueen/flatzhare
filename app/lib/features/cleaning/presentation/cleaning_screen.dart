@@ -256,27 +256,42 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
             if (o != null) ...[
               header(
                 l.tallyTitle,
-                action: IconButton(
-                  tooltip: l.tallyNew,
-                  icon: const Icon(Icons.add),
-                  onPressed: () => showTallySheet(context),
+                action: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (o.tallies.isNotEmpty)
+                      IconButton(
+                        tooltip: l.tallyShares,
+                        icon: const Icon(Icons.pie_chart_outline),
+                        onPressed: () => showTallyShares(
+                          context,
+                          tallies: o.tallies,
+                          names: names,
+                          memberIds: memberIds,
+                          today: o.today,
+                        ),
+                      ),
+                    IconButton(
+                      tooltip: l.tallyNew,
+                      icon: const Icon(Icons.add),
+                      onPressed: () => showTallySheet(context),
+                    ),
+                  ],
                 ),
               ),
               if (o.tallies.isEmpty)
                 _TallyEmpty(onAdd: () => showTallySheet(context))
               else
-                for (final t in o.tallies)
-                  TallyCard(
-                    key: ValueKey(t.id),
-                    tally: t,
-                    names: names,
-                    today: o.today,
-                    memberIds: memberIds,
-                    busy: _busy,
-                    onMark: (id) => _mark(t, id),
-                    onUnmark: (id) => _unmark(t, id),
-                    onEdit: () => showTallySheet(context, tally: t),
-                  ),
+                TallyBoard(
+                  tallies: o.tallies,
+                  names: names,
+                  today: o.today,
+                  memberIds: memberIds,
+                  busy: _busy,
+                  onMark: _mark,
+                  onUnmark: _unmark,
+                  onEdit: (t) => showTallySheet(context, tally: t),
+                ),
             ],
             header(l.cleaningWhoIsHome),
             for (final m in members)

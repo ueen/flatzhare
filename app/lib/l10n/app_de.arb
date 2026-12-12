@@ -526,5 +526,14 @@
   "infoAboutDevices": "Die WG-Infos sind verschlüsselt und liegen nur auf euren Geräten. Der Server sieht sie nie.",
   "infoAboutSync": "Änderungen gehen von selbst an alle synchronisierten Geräte. Der Server reicht nur versiegelte Kopien weiter und löscht sie spätestens nach einem Tag.",
   "infoAboutJoin": "Neue Mitbewohnende fragen mit der Adresse der WG. Jemand mit synchronisiertem Gerät prüft sie und schickt die Infos von Hand.",
-  "infoAboutCode": "Jedes Gerät hat einen Code. Vergleicht ihn auf beiden Bildschirmen, bevor ihr die WG-Infos schickt oder annehmt."
+  "infoAboutCode": "Jedes Gerät hat einen Code. Vergleicht ihn auf beiden Bildschirmen, bevor ihr die WG-Infos schickt oder annehmt.",
+  "tallyShortWeek": "Diese Woche",
+  "tallyShortMonth": "Dieser Monat",
+  "tallyShortRollingWeek": "Letzte 7 Tage",
+  "tallyShortRollingMonth": "Letzte 4 Wochen",
+  "tallyShortSinceReset": "Seit {start}",
+  "tallyHint": "Tippe auf ein Feld für einen Strich, halte es gedrückt, um einen zurückzunehmen.",
+  "tallyShares": "Wer wie viel gemacht hat",
+  "tallySharesFair": "Fair heißt: gleich viel für alle in der WG.",
+  "tallyMarks": "{count, plural, =1{1 Strich} other{{count} Striche}}"
 }

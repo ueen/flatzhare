@@ -76,8 +76,9 @@ List<Override> appOverrides(
   DevicePrefs prefs = const DevicePrefs(language: 'en'),
   DevicePrefsStore? prefsStore,
   LocalNotifications? notifications,
+  MockSyncController? syncController,
 }) {
-  final sync = MockSyncController();
+  final sync = syncController ?? MockSyncController();
   when(sync.sync).thenAnswer((_) async {});
   when(sync.syncAll).thenAnswer((_) async {});
   final queue = [...codes];

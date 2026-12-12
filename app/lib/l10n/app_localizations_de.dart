@@ -2065,4 +2065,42 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get infoAboutCode =>
       'Jedes Gerät hat einen Code. Vergleicht ihn auf beiden Bildschirmen, bevor ihr die WG-Infos schickt oder annehmt.';
+
+  @override
+  String get tallyShortWeek => 'Diese Woche';
+
+  @override
+  String get tallyShortMonth => 'Dieser Monat';
+
+  @override
+  String get tallyShortRollingWeek => 'Letzte 7 Tage';
+
+  @override
+  String get tallyShortRollingMonth => 'Letzte 4 Wochen';
+
+  @override
+  String tallyShortSinceReset(String start) {
+    return 'Seit $start';
+  }
+
+  @override
+  String get tallyHint =>
+      'Tippe auf ein Feld für einen Strich, halte es gedrückt, um einen zurückzunehmen.';
+
+  @override
+  String get tallyShares => 'Wer wie viel gemacht hat';
+
+  @override
+  String get tallySharesFair => 'Fair heißt: gleich viel für alle in der WG.';
+
+  @override
+  String tallyMarks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Striche',
+      one: '1 Strich',
+    );
+    return '$_temp0';
+  }
 }

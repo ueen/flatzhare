@@ -3280,6 +3280,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Each device has a code. Compare it on both screens before you send or take the flat info.'**
   String get infoAboutCode;
+
+  /// No description provided for @tallyShortWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get tallyShortWeek;
+
+  /// No description provided for @tallyShortMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get tallyShortMonth;
+
+  /// No description provided for @tallyShortRollingWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get tallyShortRollingWeek;
+
+  /// No description provided for @tallyShortRollingMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 4 weeks'**
+  String get tallyShortRollingMonth;
+
+  /// No description provided for @tallyShortSinceReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Since {start}'**
+  String tallyShortSinceReset(String start);
+
+  /// No description provided for @tallyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a box to add a mark, hold it to take one back.'**
+  String get tallyHint;
+
+  /// No description provided for @tallyShares.
+  ///
+  /// In en, this message translates to:
+  /// **'Who did how much'**
+  String get tallyShares;
+
+  /// No description provided for @tallySharesFair.
+  ///
+  /// In en, this message translates to:
+  /// **'Fair means the same for everyone in the flat.'**
+  String get tallySharesFair;
+
+  /// No description provided for @tallyMarks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 mark} other{{count} marks}}'**
+  String tallyMarks(int count);
 }
 
 class _AppLocalizationsDelegate

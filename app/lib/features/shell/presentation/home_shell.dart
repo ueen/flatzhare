@@ -38,13 +38,17 @@ extension HomeTabX on HomeTab {
 
 /// The four tabs and the bottom navigation (each tab draws its own frame with
 /// TabPage). Keeps everything fresh while the app is in the foreground: on
-/// open, on resume and every 30 s.
+/// open, on resume and every 30 s, or every 5 s on the To-dos tab, so a
+/// flatmate's new to-do shows up while both have the list open.
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
 
   static const pollInterval = Duration(seconds: 30);
+
+  /// On the To-dos tab: close to live. The check is one small request.
+  static const livePollInterval = Duration(seconds: 5);
 
   /// On the web with notifications on, a hidden tab still checks this
   /// often, so thank-yous arrive while another tab is in front.
@@ -57,6 +61,12 @@ class HomeShell extends ConsumerStatefulWidget {
 class _HomeShellState extends ConsumerState<HomeShell> {
   late final AppLifecycleListener _lifecycle;
   Timer? _timer;
+  bool _hidden = false;
+
+  bool get _onTodos => widget.shell.currentIndex == HomeTab.todos.index;
+
+  Duration get _interval =>
+      _onTodos ? HomeShell.livePollInterval : HomeShell.pollInterval;
 
   @override
   void initState() {
@@ -65,6 +75,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     // hidden = another app or browser tab is in front.
     _lifecycle = AppLifecycleListener(
       onShow: () {
+        _hidden = false;
         _refresh();
         _startTimer();
       },
@@ -82,7 +93,17 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     _startTimer();
   }
 
+  @override
+  void didUpdateWidget(HomeShell old) {
+    super.didUpdateWidget(old);
+    if (_hidden || old.shell.currentIndex == widget.shell.currentIndex) return;
+    // Another pace for the new tab; the To-dos tab catches up at once.
+    if (_onTodos) _refresh();
+    _startTimer();
+  }
+
   void _onHide() {
+    _hidden = true;
     if (kIsWeb && ref.read(devicePrefsProvider).notifications) {
       _startTimer(HomeShell.hiddenPollInterval);
     } else {
@@ -97,9 +118,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     super.dispose();
   }
 
-  void _startTimer([Duration every = HomeShell.pollInterval]) {
+  void _startTimer([Duration? every]) {
     _timer?.cancel();
-    _timer = Timer.periodic(every, (_) => _refresh());
+    _timer = Timer.periodic(every ?? _interval, (_) => _refresh());
   }
 
   void _stopTimer() {
