@@ -474,29 +474,123 @@ class _PlanCard extends StatelessWidget {
   }
 }
 
-/// A round avatar with the first letter of [name].
-/// "Overdue by 2 days" in red, other due texts muted.
-/// The due date in a task's subtitle. After a name ("Jonas, due today") the
-/// first letter is lowercased; the due strings start with a plain word in
-/// both languages.
-TextSpan _dueSpan(
-  BuildContext context,
-  String today,
-  CleaningTask task, {
-  bool afterName = false,
-}) {
-  final scheme = Theme.of(context).colorScheme;
-  final overdue = task.state == TaskState.overdue;
-  final text = dueText(context, today, task.dueOn);
-  return TextSpan(
-    text: afterName && text.isNotEmpty
-        ? text[0].toLowerCase() + text.substring(1)
-        : text,
-    style: overdue
-        ? TextStyle(color: scheme.error, fontWeight: FontWeight.w600)
-        : null,
-  );
+/// The round toggle at the start of every task row: an empty circle that
+/// is grey before the task is due, green when it's due and red when it's
+/// overdue, and a filled check once it's done (tap again to undo).
+class _DoneCircle extends StatelessWidget {
+  const _DoneCircle({
+    required this.task,
+    required this.busy,
+    required this.onToggle,
+  });
+
+  final CleaningTask task;
+  final bool busy;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    if (busy) {
+      return const SizedBox.square(
+        dimension: 48,
+        child: Padding(
+          padding: EdgeInsets.all(14),
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+    if (task.state == TaskState.done) {
+      return IconButton(
+        tooltip: l.cleaningUndoDone,
+        icon: Icon(Icons.check_circle, color: scheme.primary),
+        onPressed: task.lastCompletionId == null ? null : onToggle,
+      );
+    }
+    final color = switch (task.state) {
+      TaskState.overdue => scheme.error,
+      TaskState.upcoming => scheme.outline,
+      _ => scheme.primary,
+    };
+    return IconButton(
+      tooltip: l.cleaningMarkDone,
+      icon: Icon(Icons.circle_outlined, color: color),
+      onPressed: onToggle,
+    );
+  }
 }
+
+/// A task's subtitle: first when, in bold ("Due today", red when overdue,
+/// or "Done yesterday"), then a small avatar and the name of whoever has it
+/// or did it.
+class _TaskSubtitle extends StatelessWidget {
+  const _TaskSubtitle({
+    required this.task,
+    required this.today,
+    required this.names,
+    required this.assigned,
+  });
+
+  final CleaningTask task;
+  final String today;
+  final CleaningNames names;
+
+  /// A Rotation task: show who has it while it's open.
+  final bool assigned;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final done = task.state == TaskState.done;
+    final by = task.lastDoneBy;
+    final on = task.lastDoneOn;
+    final doneText = done && by != null && on != null;
+    final when = doneText
+        ? l.cleaningDoneOn(pastDayText(context, today, on))
+        : dueText(context, today, task.dueOn);
+    final person = doneText ? by : (assigned ? task.assigneeId : null);
+    final muted = done ? scheme.outline : null;
+    final gap = WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: person == null
+            ? Icon(Icons.person_off_outlined, size: 18, color: scheme.outline)
+            : FlatMemberAvatar(id: person, name: names.of(person), size: 18),
+      ),
+    );
+    return Text.rich(
+      TextSpan(
+        style: TextStyle(color: muted),
+        children: [
+          TextSpan(
+            text: when,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: task.state == TaskState.overdue ? scheme.error : muted,
+            ),
+          ),
+          if (person != null || (assigned && !done)) ...[
+            gap,
+            TextSpan(
+              text: person == null ? l.cleaningNobodyHome : names.short(person),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+TextStyle? _doneTitle(BuildContext context, CleaningTask task) =>
+    task.state == TaskState.done
+    ? TextStyle(
+        color: Theme.of(context).colorScheme.outline,
+        decoration: TextDecoration.lineThrough,
+      )
+    : null;
 
 class _RotationTaskTile extends StatelessWidget {
   const _RotationTaskTile({
@@ -522,87 +616,19 @@ class _RotationTaskTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final assignee = task.assigneeId;
-    final mine = assignee == names.meId;
-    final overdue = task.state == TaskState.overdue;
-    final upcoming = task.state == TaskState.upcoming;
     // Done today: it stays ticked until tomorrow.
     final done = task.state == TaskState.done;
-    final by = task.lastDoneBy;
-    final on = task.lastDoneOn;
-    final muted = TextStyle(color: scheme.outline);
     return ListTile(
       onTap: busy || (done && task.lastCompletionId == null) ? null : onToggle,
       onLongPress: busy ? null : onMore,
-      leading: Badge(
-        isLabelVisible: overdue,
-        backgroundColor: scheme.error,
-        smallSize: 12,
-        child: assignee == null
-            ? CircleAvatar(
-                backgroundColor: scheme.surfaceContainerHighest,
-                child: Icon(Icons.person_off_outlined, color: scheme.outline),
-              )
-            : FlatMemberAvatar(id: assignee, name: names.of(assignee)),
+      leading: _DoneCircle(task: task, busy: busy, onToggle: onToggle),
+      title: Text(task.name, style: _doneTitle(context, task)),
+      subtitle: _TaskSubtitle(
+        task: task,
+        today: today,
+        names: names,
+        assigned: true,
       ),
-      title: Text(
-        task.name,
-        style: done
-            ? muted.copyWith(decoration: TextDecoration.lineThrough)
-            : null,
-      ),
-      subtitle: done && by != null && on != null
-          ? Text(
-              l.cleaningDoneBy(
-                names.short(by),
-                pastDayText(context, today, on),
-              ),
-              style: muted,
-            )
-          : Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: assignee == null
-                        ? l.cleaningNobodyHome
-                        : names.short(assignee),
-                    style: mine
-                        ? const TextStyle(fontWeight: FontWeight.w600)
-                        : null,
-                  ),
-                  const TextSpan(text: ', '),
-                  _dueSpan(context, today, task, afterName: true),
-                ],
-              ),
-            ),
-      trailing: busy
-          ? const SizedBox.square(
-              dimension: 24,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : done
-          ? IconButton(
-              tooltip: l.cleaningUndoDone,
-              icon: Icon(Icons.check_circle, color: scheme.primary),
-              onPressed: task.lastCompletionId == null ? null : onToggle,
-            )
-          : upcoming
-          ? IconButton(
-              tooltip: l.cleaningMarkDone,
-              icon: const Icon(Icons.check_circle_outline),
-              onPressed: onToggle,
-            )
-          : FilledButton.tonal(
-              onPressed: onToggle,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(72, 40),
-                backgroundColor: overdue ? scheme.errorContainer : null,
-                foregroundColor: overdue ? scheme.onErrorContainer : null,
-              ),
-              child: Text(l.cleaningDone),
-            ),
     );
   }
 }
@@ -631,46 +657,18 @@ class _PoolTaskTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
     final done = task.state == TaskState.done;
-    final by = task.lastDoneBy;
-    final on = task.lastDoneOn;
     return ListTile(
       onTap: busy || (done && task.lastCompletionId == null) ? null : onToggle,
       onLongPress: busy ? null : onMore,
-      leading: busy
-          ? const SizedBox.square(
-              dimension: 40,
-              child: Padding(
-                padding: EdgeInsets.all(10),
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            )
-          : Checkbox(
-              value: done,
-              onChanged: done && task.lastCompletionId == null
-                  ? null
-                  : (_) => onToggle(),
-            ),
-      title: Text(
-        task.name,
-        style: done
-            ? TextStyle(
-                color: scheme.outline,
-                decoration: TextDecoration.lineThrough,
-              )
-            : null,
+      leading: _DoneCircle(task: task, busy: busy, onToggle: onToggle),
+      title: Text(task.name, style: _doneTitle(context, task)),
+      subtitle: _TaskSubtitle(
+        task: task,
+        today: today,
+        names: names,
+        assigned: false,
       ),
-      subtitle: done && by != null && on != null
-          ? Text(
-              l.cleaningDoneBy(
-                names.short(by),
-                pastDayText(context, today, on),
-              ),
-              style: TextStyle(color: scheme.outline),
-            )
-          : Text.rich(_dueSpan(context, today, task)),
     );
   }
 }

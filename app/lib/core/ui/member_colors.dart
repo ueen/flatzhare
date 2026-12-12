@@ -68,9 +68,13 @@ class MemberAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = memberColor(context, slot);
-    final style = size < 36
-        ? Theme.of(context).textTheme.labelLarge
-        : Theme.of(context).textTheme.titleMedium;
+    final text = Theme.of(context).textTheme;
+    // Inline in a line of text (about 18) the letter shrinks with the circle.
+    final style = size < 24
+        ? text.labelSmall?.copyWith(fontSize: size * 0.58, height: 1)
+        : size < 36
+        ? text.labelLarge
+        : text.titleMedium;
     return Container(
       width: size,
       height: size,
@@ -78,7 +82,10 @@ class MemberAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: color.withValues(alpha: 0.16),
-        border: Border.all(color: color, width: size < 36 ? 2 : 2.5),
+        border: Border.all(
+          color: color,
+          width: size < 24 ? 1.5 : (size < 36 ? 2 : 2.5),
+        ),
       ),
       child: Text(
         name.isEmpty ? '?' : name.characters.first.toUpperCase(),

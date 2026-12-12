@@ -60,7 +60,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder rich(String text) => find.text(text, findRichText: true);
+  // A task's subtitle: when, a small avatar, then who.
+  Finder subtitle(String when, String who) =>
+      find.textContaining(RegExp('^$when\\W+$who\$'), findRichText: true);
 
   group('presence', () {
     testWidgets('lists everyone, me first, all in the flat', (tester) async {
@@ -363,8 +365,8 @@ void main() {
       );
 
       expect(find.text('Weekly'), findsOneWidget);
-      expect(rich('Jonas, overdue by 2 days'), findsOneWidget);
-      expect(rich('You, due Mon'), findsNothing);
+      expect(subtitle('Overdue by 2 days', 'Jonas'), findsOneWidget);
+      expect(subtitle('Due .+', 'Anna'), findsOneWidget);
       // The overdue one first, though it comes second in the plan.
       expect(
         tester.getTopLeft(find.text('Clean the bathroom')).dy,
@@ -395,7 +397,7 @@ void main() {
           ],
         ),
       );
-      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.tap(find.byTooltip('Mark as done'));
       await tester.pumpAndSettle();
 
       verify(() => cleaningRepo.complete(task, memberId: null)).called(1);
@@ -431,13 +433,14 @@ void main() {
           ],
         ),
       );
-      expect(find.text('Done by Anna, today'), findsOneWidget);
+      expect(subtitle('Done today', 'Anna'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('Clean the bathroom')).dy,
         lessThan(tester.getTopLeft(find.text('Clean the kitchen')).dy),
       );
       // No second Done the same day, only undo.
-      expect(find.widgetWithText(FilledButton, 'Done'), findsOneWidget);
+      expect(find.byTooltip('Mark as done'), findsOneWidget);
+      expect(find.byTooltip('Undo “done”'), findsOneWidget);
       await tester.longPress(find.text('Clean the bathroom'));
       await tester.pumpAndSettle();
       expect(find.text('Undo “done”'), findsOneWidget);
@@ -476,7 +479,7 @@ void main() {
           ],
         ),
       );
-      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.tap(find.byTooltip('Mark as done'));
       await tester.pumpAndSettle();
       expect(find.text('Did you do it?'), findsOneWidget);
       // Jonas had it: highlighted.
@@ -485,7 +488,7 @@ void main() {
       await tester.pumpAndSettle();
       verify(() => cleaningRepo.complete(task, memberId: 'jonas')).called(1);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.tap(find.byTooltip('Mark as done'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Yes, I did'));
       await tester.pumpAndSettle();
@@ -620,7 +623,7 @@ void main() {
         ),
       );
       expect(find.text('Pool, 1 of 2 done'), findsOneWidget);
-      expect(find.text('Done by Jonas, yesterday'), findsOneWidget);
+      expect(subtitle('Done yesterday', 'Jonas'), findsOneWidget);
     });
   });
 

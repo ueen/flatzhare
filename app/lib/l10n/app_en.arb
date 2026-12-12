@@ -546,12 +546,10 @@
   "cleaningUndoDone": "Undo “done”",
   "cleaningNeverDone": "Not done yet",
   "cleaningNobodyHome": "Nobody at home",
-  "cleaningDoneBy": "Done by {name}, {day}",
-  "@cleaningDoneBy": {
+  "cleaningDoneOn": "Done {day}",
+  "@cleaningDoneOn": {
+    "description": "Task subtitle, bold, before the avatar and name of who did it. day: today, yesterday, a weekday or a date.",
     "placeholders": {
-      "name": {
-        "type": "String"
-      },
       "day": {
         "type": "String"
       }

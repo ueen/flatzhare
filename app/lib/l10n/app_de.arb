@@ -188,7 +188,7 @@
   "cleaningUndoDone": "„Erledigt“ zurücknehmen",
   "cleaningNeverDone": "Noch nie erledigt",
   "cleaningNobodyHome": "Niemand zu Hause",
-  "cleaningDoneBy": "Erledigt von {name}, {day}",
+  "cleaningDoneOn": "Erledigt {day}",
   "cleaningLastDone": "Zuletzt von {name}, {day}",
   "cleaningRoundProgress": "{done} von {total} erledigt",
   "cleaningOverdueBy": "{n, plural, =1{1 Tag überfällig} other{{n} Tage überfällig}}",
