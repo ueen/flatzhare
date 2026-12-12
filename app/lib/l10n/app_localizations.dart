@@ -2882,19 +2882,19 @@ abstract class AppLocalizations {
   /// No description provided for @notifySetting.
   ///
   /// In en, this message translates to:
-  /// **'Putzplan notifications'**
+  /// **'Notifications'**
   String get notifySetting;
 
   /// No description provided for @notifySettingHint.
   ///
   /// In en, this message translates to:
-  /// **'A morning reminder when a task is due, and a thank-you when someone else finishes one.'**
+  /// **'In the morning: Putzplan tasks due today or tomorrow, or running late, and new important to-dos. Plus a thank-you when someone else finishes a task.'**
   String get notifySettingHint;
 
   /// No description provided for @notifySettingHintWeb.
   ///
   /// In en, this message translates to:
-  /// **'A thank-you when someone else finishes a task, while this tab is open. Reminders work in the Android and iOS app.'**
+  /// **'A thank-you when someone else finishes a task, and new important to-dos, while this tab is open. Morning reminders work in the Android and iOS app.'**
   String get notifySettingHintWeb;
 
   /// No description provided for @notifyDenied.
@@ -2906,14 +2906,26 @@ abstract class AppLocalizations {
   /// No description provided for @notifyChannel.
   ///
   /// In en, this message translates to:
-  /// **'Putzplan'**
+  /// **'Reminders'**
   String get notifyChannel;
 
   /// No description provided for @notifyReminderTitle.
   ///
   /// In en, this message translates to:
-  /// **'Putzplan'**
+  /// **'Putzplan tasks are up'**
   String get notifyReminderTitle;
+
+  /// No description provided for @notifyReminderTitleTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Putzplan tasks tomorrow'**
+  String get notifyReminderTitleTomorrow;
+
+  /// No description provided for @notifyTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow: {tasks}'**
+  String notifyTomorrow(String tasks);
 
   /// No description provided for @notifyDueToday.
   ///
@@ -2968,6 +2980,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Big thanks to {name}!'**
   String notifyThanks5(String name);
+
+  /// No description provided for @notifyThanks6.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} did it, so the flat is a bit cleaner.'**
+  String notifyThanks6(String name);
+
+  /// No description provided for @notifyDoneManyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The flat is a bit cleaner'**
+  String get notifyDoneManyTitle;
+
+  /// No description provided for @notifyDoneBy.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} did {tasks}'**
+  String notifyDoneBy(String name, String tasks);
+
+  /// No description provided for @notifyTodoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{New important to-do} other{New important to-dos}}'**
+  String notifyTodoTitle(int count);
 
   /// No description provided for @notifyDidItForYou.
   ///

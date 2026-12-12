@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/settings/device_prefs.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../cleaning/application/cleaning_notifications.dart';
+import '../../notifications/application/flat_notifications.dart';
 
 /// Language, colour and notifications, kept on this device only.
 class DeviceSettings extends ConsumerWidget {
@@ -90,7 +90,7 @@ class _NotificationsTileState extends ConsumerState<NotificationsTile> {
       _busy = true;
       _denied = false;
     });
-    final service = ref.read(cleaningNotificationsProvider);
+    final service = ref.read(flatNotificationsProvider);
     var allowed = true;
     try {
       if (on) {

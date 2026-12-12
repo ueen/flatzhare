@@ -1,6 +1,8 @@
 import 'package:flatzhare/core/api/generated/export.dart';
-import 'package:flatzhare/features/cleaning/application/cleaning_notifications.dart';
 import 'package:flatzhare/features/cleaning/domain/cleaning_alerts.dart';
+import 'package:flatzhare/features/notifications/application/flat_notifications.dart';
+import 'package:flatzhare/features/notifications/domain/check_schedule.dart';
+import 'package:flatzhare/features/todos/domain/todo_alerts.dart';
 import 'package:flatzhare/l10n/app_localizations_de.dart';
 import 'package:flatzhare/l10n/app_localizations_en.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -110,7 +112,7 @@ void main() {
       expect(r.seen['bath']!.completions, ['c2', 'c1', 'c0']);
     });
 
-    test('at most five thank-yous at once', () {
+    test('announces every task someone else did', () {
       final tasks = [
         for (var i = 0; i < 8; i++)
           cleaningTask(
@@ -122,7 +124,7 @@ void main() {
           ),
       ];
       final r = checkCompletions(overviewWith(tasks), const {}, 'me');
-      expect(r.alerts, hasLength(maxDoneAlerts));
+      expect(r.alerts, hasLength(8));
       expect(r.seen, hasLength(8));
     });
 
@@ -147,10 +149,27 @@ void main() {
     );
 
     test('a thank-you names the task and the doer, the same every time', () {
-      final a = doneAlertText(en, alert);
+      final a = doneAlertsText(en, [alert]);
       expect(a.title, 'Bathroom is done');
       expect(a.body, contains('Jonas'));
-      expect(doneAlertText(en, alert).body, a.body);
+      expect(doneAlertsText(en, [alert]).body, a.body);
+    });
+
+    test('several thank-yous: one line per doer', () {
+      DoneAlert done(String task, String doer) => DoneAlert(
+        taskId: task,
+        taskName: task,
+        doerName: doer,
+        completionId: task,
+        forMe: false,
+      );
+      final a = doneAlertsText(en, [
+        done('Bathroom', 'Jonas'),
+        done('Trash', 'Mia'),
+        done('Kitchen', 'Jonas'),
+      ]);
+      expect(a.title, 'The flat is a bit cleaner');
+      expect(a.body, 'Jonas did Bathroom, Kitchen\nMia did Trash');
     });
 
     test('"for me" says they did it for me, also in German', () {
@@ -161,9 +180,9 @@ void main() {
         completionId: 'c2',
         forMe: true,
       );
-      expect(doneAlertText(en, forMe).body, en.notifyDidItForYou('Jonas'));
+      expect(doneAlertsText(en, [forMe]).body, en.notifyDidItForYou('Jonas'));
       final de = AppLocalizationsDe();
-      expect(doneAlertText(de, forMe).title, 'Bad ist erledigt');
+      expect(doneAlertsText(de, [forMe]).title, 'Bad ist erledigt');
     });
 
     test('a reminder has one line per kind', () {
@@ -174,12 +193,30 @@ void main() {
           due: ['Bathroom', 'Trash'],
           overdue: ['Kitchen'],
           pool: [],
+          tomorrow: ['Floors'],
         ),
       );
+      expect(text.title, 'Putzplan tasks are up');
       expect(
         text.body,
-        'Your turn today: Bathroom, Trash\nStill open: Kitchen',
+        'Your turn today: Bathroom, Trash\nStill open: Kitchen\n'
+        'Tomorrow: Floors',
       );
+    });
+
+    test('only tomorrow: says so in the title', () {
+      final text = reminderText(
+        en,
+        const Reminder(
+          day: '2026-11-27',
+          due: [],
+          overdue: [],
+          pool: [],
+          tomorrow: ['Floors'],
+        ),
+      );
+      expect(text.title, 'Putzplan tasks tomorrow');
+      expect(text.body, 'Tomorrow: Floors');
     });
   });
 
@@ -205,12 +242,26 @@ void main() {
       expect(r[0].due, ['Bathroom']);
       expect(r[0].overdue, ['Kitchen']);
       expect(r[0].pool, isEmpty);
+      expect(r[0].tomorrow, ['Vacuum']);
       expect(r[1].overdue, ['Bathroom', 'Kitchen']);
       expect(r[1].pool, ['Vacuum']);
+      expect(r[1].tomorrow, ['Trash']);
       expect(r[2].due, ['Trash']);
     });
 
-    test('done today: nothing today', () {
+    test('the day before: a heads-up, not for others or after I leave', () {
+      final overview = overviewWith([
+        cleaningTask('bath', 'Bathroom', dueOn: '2026-11-28'),
+        cleaningTask('floor', 'Floors', dueOn: '2026-11-28', assigneeId: 'x'),
+      ]);
+      final r = planReminders(overview, me, days: 1);
+      expect(r.single.isDue, isFalse);
+      expect(r.single.tomorrow, ['Bathroom']);
+      final leaving = me.copyWith(awayFrom: '2026-11-28');
+      expect(planReminders(overview, leaving, days: 1), isEmpty);
+    });
+
+    test('done today: quiet until the day before it is due', () {
       final overview = overviewWith([
         cleaningTask(
           'bath',
@@ -219,7 +270,10 @@ void main() {
           state: TaskState.done,
         ),
       ]);
-      expect(planReminders(overview, me, days: 7), isEmpty);
+      // Only the heads-up the day before it comes back.
+      final r = planReminders(overview, me, days: 7);
+      expect(r.single.day, '2026-12-03');
+      expect(r.single.isDue, isFalse);
     });
 
     test('no reminders on away days', () {
@@ -276,58 +330,194 @@ void main() {
       cleaningTask('trash', 'Trash', dueOn: '2026-11-28'),
     ]);
 
-    Future<Map<String, SeenTask>> run(
+    Future<Map<String, SeenTask>?> run(
       FakeNotifications n, {
-      bool showAlerts = true,
+      CleaningOverview? of,
+      Map<String, SeenTask>? seen = const {},
+      AlertMode mode = AlertMode.show,
       DateTime? now,
     }) => notifyCleaning(
-      overview: overview,
-      seen: const {},
+      overview: of ?? overview,
+      seen: seen,
       meId: 'me',
       me: member('me', 'Anna'),
       notifications: n,
       l: en,
-      showAlerts: showAlerts,
+      mode: mode,
       now: now ?? DateTime(2026, 11, 27, 8),
     );
 
-    test('shows thank-yous and plans morning reminders', () async {
-      final n = FakeNotifications()
-        ..scheduled.add((id: 1, at: DateTime(2000), title: 'old', body: ''));
+    test('one thank-you and a reminder each morning', () async {
+      final n = FakeNotifications();
       final seen = await run(n);
       expect(n.shown.single.title, 'Bathroom is done');
-      expect(n.shown.single.id, doneAlertIdBase + stableHash('bath') % 900000);
-      expect(seen['bath']!.completions, ['c2']);
-      // The old plan is gone; today has nothing (Bathroom done today).
+      expect(n.shown.single.id, doneAlertId);
+      expect(seen!['bath']!.completions, ['c2']);
       expect(n.scheduled.map((s) => s.at), [
-        for (var d = 28; d <= 30; d++) DateTime(2026, 11, d, reminderHour),
+        for (var d = 27; d <= 30; d++) DateTime(2026, 11, d, reminderHour),
         for (var d = 1; d <= 3; d++) DateTime(2026, 12, d, reminderHour),
       ]);
-      expect(n.scheduled.first.body, 'Your turn today: Trash');
-      expect(n.scheduled[1].body, 'Still open: Trash');
+      // Bathroom is done today; Trash comes tomorrow, then runs late.
+      expect(n.scheduled[0].title, 'Putzplan tasks tomorrow');
+      expect(n.scheduled[0].body, 'Tomorrow: Trash');
+      expect(n.scheduled[1].body, 'Your turn today: Trash');
+      expect(n.scheduled[2].body, 'Still open: Trash');
+      expect(n.scheduled.map((s) => s.id).toSet(), hasLength(7));
     });
 
-    test('in front: no thank-you; no scheduling where it can not', () async {
-      final n = FakeNotifications(canSchedule: false);
-      await run(n, showAlerts: false);
-      expect(n.shown, isEmpty);
-      expect(n.scheduled, isEmpty);
-    });
-
-    test("skips today's reminder once 9 o'clock has passed", () async {
-      final todo = overviewWith([cleaningTask('trash', 'Trash')]);
+    test('clears the old plan and yesterday, keeps none twice', () async {
       final n = FakeNotifications();
-      await notifyCleaning(
-        overview: todo,
-        seen: null,
-        meId: 'me',
-        me: member('me', 'Anna'),
-        notifications: n,
-        l: en,
-        showAlerts: true,
-        now: DateTime(2026, 11, 27, 10),
-      );
+      final yesterday = reminderId('2026-11-26');
+      n.shown.add((id: yesterday, title: 'old', body: ''));
+      await run(n);
+      await run(n);
+      expect(n.shown.where((s) => s.id == yesterday), isEmpty);
+      expect(n.scheduled, hasLength(7));
+    });
+
+    test("today's shown reminder stays while something is due", () async {
+      final due = overviewWith([cleaningTask('trash', 'Trash')]);
+      final today = reminderId('2026-11-27');
+      final n = FakeNotifications();
+      await run(n, of: due, now: DateTime(2026, 11, 27, 10));
+      expect(n.cancelled, isNot(contains(today)));
       expect(n.scheduled.first.at, DateTime(2026, 11, 28, reminderHour));
+      // Done: it goes.
+      await run(
+        n,
+        of: overviewWith([bathDone]),
+        now: DateTime(2026, 11, 27, 11),
+      );
+      expect(n.cancelled, contains(today));
+    });
+
+    test(
+      'in front: remembers quietly; no scheduling where it can not',
+      () async {
+        final n = FakeNotifications(canSchedule: false);
+        final seen = await run(n, mode: AlertMode.remember);
+        expect(n.shown, isEmpty);
+        expect(n.scheduled, isEmpty);
+        expect(seen!['bath']!.completions, ['c2']);
+      },
+    );
+
+    test('at night: holds the news for the morning', () async {
+      final n = FakeNotifications();
+      final seen = await run(n, mode: AlertMode.hold);
+      expect(n.shown, isEmpty);
+      expect(seen, isEmpty);
+      // The first check ever still remembers, so it never replays.
+      final first = await run(n, seen: null, mode: AlertMode.hold);
+      expect(first!['bath']!.completions, ['c2']);
+    });
+  });
+
+  group('notifyTodos', () {
+    Todo important(String id, {String by = 'jonas', bool done = false}) => todo(
+      id,
+      'Buy $id',
+      priority: true,
+      createdBy: by,
+      createdAt: DateTime.utc(2026, 11, 27, int.parse(id.substring(1))),
+      doneAt: done ? DateTime.utc(2026, 11, 27) : null,
+    );
+
+    Future<List<String>?> run(
+      FakeNotifications n,
+      List<Todo> items,
+      List<String>? seen, {
+      AlertMode mode = AlertMode.show,
+    }) => notifyTodos(
+      items: items,
+      seen: seen,
+      meId: 'me',
+      notifications: n,
+      l: en,
+      mode: mode,
+    );
+
+    test('one alert for new important to-dos by others', () async {
+      final n = FakeNotifications();
+      final items = [
+        important('t3'),
+        important('t1'),
+        important('t2', by: 'me'),
+        important('t4', done: true),
+        important('t5').copyWith(priority: false),
+      ];
+      final seen = await run(n, items, ['t0']);
+      expect(n.shown.single.id, todoAlertId);
+      expect(n.shown.single.title, 'New important to-dos');
+      expect(n.shown.single.body, 'Buy t1, Buy t3');
+      expect(seen, ['t1', 't2', 't3']);
+      await run(n, items, seen);
+      expect(n.shown, hasLength(1));
+    });
+
+    test('the first check, in front and at night', () async {
+      final n = FakeNotifications();
+      expect(await run(n, [important('t1')], null), ['t1']);
+      expect(n.shown, isEmpty);
+      expect(await run(n, [important('t1')], [], mode: AlertMode.remember), [
+        't1',
+      ]);
+      expect(
+        await run(n, [important('t1')], [], mode: AlertMode.hold),
+        isEmpty,
+      );
+      expect(n.shown, isEmpty);
+    });
+
+    test('says "to-do" for one, also in German', () {
+      expect(todoAlertText(en, [important('t1')]).title, 'New important to-do');
+      expect(
+        todoAlertText(AppLocalizationsDe(), [
+          important('t1'),
+          important('t2'),
+        ]).title,
+        'Neue wichtige To-dos',
+      );
+    });
+  });
+
+  group('check schedule', () {
+    test('the next morning slot, with a margin', () {
+      expect(
+        nextCheckAt(DateTime(2026, 11, 27, 6)),
+        DateTime(2026, 11, 27, 7, 30),
+      );
+      expect(
+        nextCheckAt(DateTime(2026, 11, 27, 7, 25)),
+        DateTime(2026, 11, 27, 10, 30),
+      );
+      expect(
+        nextCheckAt(DateTime(2026, 11, 27, 10, 10)),
+        DateTime(2026, 11, 28, 7, 30),
+      );
+      expect(
+        nextCheckAt(DateTime(2026, 12, 31, 23)),
+        DateTime(2027, 1, 1, 7, 30),
+      );
+    });
+
+    test('quiet at night, remembers in front', () {
+      expect(
+        alertMode(inFront: false, now: DateTime(2026, 11, 27, 22)),
+        AlertMode.hold,
+      );
+      expect(
+        alertMode(inFront: false, now: DateTime(2026, 11, 27, 6, 59)),
+        AlertMode.hold,
+      );
+      expect(
+        alertMode(inFront: false, now: DateTime(2026, 11, 27, 7)),
+        AlertMode.show,
+      );
+      expect(
+        alertMode(inFront: true, now: DateTime(2026, 11, 27, 12)),
+        AlertMode.remember,
+      );
     });
   });
 }

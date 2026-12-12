@@ -1402,12 +1402,21 @@
       }
     }
   },
-  "notifySetting": "Putzplan notifications",
-  "notifySettingHint": "A morning reminder when a task is due, and a thank-you when someone else finishes one.",
-  "notifySettingHintWeb": "A thank-you when someone else finishes a task, while this tab is open. Reminders work in the Android and iOS app.",
+  "notifySetting": "Notifications",
+  "notifySettingHint": "In the morning: Putzplan tasks due today or tomorrow, or running late, and new important to-dos. Plus a thank-you when someone else finishes a task.",
+  "notifySettingHintWeb": "A thank-you when someone else finishes a task, and new important to-dos, while this tab is open. Morning reminders work in the Android and iOS app.",
   "notifyDenied": "Notifications are blocked. Allow them in your device or browser settings.",
-  "notifyChannel": "Putzplan",
-  "notifyReminderTitle": "Putzplan",
+  "notifyChannel": "Reminders",
+  "notifyReminderTitle": "Putzplan tasks are up",
+  "notifyReminderTitleTomorrow": "Putzplan tasks tomorrow",
+  "notifyTomorrow": "Tomorrow: {tasks}",
+  "@notifyTomorrow": {
+    "placeholders": {
+      "tasks": {
+        "type": "String"
+      }
+    }
+  },
   "notifyDueToday": "Your turn today: {tasks}",
   "@notifyDueToday": {
     "placeholders": {
@@ -1477,6 +1486,34 @@
     "placeholders": {
       "name": {
         "type": "String"
+      }
+    }
+  },
+  "notifyThanks6": "{name} did it, so the flat is a bit cleaner.",
+  "@notifyThanks6": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyDoneManyTitle": "The flat is a bit cleaner",
+  "notifyDoneBy": "{name} did {tasks}",
+  "@notifyDoneBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "tasks": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyTodoTitle": "{count, plural, =1{New important to-do} other{New important to-dos}}",
+  "@notifyTodoTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
       }
     }
   },

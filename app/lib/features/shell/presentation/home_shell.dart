@@ -7,9 +7,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/settings/device_prefs.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../cleaning/application/cleaning_notifications.dart';
 import '../../cleaning/data/cleaning_repository.dart';
+import '../../notifications/application/flat_notifications.dart';
 import '../../sync/application/sync_controller.dart';
+import '../../todos/data/todo_repository.dart';
 
 enum HomeTab { todos, cleaning, money, info }
 
@@ -81,12 +82,18 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       },
       onHide: _onHide,
     );
-    // Every new Putzplan state goes past the notifications (thank-yous and
-    // the next reminders).
+    // Every new Putzplan and to-do list goes past the notifications
+    // (thank-yous, the next reminders, new important to-dos).
     ref.listenManual(cleaningOverviewProvider, (_, next) {
       final overview = next.value;
       if (overview != null) {
-        unawaited(ref.read(cleaningNotificationsProvider).check(overview));
+        unawaited(ref.read(flatNotificationsProvider).checkCleaning(overview));
+      }
+    }, fireImmediately: true);
+    ref.listenManual(todoListProvider, (_, next) {
+      final list = next.value;
+      if (list != null) {
+        unawaited(ref.read(flatNotificationsProvider).checkTodos(list.items));
       }
     }, fireImmediately: true);
     _refresh();

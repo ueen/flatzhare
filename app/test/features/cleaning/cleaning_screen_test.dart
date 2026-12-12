@@ -15,6 +15,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(const UpdateMemberRequest());
+    registerFallbackValue(flatState());
     registerFallbackValue(
       const CleaningPlanRequest(
         name: '',
@@ -35,6 +36,7 @@ void main() {
     when(() => repo.hasSession()).thenAnswer((_) async => true);
     when(() => repo.cachedState()).thenAnswer((_) async => flatState());
     when(() => repo.fetch()).thenAnswer((_) async => flatState());
+    when(() => repo.saveState(any())).thenAnswer((_) async {});
   });
 
   Future<void> openCleaning(
