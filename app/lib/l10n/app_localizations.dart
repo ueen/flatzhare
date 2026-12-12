@@ -1241,11 +1241,11 @@ abstract class AppLocalizations {
   /// **'Nobody at home'**
   String get cleaningNobodyHome;
 
-  /// No description provided for @cleaningDoneBy.
+  /// Task subtitle, bold, before the avatar and name of who did it. day: today, yesterday, a weekday or a date.
   ///
   /// In en, this message translates to:
-  /// **'Done by {name}, {day}'**
-  String cleaningDoneBy(String name, String day);
+  /// **'Done {day}'**
+  String cleaningDoneOn(String day);
 
   /// No description provided for @cleaningLastDone.
   ///

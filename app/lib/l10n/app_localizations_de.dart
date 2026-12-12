@@ -704,8 +704,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get cleaningNobodyHome => 'Niemand zu Hause';
 
   @override
-  String cleaningDoneBy(String name, String day) {
-    return 'Erledigt von $name, $day';
+  String cleaningDoneOn(String day) {
+    return 'Erledigt $day';
   }
 
   @override
