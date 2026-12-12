@@ -19,6 +19,7 @@ class SessionStorage {
   static const _vaultDeviceKey = 'vault_device';
   static const _fairGuessesKey = 'fair_guesses';
   static const _cleaningSeenKey = 'cleaning_seen';
+  static const _todosSeenKey = 'todos_seen';
 
   /// A self-hosted API's base URL; missing means the app's default.
   static const _serverKey = 'server';
@@ -147,6 +148,21 @@ class SessionStorage {
   Future<void> saveCleaningSeen(Map<String, Object?> json) =>
       _storage.write(key: _cleaningSeenKey, value: jsonEncode(json));
 
+  /// The important to-dos the notifications last saw (their ids), or null
+  /// before the first check. Goes with the session.
+  Future<List<String>?> readTodosSeen() async {
+    try {
+      final raw = await _storage.read(key: _todosSeenKey);
+      if (raw == null) return null;
+      return (jsonDecode(raw) as List<Object?>).cast<String>();
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> saveTodosSeen(List<String> ids) =>
+      _storage.write(key: _todosSeenKey, value: jsonEncode(ids));
+
   Future<Map<String, Object?>> readDevicePrefs() async {
     try {
       final raw = await _storage.read(key: _devicePrefsKey);
@@ -168,6 +184,7 @@ class SessionStorage {
     await _storage.delete(key: _vaultDeviceKey);
     await _storage.delete(key: _fairGuessesKey);
     await _storage.delete(key: _cleaningSeenKey);
+    await _storage.delete(key: _todosSeenKey);
     await _storage.delete(key: _serverKey);
     _token = null;
     _tokenLoaded = true;

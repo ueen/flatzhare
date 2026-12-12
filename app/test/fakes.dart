@@ -2,7 +2,6 @@ import 'package:flatzhare/core/api/generated/export.dart';
 import 'package:flatzhare/core/notifications/local_notifications.dart';
 import 'package:flatzhare/core/settings/device_prefs.dart';
 import 'package:flatzhare/core/storage/session_storage.dart';
-import 'package:flatzhare/features/cleaning/application/background_check.dart';
 import 'package:flatzhare/features/cleaning/application/fair_guesses.dart';
 import 'package:flatzhare/features/cleaning/data/cleaning_repository.dart';
 import 'package:flatzhare/features/cleaning/domain/fair_guess.dart';
@@ -14,6 +13,7 @@ import 'package:flatzhare/features/info/application/vault_controller.dart';
 import 'package:flatzhare/features/info/application/vault_sync.dart';
 import 'package:flatzhare/features/money/data/money_repository.dart';
 import 'package:flatzhare/features/money/domain/cost_split.dart';
+import 'package:flatzhare/features/notifications/application/background_check.dart';
 import 'package:flatzhare/features/sync/application/sync_controller.dart';
 import 'package:flatzhare/features/todos/data/todo_repository.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -97,7 +97,7 @@ List<Override> appOverrides(
     localNotificationsProvider.overrideWithValue(
       notifications ?? FakeNotifications(),
     ),
-    cleaningBackgroundProvider.overrideWithValue(const NoBackground()),
+    backgroundCheckProvider.overrideWithValue(const NoBackground()),
     todoListProvider.overrideWith(
       (ref) => Stream.value(TodoList(items: todos, doneRetentionDays: 7)),
     ),
@@ -463,7 +463,7 @@ Tally tally(
 
 /// Records what the app would show or schedule.
 /// The background check isn't there in tests.
-class NoBackground implements CleaningBackground {
+class NoBackground implements BackgroundCheck {
   const NoBackground();
 
   @override
@@ -481,6 +481,7 @@ class FakeNotifications implements LocalNotifications {
   final bool canSchedule;
   final shown = <({int id, String title, String body})>[];
   final scheduled = <({int id, DateTime at, String title, String body})>[];
+  final cancelled = <int>[];
   int cancelledAll = 0;
 
   @override
@@ -495,7 +496,12 @@ class FakeNotifications implements LocalNotifications {
     required String title,
     required String body,
     required String channel,
-  }) async => shown.add((id: id, title: title, body: body));
+  }) async {
+    // Like the tray: a newer one with the same id replaces it.
+    shown
+      ..removeWhere((n) => n.id == id)
+      ..add((id: id, title: title, body: body));
+  }
 
   @override
   Future<void> schedule(
@@ -504,10 +510,18 @@ class FakeNotifications implements LocalNotifications {
     required String title,
     required String body,
     required String channel,
-  }) async => scheduled.add((id: id, at: at, title: title, body: body));
+  }) async {
+    scheduled
+      ..removeWhere((n) => n.id == id)
+      ..add((id: id, at: at, title: title, body: body));
+  }
 
   @override
-  Future<void> cancelScheduled() async => scheduled.clear();
+  Future<void> cancel(int id) async {
+    cancelled.add(id);
+    shown.removeWhere((n) => n.id == id);
+    scheduled.removeWhere((n) => n.id == id);
+  }
 
   @override
   Future<void> cancelAll() async {

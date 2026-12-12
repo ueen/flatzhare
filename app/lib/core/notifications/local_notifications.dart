@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 /// Notifications shown by the app itself (no push server): the Putzplan
-/// reminders and thank-yous. An interface, so tests use a fake.
+/// reminders, thank-yous and new important to-dos. An interface, so tests use a fake.
 abstract interface class LocalNotifications {
   /// Whether the platform can schedule notifications for later. Browsers
   /// can't, so the web shows thank-yous only.
@@ -33,14 +33,14 @@ abstract interface class LocalNotifications {
     required String channel,
   });
 
-  /// Removes every scheduled notification.
-  Future<void> cancelScheduled();
+  /// Removes one notification, shown or scheduled.
+  Future<void> cancel(int id);
 
   /// Removes everything, shown and scheduled.
   Future<void> cancelAll();
 }
 
-/// The Android channel all Putzplan notifications go to.
+/// The Android channel all notifications go to.
 const cleaningChannelId = 'cleaning';
 
 class PluginNotifications implements LocalNotifications {
@@ -186,9 +186,9 @@ class PluginNotifications implements LocalNotifications {
   }
 
   @override
-  Future<void> cancelScheduled() async {
-    if (!canSchedule || !await _init()) return;
-    await _plugin.cancelAllPendingNotifications();
+  Future<void> cancel(int id) async {
+    if (!await _init()) return;
+    await _plugin.cancel(id: id);
   }
 
   @override

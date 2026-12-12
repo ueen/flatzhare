@@ -1785,25 +1785,33 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get notifySetting => 'Putzplan notifications';
+  String get notifySetting => 'Notifications';
 
   @override
   String get notifySettingHint =>
-      'A morning reminder when a task is due, and a thank-you when someone else finishes one.';
+      'In the morning: Putzplan tasks due today or tomorrow, or running late, and new important to-dos. Plus a thank-you when someone else finishes a task.';
 
   @override
   String get notifySettingHintWeb =>
-      'A thank-you when someone else finishes a task, while this tab is open. Reminders work in the Android and iOS app.';
+      'A thank-you when someone else finishes a task, and new important to-dos, while this tab is open. Morning reminders work in the Android and iOS app.';
 
   @override
   String get notifyDenied =>
       'Notifications are blocked. Allow them in your device or browser settings.';
 
   @override
-  String get notifyChannel => 'Putzplan';
+  String get notifyChannel => 'Reminders';
 
   @override
-  String get notifyReminderTitle => 'Putzplan';
+  String get notifyReminderTitle => 'Putzplan tasks are up';
+
+  @override
+  String get notifyReminderTitleTomorrow => 'Putzplan tasks tomorrow';
+
+  @override
+  String notifyTomorrow(String tasks) {
+    return 'Tomorrow: $tasks';
+  }
 
   @override
   String notifyDueToday(String tasks) {
@@ -1848,6 +1856,30 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String notifyThanks5(String name) {
     return 'Big thanks to $name!';
+  }
+
+  @override
+  String notifyThanks6(String name) {
+    return '$name did it, so the flat is a bit cleaner.';
+  }
+
+  @override
+  String get notifyDoneManyTitle => 'The flat is a bit cleaner';
+
+  @override
+  String notifyDoneBy(String name, String tasks) {
+    return '$name did $tasks';
+  }
+
+  @override
+  String notifyTodoTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'New important to-dos',
+      one: 'New important to-do',
+    );
+    return '$_temp0';
   }
 
   @override

@@ -42,9 +42,6 @@ class DoneAlert {
 /// How many completions a device remembers per task.
 const _keepCompletions = 3;
 
-/// At most this many thank-yous per check; more would be noise.
-const maxDoneAlerts = 5;
-
 /// Compares [overview] with what this device saw before. [seen] is null on
 /// the first check: then nothing is announced, only remembered. Only
 /// completions by others from today or yesterday are announced, so a phone
@@ -90,39 +87,55 @@ const maxDoneAlerts = 5;
       );
     }
   }
-  return (alerts: alerts.take(maxDoneAlerts).toList(), seen: next);
+  return (alerts: alerts, seen: next);
 }
 
-/// The notification for [alert]: a title and one of a few thank-you lines,
-/// picked by the completion so it stays the same when shown twice.
-({String title, String body}) doneAlertText(
+/// One notification for all [alerts]. A single one names the task and
+/// says thanks with one of a few lines, picked by the completion so it
+/// stays the same when shown twice. Several get one line per doer.
+({String title, String body}) doneAlertsText(
   AppLocalizations l,
-  DoneAlert alert,
+  List<DoneAlert> alerts,
 ) {
-  final name = alert.doerName;
-  final lines = [
-    l.notifyThanks1(name),
-    l.notifyThanks2(name),
-    l.notifyThanks3(name),
-    l.notifyThanks4(name),
-    l.notifyThanks5(name),
-  ];
+  if (alerts.length == 1) {
+    final alert = alerts.single;
+    final name = alert.doerName;
+    final lines = [
+      l.notifyThanks1(name),
+      l.notifyThanks2(name),
+      l.notifyThanks3(name),
+      l.notifyThanks4(name),
+      l.notifyThanks5(name),
+      l.notifyThanks6(name),
+    ];
+    return (
+      title: l.notifyDoneTitle(alert.taskName),
+      body: alert.forMe
+          ? l.notifyDidItForYou(name)
+          : lines[stableHash(alert.completionId) % lines.length],
+    );
+  }
+  final byDoer = <String, List<String>>{};
+  for (final a in alerts) {
+    (byDoer[a.doerName] ??= []).add(a.taskName);
+  }
   return (
-    title: l.notifyDoneTitle(alert.taskName),
-    body: alert.forMe
-        ? l.notifyDidItForYou(name)
-        : lines[stableHash(alert.completionId) % lines.length],
+    title: l.notifyDoneManyTitle,
+    body: [
+      for (final e in byDoer.entries) l.notifyDoneBy(e.key, e.value.join(', ')),
+    ].join('\n'),
   );
 }
 
-/// A morning reminder: my tasks due that day, my overdue ones and the pool
-/// tasks anyone can do.
+/// A morning reminder: my tasks due that day, my overdue ones, the pool
+/// tasks anyone can do, and what comes up the next day.
 class Reminder {
   const Reminder({
     required this.day,
     required this.due,
     required this.overdue,
     required this.pool,
+    this.tomorrow = const [],
   });
 
   /// `YYYY-MM-DD`.
@@ -130,12 +143,18 @@ class Reminder {
   final List<String> due;
   final List<String> overdue;
   final List<String> pool;
+
+  /// Mine and the pool's, due the day after [day].
+  final List<String> tomorrow;
+
+  /// Something is due on [day] itself (not only the next day).
+  bool get isDue => due.isNotEmpty || overdue.isNotEmpty || pool.isNotEmpty;
 }
 
 /// One reminder per day from [overview]'s today for [days] days, for days
-/// with something to do and while [me] is home. Tasks that stay undone show
-/// again as overdue the next morning, until a sync says they're done (the
-/// app plans again after every check).
+/// with something to do (that day or the next) and while [me] is home.
+/// Tasks that stay undone show again as overdue every morning, until a sync
+/// says they're done (the app plans again after every check).
 List<Reminder> planReminders(
   CleaningOverview overview,
   Member? me, {
@@ -146,11 +165,18 @@ List<Reminder> planReminders(
   for (var i = 0; i < days; i++) {
     final day = addDays(overview.today, i);
     if (isAwayOn(me, day, overview.today)) continue;
+    final next = addDays(day, 1);
+    final homeTomorrow = !isAwayOn(me, next, overview.today);
     final due = <String>[];
     final overdue = <String>[];
     final pool = <String>[];
+    final tomorrow = <String>[];
     for (final plan in overview.plans) {
       for (final task in plan.tasks) {
+        final mine = plan.mode == CleaningMode.pool || task.assigneeId == me.id;
+        if (mine && homeTomorrow && task.dueOn == next) {
+          tomorrow.add(task.name);
+        }
         // Ticked today: nothing more today, and due_on is its next date.
         if (task.state == TaskState.done && day == overview.today) continue;
         final order = task.dueOn.compareTo(day);
@@ -162,21 +188,45 @@ List<Reminder> planReminders(
         }
       }
     }
-    if (due.isEmpty && overdue.isEmpty && pool.isEmpty) continue;
-    reminders.add(Reminder(day: day, due: due, overdue: overdue, pool: pool));
+    final reminder = Reminder(
+      day: day,
+      due: due,
+      overdue: overdue,
+      pool: pool,
+      tomorrow: tomorrow,
+    );
+    if (reminder.isDue || tomorrow.isNotEmpty) reminders.add(reminder);
   }
   return reminders;
 }
 
 /// The reminder as a title and one line per kind.
 ({String title, String body}) reminderText(AppLocalizations l, Reminder r) => (
-  title: l.notifyReminderTitle,
+  title: r.isDue ? l.notifyReminderTitle : l.notifyReminderTitleTomorrow,
   body: [
     if (r.due.isNotEmpty) l.notifyDueToday(r.due.join(', ')),
     if (r.overdue.isNotEmpty) l.notifyOverdue(r.overdue.join(', ')),
     if (r.pool.isNotEmpty) l.notifyUpForGrabs(r.pool.join(', ')),
+    if (r.tomorrow.isNotEmpty) l.notifyTomorrow(r.tomorrow.join(', ')),
   ].join('\n'),
 );
+
+/// `YYYY-MM-DD` at [hour] o'clock, local time.
+DateTime dayAt(String ymd, int hour) => DateTime(
+  int.parse(ymd.substring(0, 4)),
+  int.parse(ymd.substring(5, 7)),
+  int.parse(ymd.substring(8, 10)),
+  hour,
+);
+
+/// Days since 1970 of `YYYY-MM-DD`.
+int epochDay(String ymd) =>
+    DateTime.utc(
+      int.parse(ymd.substring(0, 4)),
+      int.parse(ymd.substring(5, 7)),
+      int.parse(ymd.substring(8, 10)),
+    ).millisecondsSinceEpoch ~/
+    Duration.millisecondsPerDay;
 
 /// Whether [member] is away on [day]. With dates, the range decides
 /// (open at either end); without, the status does, from [today] on.

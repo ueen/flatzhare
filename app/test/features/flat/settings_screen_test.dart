@@ -12,7 +12,10 @@ import '../../fakes.dart';
 void main() {
   late MockFlatRepository repo;
 
-  setUpAll(() => registerFallbackValue(const UpdateMemberRequest()));
+  setUpAll(() {
+    registerFallbackValue(const UpdateMemberRequest());
+    registerFallbackValue(flatState());
+  });
 
   setUp(() {
     repo = MockFlatRepository();
@@ -20,6 +23,7 @@ void main() {
     when(() => repo.cachedState()).thenAnswer((_) async => flatState());
     when(() => repo.fetch()).thenAnswer((_) async => flatState());
     when(() => repo.forget()).thenAnswer((_) async {});
+    when(() => repo.saveState(any())).thenAnswer((_) async {});
   });
 
   Future<void> openSettings(
@@ -192,7 +196,7 @@ void main() {
       final n = FakeNotifications();
       await openSettings(tester, prefsStore: store, notifications: n);
       await tester.scrollUntilVisible(toggle, 200);
-      expect(find.text('Putzplan notifications'), findsOne);
+      expect(find.text('Notifications'), findsOne);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
 

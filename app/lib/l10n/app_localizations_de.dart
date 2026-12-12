@@ -1796,25 +1796,34 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get notifySetting => 'Putzplan-Benachrichtigungen';
+  String get notifySetting => 'Benachrichtigungen';
 
   @override
   String get notifySettingHint =>
-      'Morgens eine Erinnerung, wenn etwas fällig ist, und ein Dankeschön, wenn jemand anderes etwas erledigt.';
+      'Am Morgen: Putzplan-Aufgaben, die heute oder morgen fällig oder schon spät sind, und neue wichtige To-dos. Dazu ein Dankeschön, wenn jemand anderes etwas erledigt.';
 
   @override
   String get notifySettingHintWeb =>
-      'Ein Dankeschön, wenn jemand anderes etwas erledigt, solange dieser Tab offen ist. Erinnerungen gibt es in der Android- und iOS-App.';
+      'Ein Dankeschön, wenn jemand anderes etwas erledigt, und neue wichtige To-dos, solange dieser Tab offen ist. Morgendliche Erinnerungen gibt es in der Android- und iOS-App.';
 
   @override
   String get notifyDenied =>
       'Benachrichtigungen sind blockiert. Erlaube sie in den Einstellungen des Geräts oder Browsers.';
 
   @override
-  String get notifyChannel => 'Putzplan';
+  String get notifyChannel => 'Erinnerungen';
 
   @override
-  String get notifyReminderTitle => 'Putzplan';
+  String get notifyReminderTitle => 'Putzplan: Aufgaben stehen an';
+
+  @override
+  String get notifyReminderTitleTomorrow =>
+      'Putzplan: Morgen stehen Aufgaben an';
+
+  @override
+  String notifyTomorrow(String tasks) {
+    return 'Morgen: $tasks';
+  }
 
   @override
   String notifyDueToday(String tasks) {
@@ -1859,6 +1868,30 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String notifyThanks5(String name) {
     return 'Grosses Dankeschön an $name!';
+  }
+
+  @override
+  String notifyThanks6(String name) {
+    return '$name hat\'s gemacht, die WG ist ein bisschen sauberer.';
+  }
+
+  @override
+  String get notifyDoneManyTitle => 'Die WG ist ein bisschen sauberer';
+
+  @override
+  String notifyDoneBy(String name, String tasks) {
+    return '$name hat $tasks erledigt';
+  }
+
+  @override
+  String notifyTodoTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Neue wichtige To-dos',
+      one: 'Neues wichtiges To-do',
+    );
+    return '$_temp0';
   }
 
   @override

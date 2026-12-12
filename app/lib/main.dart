@@ -9,7 +9,7 @@ import 'app.dart';
 import 'core/api/api_providers.dart';
 import 'core/settings/device_prefs.dart';
 import 'core/storage/session_storage.dart';
-import 'features/cleaning/application/background_check.dart';
+import 'features/notifications/application/background_check.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,10 +23,10 @@ Future<void> main() async {
   final info = await PackageInfo.fromPlatform();
   final storage = SessionStorage();
   final prefs = DevicePrefs.fromJson(await storage.readDevicePrefs());
-  // Putzplan checks while the app is closed (Android and iOS).
+  // Morning checks while the app is closed (Android and iOS).
   if (prefs.notifications) {
     try {
-      await initCleaningBackground();
+      await initBackgroundCheck(enabled: true);
     } on Object {
       // Without it, the app still checks while open.
     }

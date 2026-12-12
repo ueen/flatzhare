@@ -17,7 +17,7 @@ import workmanager_apple
     }
     WorkmanagerPlugin.registerPeriodicTask(
       withIdentifier: "de.ueen.flatzhare.cleaning",
-      earliestBeginInSeconds: NSNumber(value: 60 * 60)
+      earliestBeginInSeconds: NSNumber(value: 60 * 60 * 12)
     )
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
