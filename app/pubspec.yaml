@@ -47,6 +47,7 @@ dev_dependencies:
   mocktail: ^1.0.5
   drift_dev: ^2.34.0
   crypto: ^3.0.8
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true

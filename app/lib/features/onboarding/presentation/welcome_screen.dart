@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/widgets/content_width.dart';
+import '../../../core/widgets/flatzhare_logo.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
 
@@ -83,11 +84,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                     ),
                   ),
                 const Spacer(),
-                Icon(
-                  Icons.home_work_outlined,
-                  size: 72,
-                  color: theme.colorScheme.primary,
-                ),
+                const Center(child: FlatzhareLogo(width: 128)),
                 const SizedBox(height: 24),
                 Text(
                   l.appTitle,

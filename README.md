@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="app/branding/logo-dark.svg">
+    <img src="app/branding/logo.svg" alt="Flatzhare logo: a house whose roof turns into a Z" width="140">
+  </picture>
+</p>
+
 # Flatzhare
 
 Organise a shared flat: **to-dos, a cleaning plan (Putzplan), money and shared flat info**, for
