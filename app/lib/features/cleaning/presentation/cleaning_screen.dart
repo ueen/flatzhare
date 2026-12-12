@@ -474,19 +474,24 @@ class _PlanCard extends StatelessWidget {
   }
 }
 
-/// The round toggle at the start of every task row: an empty circle that
-/// is grey before the task is due, green when it's due and red when it's
-/// overdue, and a filled check once it's done (tap again to undo).
+/// The round toggle of a task row: empty and grey before the task is due,
+/// green when it's due and red when it's overdue, and filled once it's done
+/// (tap again to undo). Pool rows have a plain circle at the start; Rotation
+/// rows have a check circle at the end.
 class _DoneCircle extends StatelessWidget {
   const _DoneCircle({
     required this.task,
     required this.busy,
     required this.onToggle,
+    this.check = false,
   });
 
   final CleaningTask task;
   final bool busy;
   final VoidCallback onToggle;
+
+  /// A check mark in the open circle too (Rotation).
+  final bool check;
 
   @override
   Widget build(BuildContext context) {
@@ -515,15 +520,18 @@ class _DoneCircle extends StatelessWidget {
     };
     return IconButton(
       tooltip: l.cleaningMarkDone,
-      icon: Icon(Icons.circle_outlined, color: color),
+      icon: Icon(
+        check ? Icons.check_circle_outline : Icons.circle_outlined,
+        color: color,
+      ),
       onPressed: onToggle,
     );
   }
 }
 
-/// A task's subtitle: first when, in bold ("Due today", red when overdue,
-/// or "Done yesterday"), then a small avatar and the name of whoever has it
-/// or did it.
+/// A task's subtitle: first when ("Due today", red when overdue, or "Done
+/// yesterday"), then whoever has it or did it. In a Pool a small avatar
+/// sits between the two; Rotation rows show the big one at the start.
 class _TaskSubtitle extends StatelessWidget {
   const _TaskSubtitle({
     required this.task,
@@ -536,7 +544,8 @@ class _TaskSubtitle extends StatelessWidget {
   final String today;
   final CleaningNames names;
 
-  /// A Rotation task: show who has it while it's open.
+  /// A Rotation task: show who has it while it's open, without the small
+  /// avatar.
   final bool assigned;
 
   @override
@@ -555,27 +564,31 @@ class _TaskSubtitle extends StatelessWidget {
     final gap = WidgetSpan(
       alignment: PlaceholderAlignment.middle,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: person == null
-            ? Icon(Icons.person_off_outlined, size: 18, color: scheme.outline)
-            : FlatMemberAvatar(id: person, name: names.of(person), size: 18),
+        padding: EdgeInsets.symmetric(horizontal: assigned ? 4 : 6),
+        child: assigned
+            ? const SizedBox.shrink()
+            : person == null
+            ? Icon(Icons.person_off_outlined, size: 20, color: scheme.outline)
+            : FlatMemberAvatar(id: person, name: names.of(person), size: 20),
       ),
     );
     return Text.rich(
       TextSpan(
-        style: TextStyle(color: muted),
+        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+          color: muted ?? scheme.onSurfaceVariant,
+        ),
         children: [
           TextSpan(
             text: when,
             style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: task.state == TaskState.overdue ? scheme.error : muted,
+              color: task.state == TaskState.overdue ? scheme.error : null,
             ),
           ),
           if (person != null || (assigned && !done)) ...[
             gap,
             TextSpan(
               text: person == null ? l.cleaningNobodyHome : names.short(person),
+              style: assigned ? TextStyle(color: scheme.outline) : null,
             ),
           ],
         ],
@@ -616,18 +629,38 @@ class _RotationTaskTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Done today: it stays ticked until tomorrow.
+    final scheme = Theme.of(context).colorScheme;
+    // Done today: it stays ticked until tomorrow, with whoever did it.
     final done = task.state == TaskState.done;
+    final person = done
+        ? (task.lastDoneBy ?? task.assigneeId)
+        : task.assigneeId;
     return ListTile(
       onTap: busy || (done && task.lastCompletionId == null) ? null : onToggle,
       onLongPress: busy ? null : onMore,
-      leading: _DoneCircle(task: task, busy: busy, onToggle: onToggle),
+      leading: Badge(
+        isLabelVisible: task.state == TaskState.overdue,
+        backgroundColor: scheme.error,
+        smallSize: 12,
+        child: person == null
+            ? CircleAvatar(
+                backgroundColor: scheme.surfaceContainerHighest,
+                child: Icon(Icons.person_off_outlined, color: scheme.outline),
+              )
+            : FlatMemberAvatar(id: person, name: names.of(person)),
+      ),
       title: Text(task.name, style: _doneTitle(context, task)),
       subtitle: _TaskSubtitle(
         task: task,
         today: today,
         names: names,
         assigned: true,
+      ),
+      trailing: _DoneCircle(
+        task: task,
+        busy: busy,
+        onToggle: onToggle,
+        check: true,
       ),
     );
   }
