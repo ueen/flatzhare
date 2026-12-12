@@ -10,20 +10,22 @@ The first public release.
   join on several devices as the same flatmate. The code is made on the device; the server
   only sees a value derived from it.
 - **To-dos:** shared list, priority on top, weekly bump, drag to reorder, done items stay
-  greyed out for 7 days.
+  greyed out for 7 days. Changes from flatmates show up within seconds.
 - **Putzplan:** several plans, rotation or pool, schedules every N days or on fixed weekdays,
-  small tasks, away status for any flatmate, fair-share history with a pie chart, reminders,
-  tally lists with rolling counts and a manual reset.
-- **Money:** expenses split equally between whoever shared them, balances, settle-up with the fewest
+  small tasks, away status for any flatmate, fair-share history with a pie chart, reminders.
+  Tally lists (Strichlisten) share one box with a column per list, rolling counts, a manual
+  reset and a chart of who did how much.
+- **Money:** expenses split equally or by custom amounts, balances, settle-up with the fewest
   transfers, undo and full history; fixed costs split equally, by room size, percent or
   income, with a buffer per person.
 - **Flat info:** notes and Wi-Fi QR, end-to-end encrypted between flatmates' devices
   (X25519 + AES-256-GCM, keys tied to the invitation code), export and import. A new device
   asks before it takes its first copy ("Is Jonas one of your flatmates?") and afterwards only
-  takes copies from devices it trusts.
+  takes copies from devices it trusts. Each device shows a short code to compare, and the
+  tab shows which flatmates' devices are in sync.
 - **Backup:** export and import a whole flat (to-dos, Putzplan, money, flat info), also to
   move it to another server.
 - **Self-hosting:** single-file PHP API (`php index.php check`, auto migrations). Whoever
   creates a flat picks the server (default `www.u4n.de/flatzhare`); invite links carry it,
   and the join screen shows it read-only.
-- English and German, light and dark, colour per device.
+- New mint house logo and app icons. English and German, light and dark, colour per device.
