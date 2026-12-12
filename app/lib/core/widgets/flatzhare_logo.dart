@@ -76,13 +76,27 @@ class _LogoPainter extends CustomPainter {
 
   /// Fills [path] and strokes it in the same colour with round joins, like
   /// the SVG's `stroke-linejoin="round"`, which rounds the corners.
-  static void _blob(Canvas canvas, Path path, Color color, double stroke) {
+  /// With [blur], both are blurred by that sigma (for the roof's shadow).
+  static void _blob(
+    Canvas canvas,
+    Path path,
+    Color color,
+    double stroke, {
+    double? blur,
+  }) {
+    final mask = blur == null ? null : MaskFilter.blur(BlurStyle.normal, blur);
     canvas
-      ..drawPath(path, Paint()..color = color)
       ..drawPath(
         path,
         Paint()
           ..color = color
+          ..maskFilter = mask,
+      )
+      ..drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..maskFilter = mask
           ..style = PaintingStyle.stroke
           ..strokeWidth = stroke
           ..strokeJoin = StrokeJoin.round,
@@ -142,12 +156,14 @@ class _LogoPainter extends CustomPainter {
       });
     }
 
-    _blob(
-      canvas,
-      _polygon([31.1, 85.3, 102.4, 40.8, 97.6, 33.2, 26.4, 77.7]),
-      colors.roof,
-      9,
-    );
+    final roof = _polygon([31.1, 85.3, 102.4, 40.8, 97.6, 33.2, 26.4, 77.7]);
+    // The roof is the house's colour; a soft shadow below it sets it apart.
+    canvas
+      ..saveLayer(null, Paint()..color = const Color(0x47000000))
+      ..translate(1.2, 2.2);
+    _blob(canvas, roof, const Color(0xFF17211E), 9, blur: 1.1);
+    canvas.restore();
+    _blob(canvas, roof, colors.roof, 9);
     _blob(
       canvas,
       _polygon([
