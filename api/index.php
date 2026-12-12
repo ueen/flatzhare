@@ -965,10 +965,10 @@ function today(string $timezone): string
     return (new DateTimeImmutable('now', new DateTimeZone($timezone)))->format('Y-m-d');
 }
 
-/** ULID: 26 chars Crockford Base32, sortable by creation time. */
 /**
- * A ULID. Monotonic within a request: ids made in the same millisecond count up from the last one,
- * so rows written one after the other (e.g. audit entries) sort in that order.
+ * A ULID: 26 chars Crockford Base32, sortable by creation time. Monotonic within a request: ids
+ * made in the same millisecond count up from the last one, so rows written one after the other
+ * (e.g. audit entries) sort in that order.
  */
 function ulid(): string
 {
@@ -1067,34 +1067,39 @@ function touch(Db $db, string $flatId, string $scope): void
 
 // ============================================================================ rate limiting
 
-/** Fixed-window counter. Returns false when the bucket is over its limit. */
+/**
+ * Fixed-window counter. Returns false when the bucket is over its limit. Every step is a single
+ * conditional statement, so requests sent in parallel can't all read "room left" and slip past it.
+ */
 function rate_limit(Db $db, string $bucket, int $limit, int $windowSeconds): bool
 {
+    if ($limit < 1) {
+        return false;
+    }
     $now = time();
     if (random_int(1, 100) === 1) {
         $db->run('DELETE FROM rate_limits WHERE window_start < ?', [$now - 86400]);
     }
-    $row = $db->one('SELECT window_start, hits FROM rate_limits WHERE bucket = ?', [$bucket]);
-    if ($row === null) {
-        try {
-            $db->run('INSERT INTO rate_limits (bucket, window_start, hits) VALUES (?, ?, 1)', [$bucket, $now]);
-        } catch (PDOException) {
-            $db->run('UPDATE rate_limits SET hits = hits + 1 WHERE bucket = ?', [$bucket]);
-        }
-
-        return $limit >= 1;
+    $expired = $now - $windowSeconds;
+    $count = static fn(): bool => $db->run(
+        'UPDATE rate_limits SET hits = hits + 1 WHERE bucket = ? AND window_start > ? AND hits < ?',
+        [$bucket, $expired, $limit],
+    ) === 1;
+    if ($count()) {
+        return true;
     }
-    if ($now - as_int($row['window_start']) >= $windowSeconds) {
-        $db->run('UPDATE rate_limits SET window_start = ?, hits = 1 WHERE bucket = ?', [$now, $bucket]);
-
-        return $limit >= 1;
+    // The window ran out: a new one starts with this hit.
+    if ($db->run('UPDATE rate_limits SET window_start = ?, hits = 1 WHERE bucket = ? AND window_start <= ?', [$now, $bucket, $expired]) === 1) {
+        return true;
     }
-    if (as_int($row['hits']) >= $limit) {
-        return false;
-    }
-    $db->run('UPDATE rate_limits SET hits = hits + 1 WHERE bucket = ?', [$bucket]);
+    try {
+        $db->run('INSERT INTO rate_limits (bucket, window_start, hits) VALUES (?, ?, 1)', [$bucket, $now]);
 
-    return true;
+        return true;
+    } catch (PDOException) {
+        // The bucket is full, or a parallel request just made it: count there if there is room.
+        return $count();
+    }
 }
 
 function too_many(): ApiError
@@ -4367,16 +4372,20 @@ function undo_cleaning_completion(Ctx $ctx, array $params): Response
     $planId = as_string($plan['id']);
     $db->tx(static function () use ($ctx, $db, $flatId, $task, $plan, $prev, $taskId, $planId, $completionId): void {
         $now = now_iso();
-        $db->run(
+        // Only while this is still the latest "done": a parallel tick wins over the undo.
+        $restored = $db->run(
             'UPDATE cleaning_tasks SET due_on = ?, assignee_id = ?, last_done_on = ?, last_done_by = ?, last_done_round = ?, last_completion_id = ?,
                 updated_at = ?, version = version + 1
-             WHERE id = ?',
+             WHERE id = ? AND last_completion_id = ?',
             [
                 $prev['due_on'] ?? $task['due_on'], $prev['assignee_id'] ?? null, $prev['last_done_on'] ?? null,
                 $prev['last_done_by'] ?? null, $prev['last_done_round'] ?? null, $prev['last_completion_id'] ?? null,
-                $now, $taskId,
+                $now, $taskId, $completionId,
             ],
         );
+        if ($restored === 0) {
+            throw new ApiError(409, 'conflict', 'The task was done again since; only the latest can be undone.');
+        }
         $db->run('UPDATE cleaning_completions SET undone_at = ? WHERE id = ?', [$now, $completionId]);
         // This "done" finished a pool round: go back to it, unless the new round has started.
         $round = as_int($db->one('SELECT round FROM cleaning_plans WHERE id = ?', [$planId])['round'] ?? $plan['round']);
