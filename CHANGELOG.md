@@ -2,6 +2,19 @@
 
 App and API are versioned separately; the API is at `/v1` (API version 1.0.0).
 
+## 0.8.0 beta 2 (2026-12)
+
+- **Notifications:** a Putzplan reminder at 9:00 (with what's due tomorrow), late tasks
+  repeated every morning until done, a thank-you when a flatmate does a task, and one alert
+  for new important to-dos. Phones check twice each morning (7:30 and 10:30), nothing
+  between 21:00 and 7:00; the web app only while a tab is open.
+- The app follows the device language.
+- Due today in bold amber, late in bold red.
+- Data shows at once from the device, then updates from the server; empty tabs fetch again.
+- **Take over** asks who did the task.
+- API: the join rate limit counts atomically; undoing a task that was done again since
+  answers 409 instead of restoring the wrong state.
+
 ## 0.8.0 beta (2026-12)
 
 The first public release.
