@@ -391,11 +391,21 @@ final class ApiTest extends TestCase
 
     public function testJoinIsRateLimitedPerFlat(): void
     {
-        $join = self::createFlat()['join'];
+        $flat = self::createFlat();
+        $join = $flat['join'];
+        $bucket = 'join-flat:' . $flat['state']['flat']['id'];
         for ($i = 1; $i <= 5; $i++) {
             self::join($join, "Guest $i");
         }
         self::assertError(self::call('POST', '/v1/flats/join', ['join' => $join, 'member_name' => 'Guest 6']), 429, 'rate_limited');
+        // Still full: refused tries don't count up.
+        $hits = self::pdo()->prepare('SELECT hits FROM rate_limits WHERE bucket = ?');
+        $hits->execute([$bucket]);
+        self::assertSame(5, (int) $hits->fetchColumn());
+
+        // An hour later a new window starts.
+        self::pdo()->prepare('UPDATE rate_limits SET window_start = window_start - 3600 WHERE bucket = ?')->execute([$bucket]);
+        self::join($join, 'Guest 6');
     }
 
     /**

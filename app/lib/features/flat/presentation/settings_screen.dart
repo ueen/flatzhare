@@ -126,8 +126,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final state = ref.watch(sessionControllerProvider).value;
-    if (state == null) return const Scaffold();
-    final me = state.members.firstWhere((m) => m.id == state.meId);
+    // Not in the list (just removed by a flatmate): the router leaves soon.
+    final me = state?.members.where((m) => m.id == state.meId).firstOrNull;
+    if (state == null || me == null) return const Scaffold();
     final others = state.members.where((m) => m.id != state.meId).toList()
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     final deletion = openDeletion(state);
