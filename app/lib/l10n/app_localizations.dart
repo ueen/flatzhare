@@ -1697,12 +1697,6 @@ abstract class AppLocalizations {
   /// **'A flatmate\'s name'**
   String get flatmatesHint;
 
-  /// No description provided for @flatmatesHelper.
-  ///
-  /// In en, this message translates to:
-  /// **'They count in money and cleaning right away, and pick their name when they join.'**
-  String get flatmatesHelper;
-
   /// No description provided for @joinFlatName.
   ///
   /// In en, this message translates to:

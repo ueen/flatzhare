@@ -1007,10 +1007,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Name einer Mitbewohnerin oder eines Mitbewohners';
 
   @override
-  String get flatmatesHelper =>
-      'Sie zählen bei Geld und Putzplan gleich mit und wählen beim Beitreten ihren Namen.';
-
-  @override
   String joinFlatName(String flat) {
     return 'Du trittst $flat bei';
   }

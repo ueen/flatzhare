@@ -1002,10 +1002,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get flatmatesHint => 'A flatmate\'s name';
 
   @override
-  String get flatmatesHelper =>
-      'They count in money and cleaning right away, and pick their name when they join.';
-
-  @override
   String joinFlatName(String flat) {
     return 'You\'re joining $flat';
   }

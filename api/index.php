@@ -5783,6 +5783,7 @@ function status_page(Config $config): array
         code { overflow-wrap: anywhere; }
         .muted, p.small { color: var(--muted); }
         p.small { font-size: 14px; margin: 16px 0 0; }
+        a { color: inherit; }
         </style>
         </head>
         <body>
@@ -5793,6 +5794,7 @@ function status_page(Config $config): array
         <table>{$table}</table>
         </div>
         <p class="small">This is the server of a Flatzhare app. To use it, open Flatzhare, tap <em>Create a flat</em> and enter the address above as the server. People you invite get it with the invitation link.</p>
+        <p class="small">Flatzhare is open source: <a href="https://github.com/ueen/flatzhare">github.com/ueen/flatzhare</a></p>
         </main>
         </body>
         </html>

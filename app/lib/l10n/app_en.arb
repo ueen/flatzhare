@@ -799,7 +799,6 @@
   },
   "todoReorderHint": "Long-press to move",
   "flatmatesHint": "A flatmate's name",
-  "flatmatesHelper": "They count in money and cleaning right away, and pick their name when they join.",
   "joinFlatName": "You're joining {flat}",
   "@joinFlatName": {
     "placeholders": {
