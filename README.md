@@ -80,14 +80,6 @@ unknown path to `index.html` (or `404.html`), as GitHub Pages does. Add the web 
 
 A flat lives on one server. Moving it: [docs/HOSTING.md](docs/HOSTING.md#moving-a-flat-to-another-server).
 
-## Changing the API
-
-1. Edit `contract/openapi.yaml`.
-2. Implement it in `api/index.php`; the API tests validate every response against the contract.
-3. Regenerate the Dart client: `cd app && rm -rf lib/core/api/generated && dart run swagger_parser && dart run build_runner build -d`.
-
-CI fails if the generated client is out of date with the contract.
-
 ## How it was made
 
 Most of the code and docs were written by AI (Claude Code), under human guidance. A person
