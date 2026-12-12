@@ -81,4 +81,4 @@ lib/
 | App | generated code up to date, format, analyze, tests, then web + Android (prod) builds |
 | Contract | Spectral lint |
 
-Dependabot updates Composer, pub and GitHub Actions weekly.
+Dependencies are updated by hand (no Dependabot for now).
