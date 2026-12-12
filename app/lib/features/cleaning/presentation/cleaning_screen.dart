@@ -474,8 +474,23 @@ class _PlanCard extends StatelessWidget {
   }
 }
 
+/// The colour of a task that needs doing: amber when it's due today, red when
+/// it's late, otherwise none. Amber is dark enough to read as text on the
+/// light theme.
+Color? _urgentColor(BuildContext context, TaskState state) {
+  final scheme = Theme.of(context).colorScheme;
+  return switch (state) {
+    TaskState.overdue => scheme.error,
+    TaskState.due =>
+      scheme.brightness == Brightness.dark
+          ? const Color(0xFFF2B53A)
+          : const Color(0xFF9A6500),
+    _ => null,
+  };
+}
+
 /// The round toggle of a task row: empty and grey before the task is due,
-/// green when it's due and red when it's overdue, and filled once it's done
+/// amber when it's due and red when it's overdue, and filled once it's done
 /// (tap again to undo). Pool rows have a plain circle at the start; Rotation
 /// rows have a check circle at the end.
 class _DoneCircle extends StatelessWidget {
@@ -513,11 +528,7 @@ class _DoneCircle extends StatelessWidget {
         onPressed: task.lastCompletionId == null ? null : onToggle,
       );
     }
-    final color = switch (task.state) {
-      TaskState.overdue => scheme.error,
-      TaskState.upcoming => scheme.outline,
-      _ => scheme.primary,
-    };
+    final color = _urgentColor(context, task.state) ?? scheme.outline;
     return IconButton(
       tooltip: l.cleaningMarkDone,
       icon: Icon(
@@ -529,7 +540,8 @@ class _DoneCircle extends StatelessWidget {
   }
 }
 
-/// A task's subtitle: first when ("Due today", red when overdue, or "Done
+/// A task's subtitle: first when ("Due today" in bold amber, bold red when
+/// overdue, or "Done
 /// yesterday"), then whoever has it or did it. In a Pool a small avatar
 /// sits between the two; Rotation rows show the big one at the start.
 class _TaskSubtitle extends StatelessWidget {
@@ -580,9 +592,13 @@ class _TaskSubtitle extends StatelessWidget {
         children: [
           TextSpan(
             text: when,
-            style: TextStyle(
-              color: task.state == TaskState.overdue ? scheme.error : null,
-            ),
+            style: switch (_urgentColor(context, task.state)) {
+              null => null,
+              final color => TextStyle(
+                color: color,
+                fontWeight: FontWeight.w700,
+              ),
+            },
           ),
           if (person != null || (assigned && !done)) ...[
             gap,
