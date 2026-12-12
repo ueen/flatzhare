@@ -356,6 +356,12 @@ abstract class AppLocalizations {
   /// **'Language'**
   String get languageLabel;
 
+  /// No description provided for @languageDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Device language ({language})'**
+  String languageDevice(String language);
+
   /// No description provided for @colorLabel.
   ///
   /// In en, this message translates to:
@@ -1217,11 +1223,11 @@ abstract class AppLocalizations {
   /// **'Take over'**
   String get cleaningTakeOver;
 
-  /// Under Take over in the task menu: taking over marks the task done by this member.
+  /// Under Take over in the task menu: asks who did the task instead of the assignee.
   ///
   /// In en, this message translates to:
-  /// **'{me} did it instead of {assignee}'**
-  String cleaningTakeOverHint(String me, String assignee);
+  /// **'Done instead of {assignee}, you pick by whom'**
+  String cleaningTakeOverHint(String assignee);
 
   /// No description provided for @cleaningUndoDone.
   ///

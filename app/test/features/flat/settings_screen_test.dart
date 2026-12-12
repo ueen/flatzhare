@@ -27,6 +27,7 @@ void main() {
     FlatState? state,
     DevicePrefsStore? prefsStore,
     FakeNotifications? notifications,
+    DevicePrefs prefs = const DevicePrefs(language: 'en'),
   }) async {
     if (state != null) {
       when(() => repo.cachedState()).thenAnswer((_) async => state);
@@ -41,6 +42,7 @@ void main() {
           repo,
           prefsStore: prefsStore,
           notifications: notifications,
+          prefs: prefs,
         ),
         retry: (_, _) => null,
         child: const FlatzhareApp(),
@@ -135,6 +137,30 @@ void main() {
       expect(store.saved?.language, 'de');
       expect(find.text('Sprache'), findsOne);
       expect(find.text('WG-Einstellungen'), findsOne);
+    });
+
+    testWidgets('by default the app follows the device language', (
+      tester,
+    ) async {
+      final store = MemoryDevicePrefsStore();
+      await openSettings(tester, prefsStore: store, prefs: const DevicePrefs());
+      await tester.scrollUntilVisible(find.text('Language'), 200);
+      // The test device speaks English.
+      expect(find.text('Device language (English)'), findsOne);
+      await tester.tap(find.text('Language'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Deutsch'));
+      await tester.pumpAndSettle();
+      expect(store.saved?.language, 'de');
+
+      // Back to following the device.
+      await tester.tap(find.text('Sprache'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gerätesprache (English)'));
+      await tester.pumpAndSettle();
+      expect(store.saved, isNotNull);
+      expect(store.saved?.language, isNull);
+      expect(find.text('Language'), findsOne);
     });
 
     testWidgets('a colour recolours the app and is stored', (tester) async {

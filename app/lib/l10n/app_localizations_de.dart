@@ -150,6 +150,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get languageLabel => 'Sprache';
 
   @override
+  String languageDevice(String language) {
+    return 'Gerätesprache ($language)';
+  }
+
+  @override
   String get colorLabel => 'Farbe';
 
   @override
@@ -690,8 +695,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get cleaningTakeOver => 'Übernehmen';
 
   @override
-  String cleaningTakeOverHint(String me, String assignee) {
-    return '$me hat es statt $assignee gemacht';
+  String cleaningTakeOverHint(String assignee) {
+    return 'Statt $assignee erledigt, du wählst von wem';
   }
 
   @override

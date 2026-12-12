@@ -28,7 +28,7 @@ class CleaningScreen extends ConsumerStatefulWidget {
   ConsumerState<CleaningScreen> createState() => _CleaningScreenState();
 }
 
-enum _TaskAction { done, doneBy, takeOver, undo }
+enum _TaskAction { done, doneBy, undo }
 
 class _CleaningScreenState extends ConsumerState<CleaningScreen> {
   /// Members or tasks with a request in flight.
@@ -130,12 +130,10 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
     final (action, memberId) = picked;
     switch (action) {
       case _TaskAction.done:
+        // Also for taking one over: who did it is always asked.
         await _doneBy(task, flat, names);
       case _TaskAction.doneBy:
         await _complete(task, by: memberId == flat.meId ? null : memberId);
-      case _TaskAction.takeOver:
-        // Taking over means doing it: done, by me, instead of the assignee.
-        await _complete(task);
       case _TaskAction.undo:
         await _undo(task);
     }
@@ -804,27 +802,24 @@ class _TaskActionsSheet extends StatelessWidget {
                 onTap: () => pick(_TaskAction.doneBy, m.id),
               ),
           ],
+          // Someone else's task is taken over; either way the who-did-it
+          // dialog follows, nobody is picked without asking.
           if (!doneToday && rotation)
-            ListTile(
-              leading: const Icon(Icons.check_circle_outline),
-              title: Text(l.cleaningDone),
-              onTap: () => pick(_TaskAction.done),
-            ),
-          if (!doneToday &&
-              rotation &&
-              task.assigneeId != null &&
-              task.assigneeId != meId)
-            ListTile(
-              leading: const Icon(Icons.swap_horiz),
-              title: Text(l.cleaningTakeOver),
-              subtitle: Text(
-                l.cleaningTakeOverHint(
-                  names.of(meId),
-                  names.of(task.assigneeId),
+            if (task.assigneeId != null && task.assigneeId != meId)
+              ListTile(
+                leading: const Icon(Icons.swap_horiz),
+                title: Text(l.cleaningTakeOver),
+                subtitle: Text(
+                  l.cleaningTakeOverHint(names.of(task.assigneeId)),
                 ),
+                onTap: () => pick(_TaskAction.done),
+              )
+            else
+              ListTile(
+                leading: const Icon(Icons.check_circle_outline),
+                title: Text(l.cleaningDone),
+                onTap: () => pick(_TaskAction.done),
               ),
-              onTap: () => pick(_TaskAction.takeOver),
-            ),
           // Only for a slip of the finger: today's tick can be taken back.
           if (task.lastCompletionId != null && on == today)
             ListTile(
