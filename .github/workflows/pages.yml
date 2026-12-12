@@ -42,8 +42,17 @@ jobs:
           flutter build web --release --no-web-resources-cdn
           --base-href "/${{ github.event.repository.name }}/"
           --dart-define-from-file=config/prod.json
-      # Pages has no rewrites: unknown paths such as /join get 404.html, which is the app too.
-      - run: cp build/web/index.html build/web/404.html
+      # Pages has no rewrites, but it serves /x from x.html with status 200. So each
+      # top-level route (from the Routes class) gets a copy of the app; deeper paths
+      # such as /join/<code> fall back to 404.html, which is the app too.
+      - name: Deep links
+        run: |
+          cp build/web/index.html build/web/404.html
+          routes=$(grep -oE "static const [a-zA-Z]+ = '/[a-z-]+'" lib/core/router/app_router.dart \
+            | grep -oE "/[a-z-]+'" | tr -d "/'")
+          test -n "$routes"
+          for r in $routes; do cp build/web/index.html "build/web/$r.html"; done
+          echo "Deep links:" $routes
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
