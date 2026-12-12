@@ -19,7 +19,13 @@ class FlatzhareApp extends ConsumerWidget {
       debugShowCheckedModeBanner: AppConfig.isDev,
       theme: AppTheme.light(prefs.palette.seed),
       darkTheme: AppTheme.dark(prefs.palette.seed),
-      locale: Locale(prefs.language),
+      // Null follows the device or browser, falling back to English.
+      locale: switch (prefs.language) {
+        final String l => Locale(l),
+        null => null,
+      },
+      localeListResolutionCallback: (locales, _) =>
+          Locale(pickLanguage(locales)),
       routerConfig: ref.watch(routerProvider),
       localizationsDelegates: const [
         AppLocalizations.delegate,

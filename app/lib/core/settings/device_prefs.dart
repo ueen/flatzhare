@@ -19,22 +19,36 @@ enum AppPalette {
   final Color seed;
 }
 
-/// The app languages; English until the member picks another.
+/// The app languages.
 const appLanguages = ['en', 'de'];
+
+/// The first of [locales] (the device's or browser's languages, most
+/// preferred first) that the app speaks; English if none.
+String pickLanguage(Iterable<Locale>? locales) {
+  for (final locale in locales ?? const <Locale>[]) {
+    if (appLanguages.contains(locale.languageCode)) return locale.languageCode;
+  }
+  return 'en';
+}
+
+/// The language the device or browser asks for.
+String deviceLanguage() => pickLanguage(PlatformDispatcher.instance.locales);
 
 /// Settings that belong to this device, not to the flat: they stay when the
 /// member leaves, and flatmates never see them.
 class DevicePrefs {
   const DevicePrefs({
-    this.language = 'en',
+    this.language,
     this.palette = AppPalette.teal,
     this.notifications = false,
   });
 
   factory DevicePrefs.fromJson(Map<String, Object?> json) => DevicePrefs(
     language: switch (json['language']) {
+      // Before v2 English was stored as the default, not as a choice.
+      'en' when json['v'] != 2 => null,
       final String l when appLanguages.contains(l) => l,
-      _ => 'en',
+      _ => null,
     },
     palette: switch (json['palette']) {
       // Orange became coral.
@@ -44,28 +58,29 @@ class DevicePrefs {
     notifications: json['notifications'] == true,
   );
 
-  /// `en` or `de`.
-  final String language;
+  /// `en` or `de` as picked by the member; null follows the device.
+  final String? language;
+
+  /// The language the app shows.
+  String get effectiveLanguage => language ?? deviceLanguage();
   final AppPalette palette;
 
   /// Putzplan reminders and thank-yous on this device.
   final bool notifications;
 
   Map<String, Object?> toJson() => {
+    'v': 2,
     'language': language,
     'palette': palette.name,
     'notifications': notifications,
   };
 
-  DevicePrefs copyWith({
-    String? language,
-    AppPalette? palette,
-    bool? notifications,
-  }) => DevicePrefs(
-    language: language ?? this.language,
-    palette: palette ?? this.palette,
-    notifications: notifications ?? this.notifications,
-  );
+  DevicePrefs copyWith({AppPalette? palette, bool? notifications}) =>
+      DevicePrefs(
+        language: language,
+        palette: palette ?? this.palette,
+        notifications: notifications ?? this.notifications,
+      );
 }
 
 /// Where the device keeps its preferences.
@@ -102,8 +117,14 @@ class DevicePrefsController extends Notifier<DevicePrefs> {
   @override
   DevicePrefs build() => ref.watch(initialDevicePrefsProvider);
 
-  Future<void> setLanguage(String language) =>
-      _set(state.copyWith(language: language));
+  /// [language] null follows the device.
+  Future<void> setLanguage(String? language) => _set(
+    DevicePrefs(
+      language: language,
+      palette: state.palette,
+      notifications: state.notifications,
+    ),
+  );
 
   Future<void> setPalette(AppPalette palette) =>
       _set(state.copyWith(palette: palette));

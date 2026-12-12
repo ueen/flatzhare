@@ -495,14 +495,16 @@ void main() {
       verify(() => cleaningRepo.complete(task, memberId: null)).called(1);
     });
 
-    testWidgets('Take over marks it done by me', (tester) async {
+    testWidgets('Take over asks who did it, nobody is preselected', (
+      tester,
+    ) async {
       final task = cleaningTask(
         'bath',
         'Clean the bathroom',
         assigneeId: 'jonas',
       );
       when(
-        () => cleaningRepo.complete(task, memberId: null),
+        () => cleaningRepo.complete(task, memberId: any(named: 'memberId')),
       ).thenAnswer((_) async => cleaningPlan('p', 'Weekly', [task]));
 
       await openCleaning(
@@ -515,15 +517,25 @@ void main() {
       );
       await tester.longPress(find.text('Clean the bathroom'));
       await tester.pumpAndSettle();
+      // Take over replaces Done here: one tile, not two doing the same.
       expect(
         find.descendant(
           of: find.byType(BottomSheet),
           matching: find.byType(ListTile),
         ),
-        findsNWidgets(2),
+        findsOneWidget,
       );
-      expect(find.text('Anna did it instead of Jonas'), findsOneWidget);
+      expect(
+        find.text('Done instead of Jonas, you pick by whom'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Take over'));
+      await tester.pumpAndSettle();
+      verifyNever(
+        () => cleaningRepo.complete(task, memberId: any(named: 'memberId')),
+      );
+      expect(find.text('Did you do it?'), findsOneWidget);
+      await tester.tap(find.text('Yes, I did'));
       await tester.pumpAndSettle();
       verify(() => cleaningRepo.complete(task, memberId: null)).called(1);
     });

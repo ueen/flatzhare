@@ -32,14 +32,17 @@ class DeviceSettings extends ConsumerWidget {
         ListTile(
           leading: const Icon(Icons.translate),
           title: Text(l.languageLabel),
-          subtitle: Text(_languageName(prefs.language)),
+          subtitle: Text(switch (prefs.language) {
+            final String language => _languageName(language),
+            null => l.languageDevice(_languageName(deviceLanguage())),
+          }),
           trailing: const Icon(Icons.edit_outlined),
           onTap: () async {
-            final choice = await showDialog<String>(
+            final choice = await showDialog<(String?,)>(
               context: context,
               builder: (_) => _LanguageDialog(current: prefs.language),
             );
-            if (choice != null) await controller.setLanguage(choice);
+            if (choice != null) await controller.setLanguage(choice.$1);
           },
         ),
         ListTile(
@@ -152,7 +155,8 @@ String _paletteName(AppLocalizations l, AppPalette p) => switch (p) {
 class _LanguageDialog extends StatelessWidget {
   const _LanguageDialog({required this.current});
 
-  final String current;
+  /// Null: the device's language.
+  final String? current;
 
   @override
   Widget build(BuildContext context) {
@@ -161,15 +165,19 @@ class _LanguageDialog extends StatelessWidget {
     return SimpleDialog(
       title: Text(l.languageLabel),
       children: [
-        for (final language in appLanguages)
+        for (final language in [null, ...appLanguages])
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-            title: Text(_languageName(language)),
+            title: Text(
+              language == null
+                  ? l.languageDevice(_languageName(deviceLanguage()))
+                  : _languageName(language),
+            ),
             trailing: language == current
                 ? Icon(Icons.check, color: primary)
                 : null,
             selected: language == current,
-            onTap: () => Navigator.pop(context, language),
+            onTap: () => Navigator.pop(context, (language,)),
           ),
       ],
     );

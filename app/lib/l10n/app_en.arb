@@ -67,6 +67,8 @@
   "settingsDevice": "This device",
   "settingsDeviceHint": "Only on this device. Your flatmates keep their own.",
   "languageLabel": "Language",
+  "languageDevice": "Device language ({language})",
+  "@languageDevice": {"placeholders": {"language": {"type": "String"}}},
   "colorLabel": "Colour",
   "paletteTeal": "Teal",
   "paletteBlue": "Blue",
@@ -531,13 +533,10 @@
   "cleaningDone": "Done",
   "cleaningMarkDone": "Mark as done",
   "cleaningTakeOver": "Take over",
-  "cleaningTakeOverHint": "{me} did it instead of {assignee}",
+  "cleaningTakeOverHint": "Done instead of {assignee}, you pick by whom",
   "@cleaningTakeOverHint": {
-    "description": "Under Take over in the task menu: taking over marks the task done by this member.",
+    "description": "Under Take over in the task menu: asks who did the task instead of the assignee.",
     "placeholders": {
-      "me": {
-        "type": "String"
-      },
       "assignee": {
         "type": "String"
       }

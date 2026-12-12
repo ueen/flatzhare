@@ -89,7 +89,7 @@ Map<String, Object?> seenToJson(Map<String, SeenTask> seen) => {
 /// The texts in the device's app language, without a BuildContext (for the
 /// background check and the checks the app runs while in the foreground).
 AppLocalizations localizationsFor(DevicePrefs prefs) =>
-    lookupAppLocalizations(Locale(prefs.language));
+    lookupAppLocalizations(Locale(prefs.effectiveLanguage));
 
 /// The Putzplan notifications of this device: turning them on and off, and
 /// a check after every sync while the app runs.
