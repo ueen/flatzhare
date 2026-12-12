@@ -39,6 +39,7 @@ abstract class MoneyClient {
   ///
   /// Split equally between `split_between` (default: everyone present). Leftover cents go to.
   /// the first members by id, so the shares always add up to the amount.
+  /// Or set the `shares` by hand (an unequal split).
   @POST('/expenses')
   Future<Expense> createExpense({@Body() required CreateExpenseRequest body});
 

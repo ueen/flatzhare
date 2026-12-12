@@ -441,6 +441,27 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get expenseSplitCustom => 'Split unequally';
+
+  @override
+  String get expenseSplitEqual => 'Split equally';
+
+  @override
+  String expenseSplitTogether(String sum, String total) {
+    return 'Together $sum of $total';
+  }
+
+  @override
+  String expenseSplitMissing(String amount) {
+    return '$amount missing';
+  }
+
+  @override
+  String expenseSplitOver(String amount) {
+    return '$amount too much';
+  }
+
+  @override
   String get expenseDate => 'Date';
 
   @override
@@ -1057,6 +1078,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get splitPercentInvalid => '0 to 100, two decimals at most';
 
   @override
+  String splitPercentLeft(String left) {
+    return '$left % missing';
+  }
+
+  @override
+  String splitPercentOver(String over) {
+    return '$over % too much';
+  }
+
+  @override
   String splitPercentSum(String total) {
     return 'Together: $total %';
   }
@@ -1124,6 +1155,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fixedCostSplitEquallyTag => 'split equally';
+
+  @override
+  String get fixedCostsMonthTotal => 'Per month';
 
   @override
   String get fixedCostsCosts => 'Costs';

@@ -2638,6 +2638,49 @@ function body_members(Ctx $ctx, array $body, string $field, array $alsoAllowed =
 }
 
 /**
+ * Shares set by hand (`[{member_id, share_cents}]`), or null when the field is missing or null.
+ * Distinct members of this flat (or $alsoAllowed), each from 0 to $amount, adding up to $amount.
+ * Zero shares are dropped: that person doesn't share it.
+ *
+ * @param array<string, mixed> $body
+ * @param list<string> $alsoAllowed
+ * @return array<string, int>|null
+ */
+function body_shares(Ctx $ctx, array $body, string $field, int $amount, array $alsoAllowed = []): ?array
+{
+    $value = $body[$field] ?? null;
+    if ($value === null) {
+        return null;
+    }
+    if (!is_array($value) || !array_is_list($value) || $value === []) {
+        throw invalid($field, "$field must be a non-empty list of shares.");
+    }
+    $allowed = flat_member_ids($ctx, false, $alsoAllowed);
+    $shares = [];
+    $sum = 0;
+    foreach ($value as $share) {
+        $id = is_array($share) ? ($share['member_id'] ?? null) : null;
+        $cents = is_array($share) ? ($share['share_cents'] ?? null) : null;
+        if (!is_string($id) || !isset($allowed[$id])) {
+            throw invalid($field, "$field must only contain members of this flat.");
+        }
+        if (array_key_exists($id, $shares)) {
+            throw invalid($field, "$field must not contain a member twice.");
+        }
+        if (!is_int($cents) || $cents < 0 || $cents > $amount) {
+            throw invalid($field, "Each share must be a whole number of cents from 0 to amount_cents.");
+        }
+        $shares[$id] = $cents;
+        $sum += $cents;
+    }
+    if ($sum !== $amount) {
+        throw invalid($field, "The shares must add up to amount_cents ($sum ≠ $amount).");
+    }
+
+    return array_filter($shares, static fn(int $c): bool => $c > 0);
+}
+
+/**
  * A decimal number from $min to $max with at most log10($scale) decimals, as a float.
  */
 function body_decimal(mixed $value, string $field, float $min, float $max, int $scale): float
@@ -3041,20 +3084,24 @@ function create_expense(Ctx $ctx): Response
     $title = (string) body_name($body, 'title', 120, true);
     $amount = body_cents($body, 'amount_cents');
     $paidBy = body_payer($ctx, $body, 'paid_by');
-    $split = body_members($ctx, $body, 'split_between') ?? present_member_ids($ctx);
-    if ($split === []) {
-        throw invalid('split_between', 'Nobody is present; choose who shares this expense.');
+    $shares = body_shares($ctx, $body, 'shares', $amount);
+    if ($shares === null) {
+        $split = body_members($ctx, $body, 'split_between') ?? present_member_ids($ctx);
+        if ($split === []) {
+            throw invalid('split_between', 'Nobody is present; choose who shares this expense.');
+        }
+        $shares = equal_split($amount, $split);
     }
     $spentOn = body_date($body, 'spent_on') ?? $ctx->today();
 
     $id = ulid();
-    $ctx->db->tx(static function () use ($ctx, $id, $title, $amount, $paidBy, $split, $spentOn): void {
+    $ctx->db->tx(static function () use ($ctx, $id, $title, $amount, $paidBy, $shares, $spentOn): void {
         $now = now_iso();
         $ctx->db->run(
             'INSERT INTO expenses (id, flat_id, title, amount_cents, paid_by, spent_on, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [$id, $ctx->flatId(), $title, $amount, $paidBy, $spentOn, $ctx->memberId(), $now, $now],
         );
-        insert_shares($ctx->db, $id, equal_split($amount, $split));
+        insert_shares($ctx->db, $id, $shares);
         audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'expense.create', 'expense', $id, ['title' => $title, 'amount_cents' => $amount]);
         touch($ctx->db, $ctx->flatId(), 'money');
     });
@@ -3076,16 +3123,20 @@ function update_expense(Ctx $ctx, array $params): Response
     $title = (string) body_name($body, 'title', 120, true);
     $amount = body_cents($body, 'amount_cents');
     $paidBy = body_payer($ctx, $body, 'paid_by', [as_string($expense['paid_by'])]);
-    $split = body_members($ctx, $body, 'split_between', $onRecord);
-    if ($split === null) {
-        throw invalid('split_between', 'split_between is required.');
+    $shares = body_shares($ctx, $body, 'shares', $amount, $onRecord);
+    if ($shares === null) {
+        $split = body_members($ctx, $body, 'split_between', $onRecord);
+        if ($split === null) {
+            throw invalid('split_between', 'split_between is required.');
+        }
+        $shares = equal_split($amount, $split);
     }
     $spentOn = body_date($body, 'spent_on');
     if ($spentOn === null) {
         throw invalid('spent_on', 'spent_on is required.');
     }
 
-    $ctx->db->tx(static function () use ($ctx, $expense, $id, $title, $amount, $paidBy, $split, $spentOn): void {
+    $ctx->db->tx(static function () use ($ctx, $expense, $id, $title, $amount, $paidBy, $shares, $spentOn): void {
         $changed = $ctx->db->run(
             'UPDATE expenses SET title = ?, amount_cents = ?, paid_by = ?, spent_on = ?, updated_at = ?, version = version + 1
              WHERE id = ? AND version = ? AND deleted_at IS NULL',
@@ -3095,7 +3146,7 @@ function update_expense(Ctx $ctx, array $params): Response
             throw conflict();
         }
         $ctx->db->run('DELETE FROM expense_shares WHERE expense_id = ?', [$id]);
-        insert_shares($ctx->db, $id, equal_split($amount, $split));
+        insert_shares($ctx->db, $id, $shares);
         audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'expense.update', 'expense', $id, [
             'title' => $title, 'amount_cents' => $amount, 'previous_amount_cents' => as_int($expense['amount_cents']),
         ]);

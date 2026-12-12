@@ -15,6 +15,9 @@ _CreateExpenseRequest _$CreateExpenseRequestFromJson(
   splitBetween: (json['split_between'] as List<dynamic>?)
       ?.map((e) => e as String)
       .toList(),
+  shares: (json['shares'] as List<dynamic>?)
+      ?.map((e) => ExpenseShare.fromJson(e as Map<String, dynamic>))
+      .toList(),
   spentOn: json['spent_on'] as String?,
 );
 
@@ -25,5 +28,6 @@ Map<String, dynamic> _$CreateExpenseRequestToJson(
   'amount_cents': instance.amountCents,
   'paid_by': instance.paidBy,
   'split_between': instance.splitBetween,
+  'shares': instance.shares?.map((e) => e.toJson()).toList(),
   'spent_on': instance.spentOn,
 };

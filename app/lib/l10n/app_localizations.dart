@@ -842,6 +842,36 @@ abstract class AppLocalizations {
   /// **'About {amount} each (whole cents)'**
   String expenseSplitAbout(String amount);
 
+  /// No description provided for @expenseSplitCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Split unequally'**
+  String get expenseSplitCustom;
+
+  /// No description provided for @expenseSplitEqual.
+  ///
+  /// In en, this message translates to:
+  /// **'Split equally'**
+  String get expenseSplitEqual;
+
+  /// No description provided for @expenseSplitTogether.
+  ///
+  /// In en, this message translates to:
+  /// **'Together {sum} of {total}'**
+  String expenseSplitTogether(String sum, String total);
+
+  /// No description provided for @expenseSplitMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} missing'**
+  String expenseSplitMissing(String amount);
+
+  /// No description provided for @expenseSplitOver.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} too much'**
+  String expenseSplitOver(String amount);
+
   /// No description provided for @expenseDate.
   ///
   /// In en, this message translates to:
@@ -1811,6 +1841,18 @@ abstract class AppLocalizations {
   /// **'0 to 100, two decimals at most'**
   String get splitPercentInvalid;
 
+  /// No description provided for @splitPercentLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{left} % missing'**
+  String splitPercentLeft(String left);
+
+  /// No description provided for @splitPercentOver.
+  ///
+  /// In en, this message translates to:
+  /// **'{over} % too much'**
+  String splitPercentOver(String over);
+
   /// No description provided for @splitPercentSum.
   ///
   /// In en, this message translates to:
@@ -1924,6 +1966,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'split equally'**
   String get fixedCostSplitEquallyTag;
+
+  /// No description provided for @fixedCostsMonthTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Per month'**
+  String get fixedCostsMonthTotal;
 
   /// No description provided for @fixedCostsCosts.
   ///

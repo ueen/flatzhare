@@ -12,7 +12,8 @@ import '../domain/cents.dart';
 import 'money_format.dart';
 
 /// Adds an expense, or edits [expense]: what, how much, who paid, who shares
-/// it (default: everyone who is home) and when.
+/// it (default: everyone who is home, or amounts set by hand) and when. An
+/// expense is deleted from here, not by swiping the list.
 Future<void> showExpenseSheet(BuildContext context, {Expense? expense}) =>
     showModalBottomSheet<void>(
       context: context,
@@ -40,6 +41,10 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
   final _amount = TextEditingController();
   late String _paidBy;
   late Set<String> _split;
+
+  /// Amounts set by hand per member (an unequal split); null while the
+  /// amount is split equally.
+  Map<String, TextEditingController>? _custom;
   late DateTime _day;
   bool _busy = false;
   bool _tried = false;
@@ -60,12 +65,29 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
     _day = DateTime.tryParse(e?.spentOn ?? '') ?? DateTime.now();
   }
 
+  /// Shares that differ by more than a cent were set by hand.
+  static bool _isUnequal(List<ExpenseShare> shares) {
+    if (shares.length < 2) return false;
+    final cents = shares.map((s) => s.shareCents);
+    return cents.reduce((a, b) => a > b ? a : b) -
+            cents.reduce((a, b) => a < b ? a : b) >
+        1;
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final e = widget.expense;
     if (e != null && _amount.text.isEmpty) {
       _amount.text = amountText(context, e.amountCents);
+      if (_isUnequal(e.shares)) {
+        _custom = {
+          for (final s in e.shares)
+            s.memberId: TextEditingController(
+              text: amountText(context, s.shareCents),
+            ),
+        };
+      }
     }
   }
 
@@ -73,13 +95,119 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
   void dispose() {
     _title.dispose();
     _amount.dispose();
+    for (final c in _custom?.values ?? const <TextEditingController>[]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
   int? get _cents => parseCents(_amount.text);
 
+  /// The hand-set amount of [id]; an empty field counts as zero.
+  int? _shareOf(String id) {
+    final text = _custom?[id]?.text.trim() ?? '';
+    return text.isEmpty ? 0 : parseCents(text);
+  }
+
+  /// The hand-set amounts together, or null if one of them isn't a number.
+  int? get _customSum {
+    var sum = 0;
+    for (final id in _split) {
+      final c = _shareOf(id);
+      if (c == null) return null;
+      sum += c;
+    }
+    return sum;
+  }
+
+  bool get _sharesValid =>
+      _custom == null || (_cents != null && _customSum == _cents);
+
   bool get _valid =>
-      _title.text.trim().isNotEmpty && _cents != null && _split.isNotEmpty;
+      _title.text.trim().isNotEmpty &&
+      _cents != null &&
+      _split.isNotEmpty &&
+      _sharesValid;
+
+  /// Splits by hand, starting from the equal split; or back to equal.
+  void _toggleCustom() {
+    setState(() {
+      final custom = _custom;
+      if (custom != null) {
+        // The fields still hold them until the next frame.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          for (final c in custom.values) {
+            c.dispose();
+          }
+        });
+        _custom = null;
+        return;
+      }
+      final ids = _split.toList();
+      final equal = equalSplit(_cents ?? 0, ids.length);
+      _custom = {
+        for (final (i, id) in ids.indexed)
+          id: TextEditingController(
+            text: _cents == null ? '' : amountText(context, equal[i]),
+          ),
+      };
+    });
+  }
+
+  void _toggleMember(String id, bool on) {
+    setState(() {
+      if (on) {
+        _split.add(id);
+        _custom?.putIfAbsent(id, TextEditingController.new);
+      } else {
+        _split.remove(id);
+      }
+    });
+  }
+
+  /// Long press: only this person. Again on the only one: everyone at home.
+  void _onlyMember(String id, List<Member> members) {
+    setState(() {
+      if (_split.length == 1 && _split.contains(id)) {
+        _split = {
+          for (final m in members)
+            if (m.status != MemberStatus.away) m.id,
+        };
+      } else {
+        _split = {id};
+      }
+      for (final m in _split) {
+        _custom?.putIfAbsent(m, TextEditingController.new);
+      }
+    });
+  }
+
+  Future<void> _delete(Expense e) async {
+    final l = AppLocalizations.of(context);
+    final ok = await confirm(
+      context,
+      title: l.expenseDeleteTitle(e.title),
+      body: l.expenseDeleteBody,
+      action: l.delete,
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(moneyRepositoryProvider).deleteExpense(e);
+      if (mounted) Navigator.pop(context);
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = error;
+        });
+      }
+    }
+  }
 
   Future<void> _pickDay() async {
     final today = DateUtils.dateOnly(DateTime.now());
@@ -101,7 +229,16 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
     });
     final repo = ref.read(moneyRepositoryProvider);
     final title = _title.text.trim();
-    final split = _split.toList()..sort();
+    final shares = _custom == null
+        ? null
+        : [
+            for (final id in _split)
+              if (_shareOf(id)! > 0)
+                ExpenseShare(memberId: id, shareCents: _shareOf(id)!),
+          ];
+    final split = shares == null
+        ? (_split.toList()..sort())
+        : ([for (final s in shares) s.memberId]..sort());
     try {
       final e = widget.expense;
       if (e == null) {
@@ -110,6 +247,7 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
           amountCents: _cents!,
           paidBy: _paidBy,
           splitBetween: split,
+          shares: shares,
           spentOn: ymd(_day),
         );
       } else {
@@ -119,6 +257,7 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
           amountCents: _cents!,
           paidBy: _paidBy,
           splitBetween: split,
+          shares: shares,
           spentOn: ymd(_day),
         );
       }
@@ -156,6 +295,12 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
     final shares = cents == null
         ? const <int>[]
         : equalSplit(cents, _split.length);
+    final custom = _custom;
+    final customSum = _customSum;
+    final away = {
+      for (final m in flat.members)
+        if (m.status == MemberStatus.away) m.id,
+    };
 
     String? amountError() {
       if (!_tried && _amount.text.isEmpty) return null;
@@ -221,9 +366,28 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
               ],
               onChanged: (v) => setState(() => _paidBy = v ?? _paidBy),
             ),
-            const SizedBox(height: 16),
-            Text(l.expenseSplitBetween, style: theme.textTheme.labelLarge),
             const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l.expenseSplitBetween,
+                    style: theme.textTheme.labelLarge,
+                  ),
+                ),
+                TextButton.icon(
+                  key: const ValueKey('split-custom'),
+                  onPressed: _toggleCustom,
+                  icon: Icon(
+                    custom == null ? Icons.tune : Icons.drag_handle_rounded,
+                    size: 18,
+                  ),
+                  label: Text(
+                    custom == null ? l.expenseSplitCustom : l.expenseSplitEqual,
+                  ),
+                ),
+              ],
+            ),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -231,30 +395,97 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
                 for (final MapEntry(:key, :value) in people.entries)
                   if (flat.members.any((m) => m.id == key) ||
                       _split.contains(key))
-                    FilterChip(
-                      label: Text(value),
-                      selected: _split.contains(key),
-                      onSelected: (on) => setState(
-                        () => on ? _split.add(key) : _split.remove(key),
+                    GestureDetector(
+                      key: ValueKey('split-chip-$key'),
+                      onLongPress: () => _onlyMember(key, flat.members),
+                      child: FilterChip(
+                        label: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(value),
+                            if (away.contains(key)) ...[
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.flight_takeoff,
+                                size: 16,
+                                semanticLabel: l.memberAway,
+                              ),
+                            ],
+                          ],
+                        ),
+                        selected: _split.contains(key),
+                        onSelected: (on) => _toggleMember(key, on),
                       ),
                     ),
               ],
             ),
             const SizedBox(height: 8),
-            Text(
-              _split.isEmpty
-                  ? l.expenseSplitNobody
-                  : shares.isEmpty
-                  ? l.expenseSplitCount(_split.length)
-                  : shares.first == shares.last
-                  ? l.expenseSplitEach(amountText(context, shares.first))
-                  : l.expenseSplitAbout(amountText(context, shares.first)),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: _split.isEmpty && _tried
-                    ? theme.colorScheme.error
-                    : theme.colorScheme.outline,
+            if (custom != null && _split.isNotEmpty) ...[
+              for (final MapEntry(:key, :value) in people.entries)
+                if (_split.contains(key))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(value)),
+                        SizedBox(
+                          width: 128,
+                          child: TextField(
+                            key: ValueKey('share-$key'),
+                            controller: custom[key],
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            inputFormatters: [amountInput],
+                            textAlign: TextAlign.end,
+                            onChanged: (_) => setState(() {}),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              hintText: amountText(context, 0),
+                              errorText: _shareOf(key) == null
+                                  ? l.amountInvalid
+                                  : null,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              Text(
+                key: const ValueKey('split-custom-sum'),
+                [
+                  l.expenseSplitTogether(
+                    amountText(context, customSum ?? 0),
+                    amountText(context, cents ?? 0),
+                  ),
+                  if (cents != null && customSum != null && customSum < cents)
+                    l.expenseSplitMissing(
+                      amountText(context, cents - customSum),
+                    ),
+                  if (cents != null && customSum != null && customSum > cents)
+                    l.expenseSplitOver(amountText(context, customSum - cents)),
+                ].join(', '),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: !_sharesValid && (_tried || (customSum ?? 0) > 0)
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.outline,
+                ),
               ),
-            ),
+            ] else
+              Text(
+                _split.isEmpty
+                    ? l.expenseSplitNobody
+                    : shares.isEmpty
+                    ? l.expenseSplitCount(_split.length)
+                    : shares.first == shares.last
+                    ? l.expenseSplitEach(amountText(context, shares.first))
+                    : l.expenseSplitAbout(amountText(context, shares.first)),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: _split.isEmpty && _tried
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.outline,
+                ),
+              ),
             const SizedBox(height: 8),
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -278,14 +509,34 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
               ),
             ],
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _busy ? null : _save,
-              child: _busy
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(l.save),
+            Row(
+              children: [
+                if (widget.expense case final e?) ...[
+                  OutlinedButton.icon(
+                    key: const ValueKey('expense-delete'),
+                    onPressed: _busy ? null : () => _delete(e),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: theme.colorScheme.error,
+                      // The theme stretches buttons to full width.
+                      minimumSize: const Size(0, 52),
+                    ),
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text(l.delete),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _busy ? null : _save,
+                    child: _busy
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(l.save),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

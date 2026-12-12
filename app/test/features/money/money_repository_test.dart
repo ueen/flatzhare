@@ -121,7 +121,7 @@ void main() {
     ).called(1);
   });
 
-  test('restore books the same expense again', () async {
+  test('restore books the same expense again, with its shares', () async {
     serverHas(moneyOverview());
     final e = expense('e', 'Pizza', 2400, paidBy: 'jonas');
     when(
@@ -131,11 +131,12 @@ void main() {
     await repo.restoreExpense(e);
     verify(
       () => money.createExpense(
-        body: const CreateExpenseRequest(
+        body: CreateExpenseRequest(
           title: 'Pizza',
           amountCents: 2400,
           paidBy: 'jonas',
-          splitBetween: ['me', 'jonas'],
+          splitBetween: const ['me', 'jonas'],
+          shares: e.shares,
           spentOn: '2026-11-27',
         ),
       ),

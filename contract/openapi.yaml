@@ -714,6 +714,7 @@ paths:
       description: |
         Split equally between `split_between` (default: everyone present). Leftover cents go to
         the first members by id, so the shares always add up to the amount.
+        Or set the `shares` by hand (an unequal split).
       requestBody:
         required: true
         content:
@@ -2164,6 +2165,15 @@ components:
           uniqueItems: true
           items:
             type: string
+        shares:
+          type: array
+          description: >-
+            Shares set by hand, instead of an equal split: distinct members, each 0 to
+            `amount_cents`, adding up to `amount_cents`. A zero share leaves that person out.
+            When given, `split_between` is ignored.
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ExpenseShare'
         spent_on:
           $ref: '#/components/schemas/Date'
           description: Default today.
@@ -2188,6 +2198,15 @@ components:
           uniqueItems: true
           items:
             type: string
+        shares:
+          type: array
+          description: >-
+            Shares set by hand, instead of an equal split: distinct members, each 0 to
+            `amount_cents`, adding up to `amount_cents`. A zero share leaves that person out.
+            When given, `split_between` is ignored.
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ExpenseShare'
         spent_on:
           $ref: '#/components/schemas/Date'
 

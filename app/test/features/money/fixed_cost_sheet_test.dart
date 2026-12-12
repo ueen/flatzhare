@@ -148,6 +148,49 @@ void main() {
     );
   });
 
+  testWidgets('by room size: a typed share replaces the room and stands out', (
+    tester,
+  ) async {
+    await openSplit(tester);
+    await tapIn(tester, find.widgetWithText(ChoiceChip, 'By room size'));
+    await tester.enterText(rowField('Room', 0), '20');
+    await tester.enterText(rowField('Room', 1), '10');
+    await tester.pumpAndSettle();
+
+    TextField field(String name, String id) =>
+        tester.widget<TextField>(find.byKey(ValueKey('split-$name-$id')));
+    bool decides(String name, String id) =>
+        field(name, id).decoration!.enabledBorder != null;
+
+    // The rooms decide, so the rooms stand out.
+    expect(decides('room', 'me'), isTrue);
+    expect(decides('areaPercent', 'me'), isFalse);
+
+    // A typed percent decides Anna's share instead: her room goes, and the
+    // percent field is the one that stands out.
+    await tester.enterText(
+      find.byKey(const ValueKey('split-areaPercent-me')),
+      '70',
+    );
+    await tester.pumpAndSettle();
+    expect(field('room', 'me').controller!.text, isEmpty);
+    expect(field('areaAmount', 'me').controller!.text, isEmpty);
+    expect(decides('areaPercent', 'me'), isTrue);
+    expect(decides('room', 'me'), isFalse);
+    // Jonas still goes by his room.
+    expect(field('room', 'jonas').controller!.text, '10');
+    expect(decides('room', 'jonas'), isTrue);
+
+    // Then an amount: the percent goes.
+    await tester.enterText(
+      find.byKey(const ValueKey('split-areaAmount-me')),
+      '900',
+    );
+    await tester.pumpAndSettle();
+    expect(field('areaPercent', 'me').controller!.text, isEmpty);
+    expect(decides('areaAmount', 'me'), isTrue);
+  });
+
   testWidgets('by room size: common space from the whole flat', (tester) async {
     await openSplit(tester);
     await tapIn(tester, find.widgetWithText(ChoiceChip, 'By room size'));
@@ -173,7 +216,7 @@ void main() {
     await tester.enterText(rowField('Share', 0), '60');
     await tester.enterText(rowField('Share', 1), '30');
     await tester.pumpAndSettle();
-    expect(find.text('Together: 90.00 %'), findsOneWidget);
+    expect(find.text('Together: 90.00 %, 10.00 % missing'), findsOneWidget);
 
     await tapIn(tester, find.widgetWithText(FilledButton, 'Save'));
     expect(find.text('The percentages must add up to 100.'), findsOneWidget);
@@ -279,7 +322,16 @@ void main() {
         ),
       ],
     );
-    expect(find.text('1,560.00 a month'), findsOneWidget);
+    // The month's total sits right under the costs.
+    final total = find.byKey(const ValueKey('fixed-costs-total'));
+    expect(
+      find.descendant(of: total, matching: find.text('Per month')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: total, matching: find.text('1,560.00')),
+      findsOneWidget,
+    );
     expect(find.textContaining('split equally'), findsOneWidget);
     expect(
       find.text('30.00 to Jonas\ngets 750.00 from the others'),

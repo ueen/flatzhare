@@ -43,6 +43,7 @@ class MoneyRepository {
     required int amountCents,
     required String paidBy,
     required List<String> splitBetween,
+    List<ExpenseShare>? shares,
     required Date spentOn,
   }) => _change(
     () => _api.money.createExpense(
@@ -51,17 +52,21 @@ class MoneyRepository {
         amountCents: amountCents,
         paidBy: paidBy,
         splitBetween: splitBetween,
+        shares: shares,
         spentOn: spentOn,
       ),
     ),
   );
 
+  /// [shares], when given, are set by hand (an unequal split) and win over
+  /// [splitBetween].
   Future<Expense> updateExpense(
     Expense before, {
     required String title,
     required int amountCents,
     required String paidBy,
     required List<String> splitBetween,
+    List<ExpenseShare>? shares,
     required Date spentOn,
   }) => _change(
     () => _api.money.updateExpense(
@@ -72,6 +77,7 @@ class MoneyRepository {
         amountCents: amountCents,
         paidBy: paidBy,
         splitBetween: splitBetween,
+        shares: shares,
         spentOn: spentOn,
       ),
     ),
@@ -90,6 +96,7 @@ class MoneyRepository {
     amountCents: e.amountCents,
     paidBy: e.paidBy,
     splitBetween: [for (final s in e.shares) s.memberId],
+    shares: e.shares,
     spentOn: e.spentOn,
   );
 

@@ -50,7 +50,8 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
     await _act(() => _repo.settle(t));
   }
 
-  /// Swiped away: gone from the list straight away, back if it fails.
+  /// Swiped away (a payment): gone from the list straight away, back if it
+  /// fails.
   void _delete(String id, Future<void> Function() delete) {
     setState(() => _dismissed.add(id));
     _act(() async {
@@ -61,17 +62,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
         rethrow;
       }
     });
-  }
-
-  Future<bool> _confirmDeleteExpense(Expense e) {
-    final l = AppLocalizations.of(context);
-    return confirm(
-      context,
-      title: l.expenseDeleteTitle(e.title),
-      body: l.expenseDeleteBody,
-      action: l.delete,
-      destructive: true,
-    );
   }
 
   Future<bool> _confirmDeleteSettlement(Settlement s, MoneyNames names) {
@@ -213,9 +203,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
               names: names,
               meId: flat.meId,
               onTap: () => showExpenseSheet(context, expense: expense),
-              confirmDelete: () => _confirmDeleteExpense(expense),
-              onDelete: () =>
-                  _delete(expense.id, () => _repo.deleteExpense(expense)),
             ),
             _PaymentRow(:final settlement) => _PaymentTile(
               key: ValueKey(settlement.id),
@@ -394,16 +381,12 @@ class _ExpenseTile extends StatelessWidget {
     required this.names,
     required this.meId,
     required this.onTap,
-    required this.confirmDelete,
-    required this.onDelete,
   });
 
   final Expense expense;
   final MoneyNames names;
   final String meId;
   final VoidCallback onTap;
-  final Future<bool> Function() confirmDelete;
-  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -419,36 +402,33 @@ class _ExpenseTile extends StatelessWidget {
       l.expensePaidByName(payer),
       dayText(context, e.spentOn),
     ].join(', ');
-    return _Swipe(
-      id: e.id,
-      confirmDelete: confirmDelete,
-      onDelete: onDelete,
-      child: ListTile(
-        onTap: onTap,
-        leading: Icon(
-          e.fixedCostId != null
-              ? Icons.event_repeat_outlined
-              : Icons.receipt_long,
-        ),
-        title: Text(e.title),
-        subtitle: Text(meta),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
+    // Deleted from the edit sheet, not by swiping: an expense is too easy to
+    // lose by accident while scrolling.
+    return ListTile(
+      onTap: onTap,
+      leading: Icon(
+        e.fixedCostId != null
+            ? Icons.event_repeat_outlined
+            : Icons.receipt_long,
+      ),
+      title: Text(e.title),
+      subtitle: Text(meta),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            amountText(context, e.amountCents),
+            style: theme.textTheme.bodyLarge,
+          ),
+          if (myShare != null)
             Text(
-              amountText(context, e.amountCents),
-              style: theme.textTheme.bodyLarge,
-            ),
-            if (myShare != null)
-              Text(
-                l.expenseYourShare(amountText(context, myShare)),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.outline,
-                ),
+              l.expenseYourShare(amountText(context, myShare)),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.outline,
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }

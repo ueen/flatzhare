@@ -115,12 +115,7 @@ class FixedCostsScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                 child: Text(l.fixedCostsIntro, style: muted),
               ),
-              header(
-                l.fixedCostsCosts,
-                costs.isEmpty
-                    ? null
-                    : l.fixedCostsPerMonth(amountText(context, together)),
-              ),
+              header(l.fixedCostsCosts),
               if (costs.isEmpty)
                 ListTile(
                   leading: const Icon(Icons.event_repeat_outlined),
@@ -165,6 +160,34 @@ class FixedCostsScreen extends ConsumerWidget {
                       ],
                     ),
                     onTap: () => showFixedCostSheet(context, cost: c),
+                  ),
+                ),
+              // The total sits under the amounts, as on a bill.
+              if (costs.isNotEmpty)
+                Padding(
+                  key: const ValueKey('fixed-costs-total'),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 24, 0),
+                  child: Column(
+                    children: [
+                      const Divider(height: 1),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              l.fixedCostsMonthTotal,
+                              style: theme.textTheme.titleSmall,
+                            ),
+                          ),
+                          Text(
+                            amountText(context, together),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               if (sortedTotals.any((t) => t.totalCents > 0)) ...[

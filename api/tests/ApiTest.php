@@ -1300,6 +1300,41 @@ final class ApiTest extends TestCase
         self::assertSame('Pizza night', $m['activity'][0]['title']);
     }
 
+    public function testExpenseWithSharesSetByHand(): void
+    {
+        [$anna, $a, $b, $c] = self::flatOfThree();
+        $token = $anna['token'];
+        $shares = [['member_id' => $a, 'share_cents' => 700], ['member_id' => $b, 'share_cents' => 300], ['member_id' => $c, 'share_cents' => 0]];
+        // split_between is ignored when shares are given; a zero share leaves that person out.
+        $e = self::addExpense($token, ['title' => 'Taxi', 'amount_cents' => 1000, 'paid_by' => $c, 'split_between' => [$c], 'shares' => $shares]);
+        $got = array_column($e['shares'], 'share_cents', 'member_id');
+        ksort($got);
+        $want = [$a => 700, $b => 300];
+        ksort($want);
+        self::assertSame($want, $got);
+        self::assertSame([$a => -700, $b => -300, $c => 1000], self::balances(self::money($token)));
+
+        $put = ['title' => 'Taxi', 'amount_cents' => 1200, 'paid_by' => $c, 'split_between' => [$a, $b], 'spent_on' => '2026-02-01',
+            'shares' => [['member_id' => $a, 'share_cents' => 200], ['member_id' => $c, 'share_cents' => 1000]]];
+        $res = self::call('PUT', '/v1/expenses/' . $e['id'], $put, $token, ['If-Match' => (string) $e['version']]);
+        self::assertMatches('Expense', $res, 200);
+        self::assertSame([$a => -200, $b => 0, $c => 200], self::balances(self::money($token)));
+
+        $ok = ['title' => 'Milk', 'amount_cents' => 1000, 'paid_by' => $a];
+        $bad = [
+            [],
+            [['member_id' => $a, 'share_cents' => 999]],
+            [['member_id' => $a, 'share_cents' => 1001], ['member_id' => $b, 'share_cents' => -1]],
+            [['member_id' => $a, 'share_cents' => 500], ['member_id' => $a, 'share_cents' => 500]],
+            [['member_id' => 'nobody', 'share_cents' => 1000]],
+            [['member_id' => $a]],
+            'all',
+        ];
+        foreach ($bad as $shares) {
+            self::assertError(self::call('POST', '/v1/expenses', $ok + ['shares' => $shares], $token), 422, 'validation_failed');
+        }
+    }
+
     public function testExpenseValidation(): void
     {
         [$anna, $a, $b] = self::flatOfThree();

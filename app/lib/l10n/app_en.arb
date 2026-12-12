@@ -242,6 +242,35 @@
       }
     }
   },
+  "expenseSplitCustom": "Split unequally",
+  "expenseSplitEqual": "Split equally",
+  "expenseSplitTogether": "Together {sum} of {total}",
+  "@expenseSplitTogether": {
+    "placeholders": {
+      "sum": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "expenseSplitMissing": "{amount} missing",
+  "@expenseSplitMissing": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "expenseSplitOver": "{amount} too much",
+  "@expenseSplitOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "expenseDate": "Date",
   "expenseBookedHint": "Booked automatically from a fixed cost. Changes here only affect this period.",
   "expensePaidByName": "paid by {name}",
@@ -794,6 +823,22 @@
   "splitRoomInvalid": "A size up to 999.9",
   "splitPercentLabel": "Share",
   "splitPercentInvalid": "0 to 100, two decimals at most",
+  "splitPercentLeft": "{left} % missing",
+  "@splitPercentLeft": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "splitPercentOver": "{over} % too much",
+  "@splitPercentOver": {
+    "placeholders": {
+      "over": {
+        "type": "String"
+      }
+    }
+  },
   "splitPercentSum": "Together: {total} %",
   "@splitPercentSum": {
     "placeholders": {
@@ -827,6 +872,7 @@
   "fixedCostSplitEqually": "Split equally",
   "fixedCostSplitEquallyHint": "For utilities or internet: everyone pays the same, whatever the flat's split says.",
   "fixedCostSplitEquallyTag": "split equally",
+  "fixedCostsMonthTotal": "Per month",
   "fixedCostsCosts": "Costs",
   "fixedCostsEachMonth": "Each month",
   "fixedCostsPerMonth": "{amount} a month",
