@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 part 'app_database.g.dart';
@@ -62,40 +63,39 @@ class AppDatabase extends _$AppDatabase {
     ),
   );
 
-  /// [load] now and again after every write to [tables].
-  ///
-  /// Listens to drift's table updates rather than watching a query: a query
-  /// stream drops a result equal to the last one, and on the web that hid
-  /// local changes until the next sync replaced the whole table.
-  Stream<T> watchTables<T>(
-    Iterable<ResultSetImplementation<dynamic, dynamic>> tables,
-    Future<T> Function() load,
-  ) {
-    StreamSubscription<void>? updates;
-    late final StreamController<void> ticks;
-    ticks = StreamController<void>(
-      onListen: () {
-        // Listen first, so a write during the first read is not missed.
-        updates = tableUpdates(
-          TableUpdateQuery.onAllTables(tables),
-        ).listen((_) => ticks.add(null));
-        ticks.add(null);
-      },
-      onCancel: () => updates?.cancel(),
-    );
-    return ticks.stream.asyncMap((_) => load());
-  }
-
   Future<void> setMeta(String key, String value) => into(
     cacheMeta,
   ).insertOnConflictUpdate(CacheMetaCompanion.insert(key: key, value: value));
 
+  Future<String?> readMeta(String key) async => (await (select(
+    cacheMeta,
+  )..where((m) => m.key.equals(key))).getSingleOrNull())?.value;
+
+  final _cleared = StreamController<void>.broadcast(sync: true);
+
+  /// Fires when [clearAll] starts, so values kept in memory are dropped too.
+  Stream<void> get cleared => _cleared.stream;
+
   /// Drops every cached row (after leaving the flat or before joining one).
-  Future<void> clearAll() => transaction(() async {
-    for (final table in allTables) {
-      await delete(table).go();
+  /// Never waits long: a broken cache must not block leaving or joining.
+  Future<void> clearAll() async {
+    _cleared.add(null);
+    try {
+      await transaction(() async {
+        for (final table in allTables) {
+          await delete(table).go();
+        }
+      }).timeout(const Duration(seconds: 5));
+    } on Object catch (e) {
+      debugPrint('Local cache not cleared: $e');
     }
-  });
+  }
+
+  @override
+  Future<void> close() async {
+    await _cleared.close();
+    await super.close();
+  }
 }
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {

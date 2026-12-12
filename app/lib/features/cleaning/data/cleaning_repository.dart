@@ -1,11 +1,13 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/api/api_providers.dart';
 import '../../../core/api/generated/export.dart';
 import '../../../core/db/app_database.dart';
+import '../../../core/db/cached_value.dart';
 
 /// Putzplan and Strichliste. The server owns the rules (due dates, rotation,
 /// rounds, tally periods), so the app caches the whole overview as one JSON
@@ -18,8 +20,24 @@ class CleaningRepository {
 
   static const _key = 'cleaning.overview';
 
-  /// The cached overview, updated on every change. `null` until the first fetch.
-  Stream<CleaningOverview?> watch() => _db.watchTables([_db.cacheMeta], _load);
+  /// The overview in memory, from the local cache at start and from the API
+  /// after that. `null` until one of them answered.
+  late final _overview = CachedValue<CleaningOverview>(
+    read: _load,
+    write: (o) => _db.setMeta(_key, jsonEncode(o.toJson())),
+    cleared: _db.cleared,
+  );
+
+  /// The overview, updated on every change.
+  Stream<CleaningOverview?> watch() => _overview.watch();
+
+  /// Whether nothing is shown yet, so a sync fetches it even if unchanged.
+  bool get isEmpty => _overview.value == null;
+
+  @visibleForTesting
+  Future<void> flush() => _overview.flush();
+
+  Future<void> dispose() => _overview.dispose();
 
   /// Changes running, and a counter that moves on every start and end of
   /// one. A background fetch that overlaps a change may be older than the
@@ -31,11 +49,8 @@ class CleaningRepository {
     final seen = _changes;
     final overview = await guardApi(() => _api.cleaning.getCleaning());
     if (_pending > 0 || seen != _changes) return;
-    await _store(overview);
+    _overview.set(overview);
   }
-
-  Future<void> _store(CleaningOverview overview) =>
-      _db.setMeta(_key, jsonEncode(overview.toJson()));
 
   /// Adds a plan, or saves [before] with the fields of [request].
   Future<CleaningPlan> savePlan(
@@ -146,20 +161,18 @@ class CleaningRepository {
   /// The change's own refetch: newer than any fetch that overlapped it.
   Future<void> _tryRefresh() async {
     try {
-      await _store(await guardApi(() => _api.cleaning.getCleaning()));
+      _overview.set(await guardApi(() => _api.cleaning.getCleaning()));
     } on ApiException {
       // Offline: the next sync catches up.
     }
   }
 
   Future<CleaningOverview?> _load() async {
-    final row = await (_db.select(
-      _db.cacheMeta,
-    )..where((m) => m.key.equals(_key))).getSingleOrNull();
-    if (row == null) return null;
+    final json = await _db.readMeta(_key);
+    if (json == null) return null;
     try {
       return CleaningOverview.fromJson(
-        jsonDecode(row.value) as Map<String, Object?>,
+        jsonDecode(json) as Map<String, Object?>,
       );
     } on Object {
       return null; // An older app version's cache: wait for the next fetch.
@@ -167,14 +180,16 @@ class CleaningRepository {
   }
 }
 
-final cleaningRepositoryProvider = Provider<CleaningRepository>(
-  (ref) => CleaningRepository(
+final cleaningRepositoryProvider = Provider<CleaningRepository>((ref) {
+  final repo = CleaningRepository(
     ref.watch(apiProvider),
     ref.watch(appDatabaseProvider),
-  ),
-);
+  );
+  ref.onDispose(repo.dispose);
+  return repo;
+});
 
-/// The Putzplan overview for the tab, from the local cache.
+/// The Putzplan overview for the tab.
 final cleaningOverviewProvider = StreamProvider<CleaningOverview?>(
   (ref) => ref.watch(cleaningRepositoryProvider).watch(),
 );

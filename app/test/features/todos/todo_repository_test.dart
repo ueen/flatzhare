@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flatzhare/core/api/api_exception.dart';
 import 'package:flatzhare/core/api/generated/export.dart';
@@ -339,5 +340,34 @@ void main() {
     await repo.refresh();
     await db.clearAll();
     expect(await repo.watch().first, isNull);
+  });
+
+  test('the next start shows the copy from the local cache', () async {
+    serverHas([todo('a', 'Milk'), todo('b', 'Bin')], days: 3);
+    await repo.refresh();
+    await repo.flush();
+
+    final api = _MockApi();
+    when(() => api.todos).thenReturn(_MockTodos());
+    final again = TodoRepository(api, db);
+    final list = (await again.watch().first)!;
+    expect([for (final t in list.items) t.id]..sort(), ['a', 'b']);
+    expect(list.doneRetentionDays, 3);
+    expect(again.isEmpty, isFalse);
+  });
+
+  test('a local cache that never answers still shows the API list', () async {
+    final stuck = AppDatabase(
+      DatabaseConnection.delayed(Completer<DatabaseConnection>().future),
+    );
+    final api = _MockApi();
+    when(() => api.todos).thenReturn(todos);
+    final repo = TodoRepository(api, stuck);
+    expect(repo.isEmpty, isTrue);
+    final shown = repo.watch().firstWhere((l) => l != null);
+    serverHas([todo('a', 'Milk')]);
+    await repo.refresh();
+    expect((await shown)!.items.single.id, 'a');
+    expect(repo.isEmpty, isFalse);
   });
 }
