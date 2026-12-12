@@ -1370,8 +1370,8 @@ abstract class AppLocalizations {
   /// No description provided for @cleaningIntervalInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Enter a number from 1 to 365.'**
-  String get cleaningIntervalInvalid;
+  /// **'Enter a number from 1 to {max}.'**
+  String cleaningIntervalInvalid(int max);
 
   /// No description provided for @cleaningSuggestBathroom.
   ///
@@ -2087,23 +2087,77 @@ abstract class AppLocalizations {
   /// **'{who} changed how fixed costs are split'**
   String historyFixedSplitUpdated(String who);
 
-  /// No description provided for @cleaningScheduleWeeksOn.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, =1{Every {day}} other{Every {n} weeks on {day}}}'**
-  String cleaningScheduleWeeksOn(int n, String day);
-
-  /// No description provided for @cleaningScheduleDaysFrom.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, =1{Every day from {day}} other{Every {n} days, starting on a {day}}}'**
-  String cleaningScheduleDaysFrom(int n, String day);
-
   /// No description provided for @cleaningScheduleAfterDone.
   ///
   /// In en, this message translates to:
-  /// **'{n, plural, =1{Due again the day after it\'s done} other{Due again {n} days after it\'s done}}'**
-  String cleaningScheduleAfterDone(int n);
+  /// **'Due again {span} after it\'s done'**
+  String cleaningScheduleAfterDone(String span);
+
+  /// No description provided for @cleaningScheduleWeekday.
+  ///
+  /// In en, this message translates to:
+  /// **'Every {day}'**
+  String cleaningScheduleWeekday(String day);
+
+  /// No description provided for @cleaningScheduleEveryOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{every} on {day}'**
+  String cleaningScheduleEveryOn(String every, String day);
+
+  /// No description provided for @cleaningScheduleEveryFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{every}, starting on a {day}'**
+  String cleaningScheduleEveryFrom(String every, String day);
+
+  /// No description provided for @cleaningEveryWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Every week} other{Every {n} weeks}}'**
+  String cleaningEveryWeeks(int n);
+
+  /// No description provided for @cleaningEveryMonths.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Every month} other{Every {n} months}}'**
+  String cleaningEveryMonths(int n);
+
+  /// No description provided for @cleaningSpanDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 day} other{{n} days}}'**
+  String cleaningSpanDays(int n);
+
+  /// No description provided for @cleaningSpanWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 week} other{{n} weeks}}'**
+  String cleaningSpanWeeks(int n);
+
+  /// No description provided for @cleaningSpanMonths.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 month} other{{n} months}}'**
+  String cleaningSpanMonths(int n);
+
+  /// No description provided for @cleaningIntervalWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'weeks'**
+  String get cleaningIntervalWeeks;
+
+  /// No description provided for @cleaningIntervalMonths.
+  ///
+  /// In en, this message translates to:
+  /// **'months'**
+  String get cleaningIntervalMonths;
+
+  /// No description provided for @cleaningIntervalUnitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to switch between days, weeks and months'**
+  String get cleaningIntervalUnitHint;
 
   /// No description provided for @cleaningWeekdayBox.
   ///

@@ -1902,6 +1902,42 @@ final class ApiTest extends TestCase
         self::assertSame([$a, $a, $a], array_column(self::cleaning($token)['plans'][0]['tasks'], 'assignee_id'));
     }
 
+    public function testAwaySetLateForgivesTheDaysAndMovesTheirTasks(): void
+    {
+        [$anna, $a, $b, $c] = self::flatOfThree();
+        $token = $anna['token'];
+        $plan = self::addPlan($token, ['name' => 'P', 'mode' => 'rotation', 'tasks' => [['name' => 'T', 'interval_days' => 7]]]);
+        $task = $plan['tasks'][0];
+        $pdo = self::pdo();
+        $find = $pdo->prepare('SELECT flat_id FROM cleaning_tasks WHERE id = ?');
+        $find->execute([$task['id']]);
+        $flatId = $find->fetchColumn();
+        // Ben's task has been overdue since he left 3 days ago.
+        $pdo->prepare('UPDATE cleaning_tasks SET assignee_id = ?, due_on = ? WHERE id = ?')
+            ->execute([$b, date('Y-m-d', strtotime('-2 days')), $task['id']]);
+        $insert = $pdo->prepare(
+            "INSERT INTO cleaning_completions (id, flat_id, plan_id, task_id, member_id, weight, present_ids, round, done_on, prev_state, created_by, created_at)
+             VALUES (?, ?, ?, ?, ?, 3, ?, 0, ?, '{}', NULL, '2026-01-01T00:00:00Z')",
+        );
+        $all = (string) json_encode([$a, $b, $c]);
+        // Anna cleaned 5 days ago (Ben home), Cleo 2 days ago (Ben already gone, but still counted).
+        foreach ([[$a, 5], [$c, 2]] as $i => [$who, $daysAgo]) {
+            $insert->execute([sprintf('01TESTLATEAWAY%012d', $i), $flatId, $plan['id'], $task['id'], $who, $all, date('Y-m-d', strtotime("-$daysAgo days"))]);
+        }
+
+        self::assertSame(200, self::call('PATCH', '/v1/members/' . $b, [
+            'status' => 'away', 'away_from' => date('Y-m-d', strtotime('-3 days')), 'away_until' => date('Y-m-d', strtotime('+4 days')),
+        ], $token)['status']);
+
+        // His overdue task went to someone at home.
+        self::assertContains(self::cleaning($token)['plans'][0]['tasks'][0]['assignee_id'], [$a, $c]);
+        // Before he left he owes his share of Anna's task (1); Cleo's after that is between her and Anna.
+        $shares = array_column(self::call('GET', '/v1/cleaning/history', null, $token)['body']['shares'], null, 'member_id');
+        self::assertEqualsWithDelta(1.0, $shares[$b]['fair_effort'], 0.01);
+        self::assertEqualsWithDelta(2.5, $shares[$a]['fair_effort'], 0.01);
+        self::assertEqualsWithDelta(2.5, $shares[$c]['fair_effort'], 0.01);
+    }
+
     public function testFairnessOnlyCountsTheLastFourWeeks(): void
     {
         [$anna, $a, $b, $c] = self::flatOfThree();

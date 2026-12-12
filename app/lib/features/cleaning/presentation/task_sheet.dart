@@ -109,8 +109,13 @@ class TaskSheet extends StatefulWidget {
 class _TaskSheetState extends State<TaskSheet> {
   late final TaskDraft _d = widget.draft.copy();
   late final _name = TextEditingController(text: _d.name);
+
+  /// The unit the interval is typed in; a tap on it switches.
+  late IntervalUnit _unit = _d.intervalDays == null
+      ? IntervalUnit.days
+      : IntervalUnit.of(_d.intervalDays!);
   late final _interval = TextEditingController(
-    text: _d.intervalDays == null ? '' : '${_d.intervalDays}',
+    text: _d.intervalDays == null ? '' : '${_d.intervalDays! ~/ _unit.size}',
   );
   bool _tried = false;
 
@@ -121,13 +126,19 @@ class _TaskSheetState extends State<TaskSheet> {
     super.dispose();
   }
 
-  /// The typed interval: null when empty, -1 when it isn't 1 … 365.
+  /// The most of [_unit] an interval can be: 365 days, 52 weeks, 12 months.
+  int get _maxCount => 365 ~/ _unit.size;
+
+  /// The typed interval in days: null when empty, -1 when it is out of range.
   int? get _days {
     final text = _interval.text.trim();
     if (text.isEmpty) return null;
     final n = int.tryParse(text);
-    return n != null && n >= 1 && n <= 365 ? n : -1;
+    return n != null && n >= 1 && n <= _maxCount ? n * _unit.size : -1;
   }
+
+  /// Days, weeks, months, days …: the typed number stays.
+  void _switchUnit() => setState(() => _unit = _unit.next);
 
   String? _nameError(AppLocalizations l) =>
       _tried && !widget.allTasks && _name.text.trim().isEmpty
@@ -135,7 +146,7 @@ class _TaskSheetState extends State<TaskSheet> {
       : null;
 
   String? _intervalError(AppLocalizations l) =>
-      _days == -1 ? l.cleaningIntervalInvalid : null;
+      _days == -1 ? l.cleaningIntervalInvalid(_maxCount) : null;
 
   bool get _noSchedule => _d.weekday == null && _days == null;
 
@@ -160,7 +171,9 @@ class _TaskSheetState extends State<TaskSheet> {
     final days = _days;
     final weekday = _d.weekday;
     if (weekday == null) {
-      return days == null || days < 0 ? '' : l.cleaningScheduleAfterDone(days);
+      return days == null || days < 0
+          ? ''
+          : l.cleaningScheduleAfterDone(spanText(l, days));
     }
     return scheduleText(
       context,
@@ -213,7 +226,21 @@ class _TaskSheetState extends State<TaskSheet> {
         decoration: InputDecoration(
           isDense: true,
           prefixText: '${l.cleaningIntervalLabel} ',
-          suffixText: l.cleaningIntervalSuffix,
+          suffixIcon: Tooltip(
+            message: l.cleaningIntervalUnitHint,
+            child: TextButton.icon(
+              key: const ValueKey('interval-unit'),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                visualDensity: VisualDensity.compact,
+              ),
+              onPressed: _switchUnit,
+              iconAlignment: IconAlignment.end,
+              icon: const Icon(Icons.unfold_more, size: 18),
+              label: Text(_unit.label(l)),
+            ),
+          ),
           // Not a number: an empty box must never look filled in.
           hintText: 'X',
           errorText: _intervalError(l),

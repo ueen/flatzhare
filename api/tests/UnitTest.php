@@ -564,6 +564,38 @@ final class UnitTest extends TestCase
         self::assertSame(['A' => 2, 'B' => 2, 'C' => 2], $windows);
     }
 
+    /**
+     * Three weekly tasks next to three rare ones (every 30, 60 and 90 days), 4 people, half a
+     * year: the rare tasks don't upset the balance, every 4 weeks stays within about a task of
+     * an equal share, and over the half year everyone does the same effort within 2 tasks.
+     */
+    public function testWeeklyAndMonthlyTasksMixFairly(): void
+    {
+        $plan = [
+            ['bath', 3, 6, null], ['kitchen', 3, null, 7], ['vacuum', 3, 3, null],
+            ['windows', 3, null, 30], ['fridge', 3, null, 60], ['cellar', 3, null, 90],
+        ];
+        $people = ['A', 'B', 'C', 'D'];
+        $log = self::simulate($people, $plan, 182);
+
+        $doneBy = array_fill_keys($people, 0);
+        $rare = [];
+        foreach ($log as $c) {
+            $doneBy[$c['member_id']] += $c['weight'];
+            if (in_array($c['task'], ['windows', 'fridge', 'cellar'], true)) {
+                $rare[$c['member_id']] = ($rare[$c['member_id']] ?? 0) + 1;
+            }
+        }
+        for ($from = 0; $from + 28 <= 182; $from += 28) {
+            foreach (self::balanceBetween($log, $from, $from + 28) as $m => $balance) {
+                self::assertLessThanOrEqual(4.5, abs($balance), "$m is off by $balance in the 4 weeks from day $from");
+            }
+        }
+        self::assertLessThanOrEqual(6, max($doneBy) - min($doneBy));
+        // The rare tasks don't all land on the same person.
+        self::assertCount(4, $rare);
+    }
+
     public function testTodoSortTimeBumpsWeekly(): void
     {
         $created = '2026-11-01T12:00:00Z';

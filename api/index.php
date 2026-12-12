@@ -1889,6 +1889,9 @@ function update_member(Ctx $ctx, array $params): Response
         if ($changed === 0) {
             throw conflict();
         }
+        if ($status === 'away') {
+            forgive_away_days($ctx, $targetId, $awayFrom ?? $ctx->today(), $awayUntil);
+        }
         audit($ctx->db, $ctx->flatId(), $ctx->memberId(), 'member.update', 'member', $targetId, [
             'name' => $name, 'status' => $status, 'away_from' => $awayFrom, 'away_until' => $awayUntil,
         ]);
@@ -1899,6 +1902,35 @@ function update_member(Ctx $ctx, array $params): Response
     $row = $ctx->db->one(MEMBER_SELECT . ' WHERE m.id = ?', [$targetId]) ?? $target;
 
     return new Response(200, member_json($row));
+}
+
+/**
+ * Away set late ("I left on Monday", entered on Thursday): tasks the others did since then still
+ * counted the member as home and gave them a share. Takes them out of those completions (not of
+ * the ones they did themselves: then they were home), so the days away cost nothing either way.
+ */
+function forgive_away_days(Ctx $ctx, string $memberId, string $from, ?string $until): void
+{
+    $today = $ctx->today();
+    $to = $until === null ? $today : min($until, $today);
+    if ($from > $to) {
+        return;
+    }
+    $rows = $ctx->db->all(
+        'SELECT id, present_ids FROM cleaning_completions
+         WHERE flat_id = ? AND member_id <> ? AND undone_at IS NULL AND done_on >= ? AND done_on <= ?',
+        [$ctx->flatId(), $memberId, max($from, add_days($today, -366)), $to],
+    );
+    foreach ($rows as $r) {
+        $ids = decode_ids($r['present_ids']) ?? [];
+        if (!in_array($memberId, $ids, true)) {
+            continue;
+        }
+        $ctx->db->run('UPDATE cleaning_completions SET present_ids = ? WHERE id = ?', [
+            json_encode(array_values(array_diff($ids, [$memberId])), JSON_THROW_ON_ERROR),
+            as_string($r['id']),
+        ]);
+    }
 }
 
 /** @param array<string, string> $params */

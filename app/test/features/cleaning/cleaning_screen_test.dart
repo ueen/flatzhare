@@ -195,6 +195,94 @@ void main() {
       expect([for (final t in body.tasks) t.nextDue], everyElement(null));
     });
 
+    testWidgets('"When, for all" leaves the unticked tasks alone', (
+      tester,
+    ) async {
+      when(
+        () => cleaningRepo.savePlan(any(), any()),
+      ).thenAnswer((_) async => cleaningPlan('p', 'Cleaning plan', const []));
+      Finder tick(String task) => find.descendant(
+        of: find.widgetWithText(ListTile, task),
+        matching: find.byType(Checkbox),
+      );
+
+      await openCleaning(tester);
+      await tester.tap(find.text('Set up plan'));
+      await tester.pumpAndSettle();
+      await tester.tap(tick('Mop the floors'));
+      await tester.pumpAndSettle();
+      final all = find.text('When, for all');
+      await tester.ensureVisible(all);
+      await tester.tap(all);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mon'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.pumpAndSettle();
+      // Ticked again afterwards: it kept its own schedule.
+      await tester.ensureVisible(tick('Mop the floors'));
+      await tester.tap(tick('Mop the floors'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final body =
+          verify(
+                () => cleaningRepo.savePlan(any(), captureAny()),
+              ).captured.single
+              as CleaningPlanRequest;
+      final floors = body.tasks.singleWhere((t) => t.name == 'Mop the floors');
+      expect(floors.weekday, isNull);
+      expect(floors.intervalDays, 14);
+      expect([
+        for (final t in body.tasks)
+          if (t != floors) t.weekday,
+      ], everyElement(1));
+    });
+
+    testWidgets('a tap on the unit switches days, weeks and months', (
+      tester,
+    ) async {
+      when(
+        () => cleaningRepo.savePlan(any(), any()),
+      ).thenAnswer((_) async => cleaningPlan('p', 'Cleaning plan', const []));
+
+      await openCleaning(tester);
+      await tester.tap(find.text('Set up plan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clean the bathroom'));
+      await tester.pumpAndSettle();
+
+      final unit = find.byKey(const ValueKey('interval-unit'));
+      // Weekly reads in weeks; the typed number stays when switching.
+      expect(
+        find.descendant(of: unit, matching: find.text('weeks')),
+        findsOneWidget,
+      );
+      await tester.tap(unit);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: unit, matching: find.text('months')),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.ancestor(of: unit, matching: find.byType(TextField)),
+        '2',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Every 2 months'), findsOneWidget);
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final body =
+          verify(
+                () => cleaningRepo.savePlan(any(), captureAny()),
+              ).captured.single
+              as CleaningPlanRequest;
+      expect(body.tasks.first.intervalDays, 60);
+    });
+
     testWidgets('first setup offers ticked suggestions and saves them', (
       tester,
     ) async {
@@ -276,10 +364,10 @@ void main() {
       expect(find.text('Weekly'), findsOneWidget);
       expect(rich('Jonas, overdue by 2 days'), findsOneWidget);
       expect(rich('You, due Mon'), findsNothing);
-      // In the plan's order, not sorted by due date.
+      // The overdue one first, though it comes second in the plan.
       expect(
-        tester.getTopLeft(find.text('Clean the kitchen')).dy,
-        lessThan(tester.getTopLeft(find.text('Clean the bathroom')).dy),
+        tester.getTopLeft(find.text('Clean the bathroom')).dy,
+        lessThan(tester.getTopLeft(find.text('Clean the kitchen')).dy),
       );
       // No effort or scores outside the editor.
       expect(find.textContaining('Effort'), findsNothing);

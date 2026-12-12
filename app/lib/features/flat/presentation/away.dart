@@ -91,8 +91,10 @@ Future<Future<void> Function()?> askAway(
 }
 
 /// A month calendar for the days away. Leaving is today unless changed, so
-/// usually one tap (the day back) is all it takes. Pops `(from, until)`, with
-/// `from` null for today.
+/// usually one tap (the day back) is all it takes. Leaving can be up to four
+/// weeks back, for whoever forgot to say so: the server then moves their open
+/// tasks and drops them from the fairness share of the days already away.
+/// Pops `(from, until)`, with `from` null for today.
 class AwayCalendar extends StatefulWidget {
   const AwayCalendar({super.key, this.today});
 
@@ -117,8 +119,12 @@ class _AwayCalendarState extends State<AwayCalendar> {
 
   DateTime get _last => DateTime(_today.year + 2, _today.month, _today.day);
 
+  /// The earliest day leaving can be: the fairness window (4 weeks) back.
+  DateTime get _first => DateTime(_today.year, _today.month, _today.day - 27);
+
   void _tap(DateTime day) => setState(() {
-    if (_settingFrom || day.isBefore(_from)) {
+    // A day before today can only be the day leaving; back is today or later.
+    if (_settingFrom || day.isBefore(_from) || day.isBefore(_today)) {
       _from = day;
       if (_until != null && _until!.isBefore(day)) _until = null;
       _settingFrom = false;
@@ -139,7 +145,7 @@ class _AwayCalendarState extends State<AwayCalendar> {
       Localizations.localeOf(context).toLanguageTag(),
     );
     final until = _until;
-    final canBack = _month.isAfter(DateTime(_today.year, _today.month));
+    final canBack = _month.isAfter(DateTime(_first.year, _first.month));
     final canNext = DateTime(_month.year, _month.month + 1).isBefore(_last);
 
     return AlertDialog(
@@ -197,7 +203,8 @@ class _AwayCalendarState extends State<AwayCalendar> {
             ),
             _MonthGrid(
               month: _month,
-              first: _today,
+              first: _first,
+              today: _today,
               last: _last,
               from: _from,
               until: until,
@@ -286,6 +293,7 @@ class _MonthGrid extends StatelessWidget {
   const _MonthGrid({
     required this.month,
     required this.first,
+    required this.today,
     required this.last,
     required this.from,
     required this.until,
@@ -294,6 +302,7 @@ class _MonthGrid extends StatelessWidget {
 
   final DateTime month;
   final DateTime first;
+  final DateTime today;
   final DateTime last;
   final DateTime from;
   final DateTime? until;
@@ -394,7 +403,7 @@ class _MonthGrid extends StatelessWidget {
                           : enabled
                           ? null
                           : scheme.outline.withValues(alpha: 0.5),
-                      fontWeight: day == first ? FontWeight.w700 : null,
+                      fontWeight: day == today ? FontWeight.w700 : null,
                     ),
                   ),
                 ),

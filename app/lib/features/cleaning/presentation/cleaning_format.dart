@@ -53,15 +53,70 @@ String pastDayText(BuildContext context, String today, String ymd) {
 String weekdayLong(BuildContext context, int isoDay) =>
     DateFormat.EEEE(_locale(context)).format(DateTime.utc(2024, 1, isoDay));
 
-/// "Every 7 days", "Every Monday", "Every 2 weeks on Monday" or
-/// "Every 3 days from Monday".
+/// The units an interval can be typed in. A month counts as 30 days.
+enum IntervalUnit {
+  days(1),
+  weeks(7),
+  months(30);
+
+  const IntervalUnit(this.size);
+
+  /// Days in one unit.
+  final int size;
+
+  /// The next unit, for the tap on the unit: days, weeks, months, days …
+  IntervalUnit get next => values[(index + 1) % values.length];
+
+  /// The unit [intervalDays] reads best in: months for multiples of 30,
+  /// weeks for multiples of 7, else days.
+  static IntervalUnit of(int intervalDays) => intervalDays % 30 == 0
+      ? months
+      : intervalDays % 7 == 0
+      ? weeks
+      : days;
+
+  /// "days", "weeks", "months" after a typed count.
+  String label(AppLocalizations l) => switch (this) {
+    days => l.cleaningIntervalSuffix,
+    weeks => l.cleaningIntervalWeeks,
+    months => l.cleaningIntervalMonths,
+  };
+}
+
+/// "Every 3 days", "Every 2 weeks", "Every month".
+String everyText(AppLocalizations l, int intervalDays) {
+  final unit = IntervalUnit.of(intervalDays);
+  final n = intervalDays ~/ unit.size;
+  return switch (unit) {
+    IntervalUnit.days => l.cleaningScheduleInterval(n),
+    IntervalUnit.weeks => l.cleaningEveryWeeks(n),
+    IntervalUnit.months => l.cleaningEveryMonths(n),
+  };
+}
+
+/// "3 days", "2 weeks", "1 month".
+String spanText(AppLocalizations l, int intervalDays) {
+  final unit = IntervalUnit.of(intervalDays);
+  final n = intervalDays ~/ unit.size;
+  return switch (unit) {
+    IntervalUnit.days => l.cleaningSpanDays(n),
+    IntervalUnit.weeks => l.cleaningSpanWeeks(n),
+    IntervalUnit.months => l.cleaningSpanMonths(n),
+  };
+}
+
+/// "Every 7 days", "Every Monday", "Every week on Monday", "Every 2 weeks on
+/// Monday" or "Every 3 days, starting on a Monday": with both set, both show.
 String scheduleText(BuildContext context, {int? weekday, int? intervalDays}) {
   final l = AppLocalizations.of(context);
-  if (weekday == null) return l.cleaningScheduleInterval(intervalDays ?? 7);
+  if (weekday == null) return everyText(l, intervalDays ?? 7);
   final day = weekdayLong(context, weekday);
-  final n = intervalDays ?? 7;
-  if (n % 7 == 0) return l.cleaningScheduleWeeksOn(n ~/ 7, day);
-  return l.cleaningScheduleDaysFrom(n, day);
+  if (intervalDays == null) return l.cleaningScheduleWeekday(day);
+  final every = everyText(l, intervalDays);
+  // A whole number of weeks stays on that weekday; anything else moves on.
+  return intervalDays % 7 == 0
+      ? l.cleaningScheduleEveryOn(every, day)
+      : l.cleaningScheduleEveryFrom(every, day);
 }
 
 String modeText(AppLocalizations l, CleaningMode mode) =>
@@ -137,4 +192,39 @@ class TaskTitle extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A plan's tasks in the order to show them: the soonest due first, then
+/// mine, then the others' grouped by name, then the plan's own order.
+///
+/// A task done today sorts as due today and by who did it, not by its next
+/// date and new assignee: ticking it leaves it where it was until tomorrow.
+List<CleaningTask> sortedTasks(
+  List<CleaningTask> tasks, {
+  required String today,
+  required CleaningNames names,
+}) {
+  bool doneToday(CleaningTask t) => t.lastDoneOn == today;
+  String due(CleaningTask t) => doneToday(t) ? today : t.dueOn;
+  String? owner(CleaningTask t) => doneToday(t) ? t.lastDoneBy : t.assigneeId;
+  int who(CleaningTask t) => switch (owner(t)) {
+    final id? when id == names.meId => 0,
+    null => 2,
+    _ => 1,
+  };
+  final order = {for (final (i, t) in tasks.indexed) t.id: i};
+  return [...tasks]..sort((a, b) {
+    var c = due(a).compareTo(due(b));
+    if (c != 0) return c;
+    c = who(a).compareTo(who(b));
+    if (c != 0) return c;
+    if (who(a) == 1) {
+      final (x, y) = (owner(a)!, owner(b)!);
+      c = names.of(x).toLowerCase().compareTo(names.of(y).toLowerCase());
+      if (c != 0) return c;
+      c = x.compareTo(y);
+      if (c != 0) return c;
+    }
+    return order[a.id]!.compareTo(order[b.id]!);
+  });
 }

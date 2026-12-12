@@ -789,7 +789,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cleaningIntervalSuffix => 'days';
 
   @override
-  String get cleaningIntervalInvalid => 'Enter a number from 1 to 365.';
+  String cleaningIntervalInvalid(int max) {
+    return 'Enter a number from 1 to $max.';
+  }
 
   @override
   String get cleaningSuggestBathroom => 'Clean the bathroom';
@@ -1241,37 +1243,89 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String cleaningScheduleWeeksOn(int n, String day) {
+  String cleaningScheduleAfterDone(String span) {
+    return 'Due again $span after it\'s done';
+  }
+
+  @override
+  String cleaningScheduleWeekday(String day) {
+    return 'Every $day';
+  }
+
+  @override
+  String cleaningScheduleEveryOn(String every, String day) {
+    return '$every on $day';
+  }
+
+  @override
+  String cleaningScheduleEveryFrom(String every, String day) {
+    return '$every, starting on a $day';
+  }
+
+  @override
+  String cleaningEveryWeeks(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: 'Every $n weeks on $day',
-      one: 'Every $day',
+      other: 'Every $n weeks',
+      one: 'Every week',
     );
     return '$_temp0';
   }
 
   @override
-  String cleaningScheduleDaysFrom(int n, String day) {
+  String cleaningEveryMonths(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: 'Every $n days, starting on a $day',
-      one: 'Every day from $day',
+      other: 'Every $n months',
+      one: 'Every month',
     );
     return '$_temp0';
   }
 
   @override
-  String cleaningScheduleAfterDone(int n) {
+  String cleaningSpanDays(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: 'Due again $n days after it\'s done',
-      one: 'Due again the day after it\'s done',
+      other: '$n days',
+      one: '1 day',
     );
     return '$_temp0';
   }
+
+  @override
+  String cleaningSpanWeeks(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n weeks',
+      one: '1 week',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cleaningSpanMonths(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n months',
+      one: '1 month',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cleaningIntervalWeeks => 'weeks';
+
+  @override
+  String get cleaningIntervalMonths => 'months';
+
+  @override
+  String get cleaningIntervalUnitHint =>
+      'Tap to switch between days, weeks and months';
 
   @override
   String get cleaningWeekdayBox => 'On a weekday';

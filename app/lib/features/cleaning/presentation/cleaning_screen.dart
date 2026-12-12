@@ -380,8 +380,8 @@ class _PlanCard extends StatelessWidget {
     final theme = Theme.of(context);
     final pool = plan.mode == CleaningMode.pool;
     final doneCount = plan.tasks.where((t) => t.state == TaskState.done).length;
-    // In the plan's own order: ticking a task never moves it.
-    final tasks = plan.tasks;
+    // Soonest first, then mine together, so nothing of mine gets overlooked.
+    final tasks = sortedTasks(plan.tasks, today: today, names: names);
 
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),

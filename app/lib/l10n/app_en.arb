@@ -618,7 +618,14 @@
   "cleaningScheduleLabel": "When",
   "cleaningIntervalLabel": "Every",
   "cleaningIntervalSuffix": "days",
-  "cleaningIntervalInvalid": "Enter a number from 1 to 365.",
+  "cleaningIntervalInvalid": "Enter a number from 1 to {max}.",
+  "@cleaningIntervalInvalid": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "cleaningSuggestBathroom": "Clean the bathroom",
   "cleaningSuggestKitchen": "Clean the kitchen",
   "cleaningSuggestTrash": "Take out the trash",
@@ -985,36 +992,87 @@
       }
     }
   },
-  "cleaningScheduleWeeksOn": "{n, plural, =1{Every {day}} other{Every {n} weeks on {day}}}",
-  "@cleaningScheduleWeeksOn": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "day": {
-        "type": "String"
-      }
-    }
-  },
-  "cleaningScheduleDaysFrom": "{n, plural, =1{Every day from {day}} other{Every {n} days, starting on a {day}}}",
-  "@cleaningScheduleDaysFrom": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "day": {
-        "type": "String"
-      }
-    }
-  },
-  "cleaningScheduleAfterDone": "{n, plural, =1{Due again the day after it's done} other{Due again {n} days after it's done}}",
+  "cleaningScheduleAfterDone": "Due again {span} after it's done",
   "@cleaningScheduleAfterDone": {
     "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "cleaningScheduleWeekday": "Every {day}",
+  "@cleaningScheduleWeekday": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "cleaningScheduleEveryOn": "{every} on {day}",
+  "@cleaningScheduleEveryOn": {
+    "placeholders": {
+      "every": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "cleaningScheduleEveryFrom": "{every}, starting on a {day}",
+  "@cleaningScheduleEveryFrom": {
+    "placeholders": {
+      "every": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "cleaningEveryWeeks": "{n, plural, =1{Every week} other{Every {n} weeks}}",
+  "@cleaningEveryWeeks": {
+    "placeholders": {
       "n": {
         "type": "int"
       }
     }
   },
+  "cleaningEveryMonths": "{n, plural, =1{Every month} other{Every {n} months}}",
+  "@cleaningEveryMonths": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cleaningSpanDays": "{n, plural, =1{1 day} other{{n} days}}",
+  "@cleaningSpanDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cleaningSpanWeeks": "{n, plural, =1{1 week} other{{n} weeks}}",
+  "@cleaningSpanWeeks": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cleaningSpanMonths": "{n, plural, =1{1 month} other{{n} months}}",
+  "@cleaningSpanMonths": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cleaningIntervalWeeks": "weeks",
+  "cleaningIntervalMonths": "months",
+  "cleaningIntervalUnitHint": "Tap to switch between days, weeks and months",
   "cleaningWeekdayBox": "On a weekday",
   "cleaningIntervalBox": "Interval",
   "cleaningScheduleMissing": "Pick a weekday, an interval, or both.",
