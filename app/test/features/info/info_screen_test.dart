@@ -198,7 +198,7 @@ void main() {
 
       await tester.tap(find.text('Get the flat info from flatmates'));
       await tester.pumpAndSettle();
-      expect(find.text('Get the flat info'), findsOneWidget);
+      expect(find.text('Enter the address'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'Bahnhofstr. 12');
       await tester.tap(find.text('Send'));
       await tester.pumpAndSettle();
@@ -291,7 +291,14 @@ void main() {
     ) async {
       final vault = FakeVaultController(
         const VaultView(
-          offers: [VaultOffer(id: 'e1', memberId: 'jonas', entries: 3)],
+          offers: [
+            VaultOffer(
+              id: 'e1',
+              memberId: 'jonas',
+              entries: 3,
+              fingerprint: 'J0NA-5KEY',
+            ),
+          ],
         ),
       );
       await openInfo(tester, vault: () => vault);
@@ -299,6 +306,15 @@ void main() {
       expect(find.text('Jonas sent you the flat info'), findsOneWidget);
       expect(find.text('3 entries'), findsOneWidget);
       expect(find.textContaining('Is Jonas one of your flatmates?'), findsOne);
+      // Their device code, to compare with their Flat info tab.
+      expect(find.textContaining('Device code: J0NA-5KEY'), findsOne);
+      // Both answers are the same size, side by side.
+      final no = tester.getRect(
+        find.widgetWithText(OutlinedButton, 'Not my flatmate'),
+      );
+      final yes = tester.getRect(find.widgetWithText(FilledButton, 'Take it'));
+      expect(no.size, yes.size);
+      expect(no.top, yes.top);
 
       await tester.tap(find.text('Not my flatmate'));
       await tester.pumpAndSettle();
@@ -317,6 +333,8 @@ void main() {
         VaultView(
           trusted: true,
           linked: true,
+          syncedWith: ['jonas'],
+          myFingerprint: 'ANNA-PH0N',
           // Its own update check, answered by a flatmate's device.
           mine: VaultRequest(
             id: 'r1',
@@ -334,10 +352,16 @@ void main() {
       );
       await openInfo(tester, vault: () => vault);
 
+      expect(find.text('Synced with Jonas'), findsOne);
       expect(
-        find.text("Syncs with your flatmates' devices on its own."),
+        find.text('Only on devices. Your device code: ANNA-PH0N'),
         findsOne,
       );
+
+      // The info button explains a bit more.
+      await tester.tap(find.byTooltip('About flat info'));
+      await tester.pumpAndSettle();
+      expect(find.text('How flat info stays private'), findsOne);
       expect(find.textContaining('Waiting'), findsNothing);
       expect(find.text('Get the flat info from flatmates'), findsNothing);
     });
@@ -352,13 +376,10 @@ void main() {
       final vault = FakeVaultController();
       await openInfo(tester, vault: () => vault);
 
-      expect(
-        find.text("Your flatmates' notes are not on this device yet."),
-        findsOne,
-      );
+      expect(find.text('Not synced'), findsOne);
       await tester.tap(find.text('Get the flat info from flatmates'));
       await tester.pumpAndSettle();
-      expect(find.text('Get the flat info'), findsOneWidget);
+      expect(find.text('Enter the address'), findsOneWidget);
     });
 
     testWidgets('a new invitation code from a flatmate can be typed in', (

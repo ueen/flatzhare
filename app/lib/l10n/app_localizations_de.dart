@@ -1441,10 +1441,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get infoImportNothing => 'Nichts Neues in dieser Datei.';
 
   @override
-  String get infoPrivacy =>
-      'Nur auf euren Geräten, verschlüsselt. Nie auf dem Server gespeichert.';
-
-  @override
   String get infoPrivacyWeb =>
       'Im Browser ist dieser Schutz schwächer als in der App.';
 
@@ -1452,7 +1448,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get vaultAskButton => 'WG-Infos von Mitbewohnenden holen';
 
   @override
-  String get vaultAskTitle => 'WG-Infos holen';
+  String get vaultAskTitle => 'Adresse eingeben';
 
   @override
   String get vaultAskBody =>
@@ -1870,18 +1866,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get infoSyncOn =>
-      'Gleicht sich von selbst mit den Geräten deiner Mitbewohnenden ab.';
-
-  @override
-  String get infoSyncNotHere =>
-      'Die Notizen deiner Mitbewohnenden sind noch nicht auf diesem Gerät.';
-
-  @override
-  String get infoSyncLater =>
-      'Mitbewohnende bekommen sie auf ihr Gerät, wenn sie in diesem Tab danach fragen.';
-
-  @override
   String get vaultRequestCheck =>
       'Ist das eure Adresse? Sende nur, wenn du weisst, dass es die Person ist.';
 
@@ -2041,4 +2025,44 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get vaultOfferRefuse => 'Nicht aus meiner WG';
+
+  @override
+  String vaultOfferDevice(String fingerprint) {
+    return 'Gerätecode: $fingerprint. Er sollte zum Code im Tab WG-Infos auf dem anderen Gerät passen.';
+  }
+
+  @override
+  String infoSyncedWith(String names) {
+    return 'Synchronisiert mit $names';
+  }
+
+  @override
+  String get infoNotSynced => 'Nicht synchronisiert';
+
+  @override
+  String infoDeviceCode(String code) {
+    return 'Nur auf Geräten. Dein Gerätecode: $code';
+  }
+
+  @override
+  String get infoAboutTooltip => 'Über die WG-Infos';
+
+  @override
+  String get infoAboutTitle => 'So bleiben die WG-Infos privat';
+
+  @override
+  String get infoAboutDevices =>
+      'Die WG-Infos sind verschlüsselt und liegen nur auf euren Geräten. Der Server sieht sie nie.';
+
+  @override
+  String get infoAboutSync =>
+      'Änderungen gehen von selbst an alle synchronisierten Geräte. Der Server reicht nur versiegelte Kopien weiter und löscht sie spätestens nach einem Tag.';
+
+  @override
+  String get infoAboutJoin =>
+      'Neue Mitbewohnende fragen mit der Adresse der WG. Jemand mit synchronisiertem Gerät prüft sie und schickt die Infos von Hand.';
+
+  @override
+  String get infoAboutCode =>
+      'Jedes Gerät hat einen Code. Vergleicht ihn auf beiden Bildschirmen, bevor ihr die WG-Infos schickt oder annehmt.';
 }

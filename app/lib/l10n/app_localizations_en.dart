@@ -1432,10 +1432,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get infoImportNothing => 'Nothing new in this file.';
 
   @override
-  String get infoPrivacy =>
-      'Only on your devices, encrypted. Never stored on the server.';
-
-  @override
   String get infoPrivacyWeb =>
       'In the browser this protection is weaker than in the app.';
 
@@ -1443,7 +1439,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultAskButton => 'Get the flat info from flatmates';
 
   @override
-  String get vaultAskTitle => 'Get the flat info';
+  String get vaultAskTitle => 'Enter the address';
 
   @override
   String get vaultAskBody =>
@@ -1859,17 +1855,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get infoSyncOn => 'Syncs with your flatmates\' devices on its own.';
-
-  @override
-  String get infoSyncNotHere =>
-      'Your flatmates\' notes are not on this device yet.';
-
-  @override
-  String get infoSyncLater =>
-      'Flatmates get it on their devices when they ask for it in this tab.';
-
-  @override
   String get vaultRequestCheck =>
       'Is that your flat\'s address? Only send if you know it\'s them.';
 
@@ -2029,4 +2014,44 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vaultOfferRefuse => 'Not my flatmate';
+
+  @override
+  String vaultOfferDevice(String fingerprint) {
+    return 'Device code: $fingerprint. It should match the one in their Flat info tab.';
+  }
+
+  @override
+  String infoSyncedWith(String names) {
+    return 'Synced with $names';
+  }
+
+  @override
+  String get infoNotSynced => 'Not synced';
+
+  @override
+  String infoDeviceCode(String code) {
+    return 'Only on devices. Your device code: $code';
+  }
+
+  @override
+  String get infoAboutTooltip => 'About flat info';
+
+  @override
+  String get infoAboutTitle => 'How flat info stays private';
+
+  @override
+  String get infoAboutDevices =>
+      'Flat info is encrypted and kept only on your devices. The server never sees it.';
+
+  @override
+  String get infoAboutSync =>
+      'Changes go to every synced device on their own. The server only passes on sealed copies and deletes them within a day.';
+
+  @override
+  String get infoAboutJoin =>
+      'A new flatmate asks with the flat\'s address. Someone whose device is synced checks it and sends the info by hand.';
+
+  @override
+  String get infoAboutCode =>
+      'Each device has a code. Compare it on both screens before you send or take the flat info.';
 }

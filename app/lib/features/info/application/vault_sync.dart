@@ -77,6 +77,7 @@ class VaultOffer {
     required this.id,
     required this.memberId,
     required this.entries,
+    required this.fingerprint,
   });
 
   /// The envelope's id.
@@ -87,6 +88,9 @@ class VaultOffer {
 
   /// How many entries the copy holds.
   final int entries;
+
+  /// Of the sending device's key, to compare with the sender's screen.
+  final String fingerprint;
 }
 
 /// What the tab shows about the transfer.
@@ -99,6 +103,7 @@ class VaultView {
     this.received,
     this.trusted = false,
     this.linked = false,
+    this.syncedWith = const [],
   });
 
   /// Requests waiting for this member's OK.
@@ -125,6 +130,10 @@ class VaultView {
   /// missed updates, not one to approve.
   final bool linked;
 
+  /// The members whose devices this one swaps changes with, in the order
+  /// they were trusted (this member too, when signed in elsewhere).
+  final List<String> syncedWith;
+
   VaultView copyWith({
     List<VaultAsk>? asks,
     List<VaultOffer>? offers,
@@ -138,6 +147,7 @@ class VaultView {
     received: received != null ? received() : this.received,
     trusted: trusted,
     linked: linked,
+    syncedWith: syncedWith,
   );
 }
 
@@ -256,6 +266,7 @@ class VaultSync {
               id: env.id,
               memberId: sender.memberId,
               entries: payload.info.visible.length,
+              fingerprint: await fingerprint(b64uDecode(env.ephemeral)),
             ),
           );
           continue;
@@ -352,6 +363,12 @@ class VaultSync {
       received: received,
       trusted: trusted,
       linked: linked,
+      syncedWith: linked
+          ? {
+              for (final d in info.devices)
+                if (!d.removed && d.pubkey != me.key.pubkey) d.memberId,
+            }.toList()
+          : const [],
     );
   });
 

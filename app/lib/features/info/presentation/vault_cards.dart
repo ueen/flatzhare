@@ -54,6 +54,34 @@ Future<void> tell(BuildContext context, String text) => showDialog<void>(
   ),
 );
 
+/// [text] with [bold] in bold where it appears (a device code to compare).
+class TextWithBold extends StatelessWidget {
+  const TextWithBold(this.text, this.bold, {super.key, this.style});
+
+  final String text;
+  final String bold;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final i = bold.isEmpty ? -1 : text.indexOf(bold);
+    if (i < 0) return Text(text, style: style);
+    return Text.rich(
+      TextSpan(
+        style: style,
+        children: [
+          TextSpan(text: text.substring(0, i)),
+          TextSpan(
+            text: bold,
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+          TextSpan(text: text.substring(i + bold.length)),
+        ],
+      ),
+    );
+  }
+}
+
 /// The transfer's cards at the top of the Flat info tab: a new invitation
 /// code to type, flatmates asking, this device's own request, and what just
 /// came in.
@@ -110,6 +138,7 @@ class _VaultCard extends StatelessWidget {
     required this.title,
     required this.body,
     this.actions = const [],
+    this.choice,
     this.tone,
   });
 
@@ -117,6 +146,10 @@ class _VaultCard extends StatelessWidget {
   final String title;
   final List<Widget> body;
   final List<Widget> actions;
+
+  /// Two equal buttons across the card (see [_Choice]), in place of
+  /// [actions].
+  final Widget? choice;
   final Color? tone;
 
   @override
@@ -146,7 +179,9 @@ class _VaultCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             ...body,
-            if (actions.isNotEmpty)
+            if (choice case final c?)
+              Padding(padding: const EdgeInsets.fromLTRB(0, 12, 0, 8), child: c)
+            else if (actions.isNotEmpty)
               Align(
                 alignment: Alignment.centerRight,
                 child: Wrap(spacing: 8, children: actions),
@@ -191,6 +226,50 @@ class _BusyState extends State<_Busy> {
       : widget.builder(_run);
 }
 
+/// "No" and "yes" side by side, the same size.
+class _Choice extends StatelessWidget {
+  const _Choice({
+    required this.no,
+    required this.onNo,
+    required this.yes,
+    required this.onYes,
+  });
+
+  final String no;
+  final Future<void> Function() onNo;
+  final String yes;
+  final Future<void> Function() onYes;
+
+  @override
+  Widget build(BuildContext context) {
+    // The theme stretches buttons; here each takes half the row.
+    const size = Size(0, 48);
+    return Center(
+      child: _Busy(
+        builder: (run) => Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: size),
+                onPressed: () => run(onNo),
+                child: Text(no, textAlign: TextAlign.center),
+              ),
+            ),
+            Expanded(
+              child: FilledButton(
+                style: FilledButton.styleFrom(minimumSize: size),
+                onPressed: () => run(onYes),
+                child: Text(yes, textAlign: TextAlign.center),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _AskCard extends ConsumerWidget {
   const _AskCard({super.key, required this.ask, required this.name});
 
@@ -215,28 +294,18 @@ class _AskCard extends ConsumerWidget {
         const SizedBox(height: 4),
         Text(l.vaultRequestCheck),
         const SizedBox(height: 4),
-        Text(
+        TextWithBold(
           l.vaultRequestDevice(ask.fingerprint),
-          style: theme.textTheme.bodySmall,
+          ask.fingerprint,
+          style: theme.textTheme.bodyMedium,
         ),
       ],
-      actions: [
-        _Busy(
-          builder: (run) => Wrap(
-            spacing: 8,
-            children: [
-              TextButton(
-                onPressed: () => run(() => vault.decline(ask)),
-                child: Text(l.vaultDecline),
-              ),
-              FilledButton(
-                onPressed: () => run(() => vault.approve(ask)),
-                child: Text(l.vaultSend),
-              ),
-            ],
-          ),
-        ),
-      ],
+      choice: _Choice(
+        no: l.vaultDecline,
+        onNo: () => vault.decline(ask),
+        yes: l.vaultSend,
+        onYes: () => vault.approve(ask),
+      ),
     );
   }
 }
@@ -260,24 +329,15 @@ class _OfferCard extends ConsumerWidget {
         Text(l.vaultOfferEntries(offer.entries)),
         const SizedBox(height: 4),
         Text(l.vaultOfferCheck(who)),
+        const SizedBox(height: 4),
+        TextWithBold(l.vaultOfferDevice(offer.fingerprint), offer.fingerprint),
       ],
-      actions: [
-        _Busy(
-          builder: (run) => Wrap(
-            spacing: 8,
-            children: [
-              TextButton(
-                onPressed: () => run(() => vault.refuseOffer(offer)),
-                child: Text(l.vaultOfferRefuse),
-              ),
-              FilledButton(
-                onPressed: () => run(() => vault.takeOffer(offer)),
-                child: Text(l.vaultOfferTake),
-              ),
-            ],
-          ),
-        ),
-      ],
+      choice: _Choice(
+        no: l.vaultOfferRefuse,
+        onNo: () => vault.refuseOffer(offer),
+        yes: l.vaultOfferTake,
+        onYes: () => vault.takeOffer(offer),
+      ),
     );
   }
 }
@@ -293,7 +353,7 @@ class _WaitingCard extends ConsumerWidget {
     return _VaultCard(
       icon: Icons.hourglass_top,
       title: l.vaultWaitingTitle,
-      body: [Text(l.vaultWaitingBody(fingerprint))],
+      body: [TextWithBold(l.vaultWaitingBody(fingerprint), fingerprint)],
       actions: [
         _Busy(
           builder: (run) => TextButton(
@@ -320,26 +380,15 @@ class _DeclinedCard extends ConsumerWidget {
       title: l.vaultDeclinedTitle,
       tone: Theme.of(context).colorScheme.errorContainer,
       body: [Text(l.vaultDeclinedBody)],
-      actions: [
-        _Busy(
-          builder: (run) => Wrap(
-            spacing: 8,
-            children: [
-              TextButton(
-                onPressed: () => run(vault.cancelMine),
-                child: Text(l.cancel),
-              ),
-              FilledButton(
-                onPressed: () => run(() async {
-                  await vault.cancelMine();
-                  if (context.mounted) await askFlatmates(context, ref);
-                }),
-                child: Text(l.vaultTryAgain),
-              ),
-            ],
-          ),
-        ),
-      ],
+      choice: _Choice(
+        no: l.cancel,
+        onNo: vault.cancelMine,
+        yes: l.vaultTryAgain,
+        onYes: () async {
+          await vault.cancelMine();
+          if (context.mounted) await askFlatmates(context, ref);
+        },
+      ),
     );
   }
 }

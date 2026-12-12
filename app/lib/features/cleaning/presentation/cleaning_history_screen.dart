@@ -9,6 +9,7 @@ import '../../../core/api/generated/export.dart';
 import '../../../core/ui/errors.dart';
 import '../../../core/ui/member_colors.dart';
 import '../../../core/widgets/content_width.dart';
+import '../../../core/widgets/explainer.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
 import '../application/fair_guesses.dart';
@@ -603,44 +604,17 @@ class DonutPainter extends CustomPainter {
 /// The fairness rule in plain words.
 Future<void> showFairnessInfo(BuildContext context) {
   final l = AppLocalizations.of(context);
-  return showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (context) {
-      final theme = Theme.of(context);
-      Widget point(IconData icon, String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 20, color: theme.colorScheme.primary),
-            const SizedBox(width: 14),
-            Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
-          ],
-        ),
-      );
-      return SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: ContentWidth(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l.cleaningHistoryInfo, style: theme.textTheme.titleLarge),
-                const SizedBox(height: 16),
-                point(Icons.balance, l.cleaningHistoryInfoAssign),
-                point(Icons.home_outlined, l.cleaningHistoryInfoFair),
-                point(Icons.compress, l.cleaningHistoryInfoSmall),
-                point(Icons.autorenew, l.cleaningHistoryInfoTie),
-                point(Icons.history_toggle_off, l.cleaningHistoryInfoForget),
-                point(Icons.pie_chart_outline, l.cleaningHistoryInfoChart),
-              ],
-            ),
-          ),
-        ),
-      );
-    },
+  return showExplainer(
+    context,
+    title: l.cleaningHistoryInfo,
+    points: [
+      (Icons.balance, l.cleaningHistoryInfoAssign),
+      (Icons.home_outlined, l.cleaningHistoryInfoFair),
+      (Icons.compress, l.cleaningHistoryInfoSmall),
+      (Icons.autorenew, l.cleaningHistoryInfoTie),
+      (Icons.history_toggle_off, l.cleaningHistoryInfoForget),
+      (Icons.pie_chart_outline, l.cleaningHistoryInfoChart),
+    ],
   );
 }
 

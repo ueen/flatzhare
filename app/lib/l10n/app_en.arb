@@ -1150,10 +1150,9 @@
     }
   },
   "infoImportNothing": "Nothing new in this file.",
-  "infoPrivacy": "Only on your devices, encrypted. Never stored on the server.",
   "infoPrivacyWeb": "In the browser this protection is weaker than in the app.",
   "vaultAskButton": "Get the flat info from flatmates",
-  "vaultAskTitle": "Get the flat info",
+  "vaultAskTitle": "Enter the address",
   "vaultAskBody": "Type the flat's address. A flatmate checks it and sends you the flat info.",
   "vaultAskNobody": "None of your flatmates has the app yet. Once one has, ask again.",
   "vaultWaitingTitle": "Waiting for a flatmate",
@@ -1493,9 +1492,6 @@
       }
     }
   },
-  "infoSyncOn": "Syncs with your flatmates' devices on its own.",
-  "infoSyncNotHere": "Your flatmates' notes are not on this device yet.",
-  "infoSyncLater": "Flatmates get it on their devices when they ask for it in this tab.",
   "vaultRequestCheck": "Is that your flat's address? Only send if you know it's them.",
   "cleaningClearWeekday": "Clear the weekday",
   "@cleaningClearWeekday": {},
@@ -1613,5 +1609,36 @@
     }
   },
   "vaultOfferTake": "Take it",
-  "vaultOfferRefuse": "Not my flatmate"
+  "vaultOfferRefuse": "Not my flatmate",
+  "vaultOfferDevice": "Device code: {fingerprint}. It should match the one in their Flat info tab.",
+  "@vaultOfferDevice": {
+    "placeholders": {
+      "fingerprint": {
+        "type": "String"
+      }
+    }
+  },
+  "infoSyncedWith": "Synced with {names}",
+  "@infoSyncedWith": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "infoNotSynced": "Not synced",
+  "infoDeviceCode": "Only on devices. Your device code: {code}",
+  "@infoDeviceCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "infoAboutTooltip": "About flat info",
+  "infoAboutTitle": "How flat info stays private",
+  "infoAboutDevices": "Flat info is encrypted and kept only on your devices. The server never sees it.",
+  "infoAboutSync": "Changes go to every synced device on their own. The server only passes on sealed copies and deletes them within a day.",
+  "infoAboutJoin": "A new flatmate asks with the flat's address. Someone whose device is synced checks it and sends the info by hand.",
+  "infoAboutCode": "Each device has a code. Compare it on both screens before you send or take the flat info."
 }

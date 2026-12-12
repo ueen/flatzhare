@@ -46,15 +46,8 @@ class VaultController extends Notifier<VaultView> {
   /// Fetches what flatmates sent and asked (on sync and after every action).
   Future<void> refresh() async {
     final view = await _sync.refresh();
-    state = VaultView(
-      asks: view.asks,
-      offers: view.offers,
-      mine: view.mine,
-      myFingerprint: view.myFingerprint,
-      received: view.received ?? state.received,
-      trusted: view.trusted,
-      linked: view.linked,
-    );
+    final received = view.received ?? state.received;
+    state = view.copyWith(received: () => received);
   }
 
   /// Asks the flatmates' devices for the flat info; see [VaultSync.request].

@@ -6,7 +6,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/ui/errors.dart' show confirm;
 import '../../../core/widgets/copy_button.dart';
+import '../../../core/widgets/explainer.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../flat/application/session_controller.dart';
 import '../../shell/presentation/tab_page.dart';
 import '../application/flat_info_controller.dart';
 import '../application/vault_controller.dart';
@@ -220,8 +222,8 @@ class _NoteCard extends ConsumerWidget {
   }
 }
 
-/// A quiet box at the end: whether the flat info syncs on its own, a way to
-/// get it when it's not on this device yet, and where it is kept.
+/// A quiet box at the end: who the flat info syncs with, a way to get it
+/// when it's not on this device yet, and this device's code.
 class _SyncNote extends ConsumerWidget {
   const _SyncNote({required this.hasContent});
 
@@ -233,54 +235,86 @@ class _SyncNote extends ConsumerWidget {
     final theme = Theme.of(context);
     final view = ref.watch(vaultControllerProvider);
     final joined = hasJoinedFlatmates(ref);
+    final members = ref.watch(sessionControllerProvider).value?.members ?? [];
+    final names = {for (final m in members) m.id: m.name};
     final style = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
     // Notes here, but not from the flatmates (the empty state has its own
     // button to ask).
     final canAsk = hasContent && joined && !view.trusted && view.mine == null;
+    final synced = [for (final id in view.syncedWith) ?names[id]];
+    final code = view.myFingerprint;
 
-    Widget row(IconData icon, String text) => Row(
+    Widget row(IconData icon, Widget text) => Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
         const SizedBox(width: 12),
-        Expanded(child: Text(text, style: style)),
+        Expanded(child: text),
       ],
     );
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Nothing here yet: the empty state above says what to do.
-          if (view.linked || hasContent) ...[
-            row(
-              view.linked ? Icons.sync : Icons.sync_disabled,
-              view.linked
-                  ? l.infoSyncOn
-                  : canAsk
-                  ? l.infoSyncNotHere
-                  : l.infoSyncLater,
-            ),
-            if (canAsk)
-              Padding(
-                padding: const EdgeInsets.only(left: 22),
-                child: TextButton(
-                  onPressed: () => askFlatmates(context, ref),
-                  child: Text(l.vaultAskButton),
-                ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  row(
+                    synced.isEmpty ? Icons.sync_disabled : Icons.sync,
+                    Text(
+                      synced.isEmpty
+                          ? l.infoNotSynced
+                          : l.infoSyncedWith(synced.join(', ')),
+                      style: style,
+                    ),
+                  ),
+                  if (canAsk)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 22),
+                      child: TextButton(
+                        onPressed: () => askFlatmates(context, ref),
+                        child: Text(l.vaultAskButton),
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  row(
+                    Icons.lock_outline,
+                    TextWithBold(
+                      l.infoDeviceCode(code ?? '…'),
+                      code ?? '',
+                      style: style,
+                    ),
+                  ),
+                ],
               ),
-            const SizedBox(height: 8),
-          ],
-          row(
-            Icons.lock_outline,
-            kIsWeb ? '${l.infoPrivacy} ${l.infoPrivacyWeb}' : l.infoPrivacy,
+            ),
+          ),
+          IconButton(
+            tooltip: l.infoAboutTooltip,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.info_outline),
+            onPressed: () => showExplainer(
+              context,
+              title: l.infoAboutTitle,
+              points: [
+                (Icons.lock_outline, l.infoAboutDevices),
+                (Icons.sync, l.infoAboutSync),
+                (Icons.key_outlined, l.infoAboutJoin),
+                (Icons.fingerprint, l.infoAboutCode),
+                if (kIsWeb) (Icons.public, l.infoPrivacyWeb),
+              ],
+            ),
           ),
         ],
       ),

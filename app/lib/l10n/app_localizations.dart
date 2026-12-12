@@ -2339,12 +2339,6 @@ abstract class AppLocalizations {
   /// **'Nothing new in this file.'**
   String get infoImportNothing;
 
-  /// No description provided for @infoPrivacy.
-  ///
-  /// In en, this message translates to:
-  /// **'Only on your devices, encrypted. Never stored on the server.'**
-  String get infoPrivacy;
-
   /// No description provided for @infoPrivacyWeb.
   ///
   /// In en, this message translates to:
@@ -2360,7 +2354,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultAskTitle.
   ///
   /// In en, this message translates to:
-  /// **'Get the flat info'**
+  /// **'Enter the address'**
   String get vaultAskTitle;
 
   /// No description provided for @vaultAskBody.
@@ -2981,24 +2975,6 @@ abstract class AppLocalizations {
   /// **'{name} did it for you. Maybe say thanks?'**
   String notifyDidItForYou(String name);
 
-  /// No description provided for @infoSyncOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Syncs with your flatmates\' devices on its own.'**
-  String get infoSyncOn;
-
-  /// No description provided for @infoSyncNotHere.
-  ///
-  /// In en, this message translates to:
-  /// **'Your flatmates\' notes are not on this device yet.'**
-  String get infoSyncNotHere;
-
-  /// No description provided for @infoSyncLater.
-  ///
-  /// In en, this message translates to:
-  /// **'Flatmates get it on their devices when they ask for it in this tab.'**
-  String get infoSyncLater;
-
   /// No description provided for @vaultRequestCheck.
   ///
   /// In en, this message translates to:
@@ -3244,6 +3220,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not my flatmate'**
   String get vaultOfferRefuse;
+
+  /// No description provided for @vaultOfferDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Device code: {fingerprint}. It should match the one in their Flat info tab.'**
+  String vaultOfferDevice(String fingerprint);
+
+  /// No description provided for @infoSyncedWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced with {names}'**
+  String infoSyncedWith(String names);
+
+  /// No description provided for @infoNotSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced'**
+  String get infoNotSynced;
+
+  /// No description provided for @infoDeviceCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Only on devices. Your device code: {code}'**
+  String infoDeviceCode(String code);
+
+  /// No description provided for @infoAboutTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'About flat info'**
+  String get infoAboutTooltip;
+
+  /// No description provided for @infoAboutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How flat info stays private'**
+  String get infoAboutTitle;
+
+  /// No description provided for @infoAboutDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat info is encrypted and kept only on your devices. The server never sees it.'**
+  String get infoAboutDevices;
+
+  /// No description provided for @infoAboutSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes go to every synced device on their own. The server only passes on sealed copies and deletes them within a day.'**
+  String get infoAboutSync;
+
+  /// No description provided for @infoAboutJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'A new flatmate asks with the flat\'s address. Someone whose device is synced checks it and sends the info by hand.'**
+  String get infoAboutJoin;
+
+  /// No description provided for @infoAboutCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Each device has a code. Compare it on both screens before you send or take the flat info.'**
+  String get infoAboutCode;
 }
 
 class _AppLocalizationsDelegate

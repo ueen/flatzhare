@@ -56,6 +56,8 @@ void main() {
     final offer = offered.offers.single;
     expect(offer.memberId, 'anna');
     expect(offer.entries, 1);
+    // Anna's device code, as her own tab shows it.
+    expect(offer.fingerprint, (await anna.sync.refresh()).myFingerprint);
     expect(offered.mine?.status, VaultRequestStatus.answered);
 
     expect((await ben.sync.takeOffer(offer))?.added, 1);
@@ -68,6 +70,9 @@ void main() {
     // Both devices trust each other now.
     expect(ben.local.info.trusts(anna.pubkey), isTrue);
     expect(anna.local.info.trusts(ben.pubkey), isTrue);
+    // Each names the other as synced.
+    expect((await ben.sync.refresh()).syncedWith, ['anna']);
+    expect((await anna.sync.refresh()).syncedWith, ['ben']);
   });
 
   test('the server only ever sees sealed boxes', () async {
@@ -163,6 +168,7 @@ void main() {
     final view = await anna.sync.refresh();
     expect(view.trusted, isFalse, reason: 'not written or approved yet');
     expect(view.linked, isFalse);
+    expect(view.syncedWith, isEmpty);
     expect(server.requests, isEmpty);
   });
 
