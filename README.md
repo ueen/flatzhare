@@ -41,25 +41,6 @@ and everyone who has it is in.
 | [`contract/`](contract) | `openapi.yaml`: the single source of truth for the API |
 | [`docs/`](docs) | [Architecture](docs/ARCHITECTURE.md), ADRs, [vault protocol](docs/PROTOCOL-vault.md), [hosting](docs/HOSTING.md) |
 
-## Run it locally
-
-```sh
-# API (SQLite in api/data, migrates itself on the first request)
-cd api && php -S 127.0.0.1:8080 index.php
-
-# App (another terminal)
-cd app && flutter run -d web-server --web-port 5080 --dart-define-from-file=config/dev.json   # open http://127.0.0.1:5080
-# Android emulator: --flavor dev --dart-define-from-file=config/dev-android.json
-```
-
-Use `127.0.0.1`, not `localhost`: `php -S localhost` may listen on IPv6 only, and if another
-program holds the IPv4 port, the browser reaches that one instead (seen as a CORS error or
-"server not running"). Port 8080 taken? Run the API on another port and point the app at it
-with `--dart-define=API_BASE_URL=http://127.0.0.1:<port>/v1`.
-
-API tests and tools: `cd api && composer install && composer test && composer analyse`.
-App tests: `cd app && flutter test`.
-
 ## Self-hosting
 
 There are three ways to run Flatzhare yourself. Mix them as you like.
@@ -99,13 +80,12 @@ unknown path to `index.html` (or `404.html`), as GitHub Pages does. Add the web 
 
 A flat lives on one server. Moving it: [docs/HOSTING.md](docs/HOSTING.md#moving-a-flat-to-another-server).
 
-## Changing the API
+## How it was made
 
-1. Edit `contract/openapi.yaml`.
-2. Implement it in `api/index.php`; the API tests validate every response against the contract.
-3. Regenerate the Dart client: `cd app && rm -rf lib/core/api/generated && dart run swagger_parser && dart run build_runner build -d`.
-
-CI fails if the generated client is out of date with the contract.
+Most of the code and docs were written by AI (Claude Code), under human guidance. A person
+set the direction and made the decisions that shaped the design: what the app does, how it
+looks and works, and how far the security goes. Those decisions are recorded in
+[CLAUDE.md](CLAUDE.md).
 
 ## License
 

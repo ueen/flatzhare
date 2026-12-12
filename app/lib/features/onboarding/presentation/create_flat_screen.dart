@@ -260,8 +260,6 @@ class _FlatmateFields extends StatelessWidget {
             textInputAction: TextInputAction.next,
             decoration: InputDecoration(
               hintText: l.flatmatesHint,
-              helperText: i == 0 ? l.flatmatesHelper : null,
-              helperMaxLines: 3,
               errorMaxLines: 3,
               counterText: '',
               prefixIcon: const Icon(Icons.person_outline),

@@ -16,8 +16,9 @@ source; everything else is rendered from them.
 On Android the logo fills the 66 dp safe circle of the adaptive icon (with 1.5 dp to spare), so
 no launcher mask cuts it. The maskable web icon keeps it inside the 40 % safe circle.
 
-Colours: house `#A0F2DD`, roof `#CDE8DF`, Z `#17463D` (on the icon) or `#1F5A4E`, windows
-`#257DE0` `#F2A600` `#EE7FAC` `#F47230`, icon background `#2F7D6D` (the app's seed colour).
+Colours: house and roof `#A0F2DD` (tone on tone; dark theme `#3FA28C`), Z `#17463D` (on the
+icon) or `#1F5A4E`, windows `#257DE0` `#F2A600` `#EE7FAC` `#F47230`, icon background `#2F7D6D`
+(the app's seed colour).
 
 ## Regenerating
 
