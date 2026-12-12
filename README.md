@@ -53,6 +53,45 @@ with `--dart-define=API_BASE_URL=http://127.0.0.1:<port>/v1`.
 API tests and tools: `cd api && composer install && composer test && composer analyse`.
 App tests: `cd app && flutter test`.
 
+## Self-hosting
+
+There are three ways to run Flatzhare yourself. Mix them as you like.
+
+**1. Your own server, the public web app.** Upload the API to any PHP 8.3+ host with HTTPS
+(step by step in [docs/HOSTING.md](docs/HOSTING.md)). Open its address in a browser. A status
+page tells you whether it runs and whether the database is fine. Then in the app:
+
+- **Create a flat:** tap the faint **Server: …** link under the form and enter your address,
+  e.g. `example.org/flatzhare`. The app checks it before it uses it.
+- **Invite:** the invite link carries your server along
+  (`…/join?server=https%3A%2F%2Fexample.org%2Fflatzhare%2Fv1#tulip-otter-mango-crane`), so whoever
+  opens it joins on your server. Someone who types the code by hand taps **Server: …** on the join
+  screen first. Pasting the whole link into the code field also works.
+- **CORS:** a browser only lets the web app talk to your server if the server allows it. Put the
+  web app's origin into `cors_origin` in `config.php` (`https://ueen.github.io` for the public one).
+  If the app says "No Flatzhare server answers" for a server that works in the browser, this is
+  why. Phone apps don't need it.
+
+**2. Your own web app too.** Build it with your server as the default and serve the folder from any
+static host:
+
+```sh
+cd app
+cat > config/mine.json <<'EOF'
+{ "FLAVOR": "prod", "API_BASE_URL": "https://example.org/flatzhare/v1", "WEB_BASE_URL": "https://flat.example.org" }
+EOF
+flutter build web --release --no-web-resources-cdn --base-href / --dart-define-from-file=config/mine.json
+cp build/web/index.html build/web/404.html   # so /join/... links open the app
+```
+
+Upload `build/web/`. In a subfolder, use `--base-href /subfolder/`. The host must send every
+unknown path to `index.html` (or `404.html`), as GitHub Pages does. Add the web app's origin to
+`cors_origin`. Invite links from the web app point at the site you opened it from.
+
+**3. Everything stays as it is.** The public web app with the default server needs no setup.
+
+A flat lives on one server. Moving it: [docs/HOSTING.md](docs/HOSTING.md#moving-a-flat-to-another-server).
+
 ## Changing the API
 
 1. Edit `contract/openapi.yaml`.

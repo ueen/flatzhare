@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/api/api_server.dart';
 import '../../../core/api/generated/export.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/storage/session_storage.dart';
 import '../../../core/ui/errors.dart';
 import '../../../l10n/app_localizations.dart';
@@ -24,7 +25,8 @@ import 'server_link.dart';
 class JoinFlatScreen extends ConsumerStatefulWidget {
   const JoinFlatScreen({super.key, this.initialCode, this.initialServer});
 
-  /// From an invite link (`/join#<code>`, or the older `/join/<code>`).
+  /// From an invite link (`/join#<code>`, or the older `/join/<code>`). A
+  /// code without a server means the flat is on the default server.
   final String? initialCode;
 
   /// A self-hosted server from the invite link (`/join?server=…#<code>`).
@@ -72,19 +74,52 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
   void initState() {
     super.initState();
     _code.addListener(_codeChanged);
-    unawaited(_start());
+    if (widget.initialCode != null) {
+      unawaited(_useLink(widget.initialCode!, widget.initialServer));
+    }
   }
 
-  /// Takes the server from the invite link, then looks up its code.
-  Future<void> _start() async {
-    final server = ApiServer.normalize(widget.initialServer ?? '');
-    if (server != null) {
-      await ref
-          .read(sessionStorageProvider)
-          .saveServer(ApiServer.isDefault(server) ? null : server);
-      ref.invalidate(apiServerProvider);
+  /// Another invite link opened while this screen shows (only the part after
+  /// the `#` changed, so the browser didn't load the page again).
+  @override
+  void didUpdateWidget(JoinFlatScreen old) {
+    super.didUpdateWidget(old);
+    final code = widget.initialCode;
+    if (code != null &&
+        (code != old.initialCode ||
+            widget.initialServer != old.initialServer)) {
+      unawaited(_useLink(code, widget.initialServer));
     }
-    if (_code.text.isNotEmpty) await _loadPreview(_code.text);
+  }
+
+  /// An invite link says where the flat lives: its server (none = the
+  /// default) and code. Takes both, then looks the flat up.
+  Future<void> _useLink(String code, String? server) async {
+    final base = ApiServer.normalize(server ?? '');
+    await ref
+        .read(sessionStorageProvider)
+        .saveServer(base == null || ApiServer.isDefault(base) ? null : base);
+    ref.invalidate(apiServerProvider);
+    if (!mounted) return;
+    final normalized = FlatCodeFormat.tryNormalize(code) ?? code;
+    _previewCode = null;
+    if (_code.text != normalized) {
+      _code.text = normalized; // runs _codeChanged, which looks it up
+    } else if (_normalizedCode != null) {
+      await _loadPreview(_normalizedCode!);
+    }
+  }
+
+  /// Another server picked under the form: the code may belong to a flat there.
+  void _serverChanged() {
+    final code = _normalizedCode;
+    setState(() {
+      _preview = null;
+      _previewCode = null;
+      _choice = null;
+      _codeError = null;
+    });
+    if (code != null) unawaited(_loadPreview(code));
   }
 
   @override
@@ -104,6 +139,15 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
   bool get _asNew => _members.isEmpty || _choice == _newMember;
 
   void _codeChanged() {
+    // A pasted invite link (or the whole shared message): take its server
+    // and keep only the code in the field.
+    final link = _code.text.contains('/join')
+        ? AppConfig.parseInviteLink(_code.text)
+        : null;
+    if (link != null) {
+      unawaited(_useLink(link.code, link.server));
+      return;
+    }
     final code = _normalizedCode;
     if (code == _previewCode) return;
     _debounce?.cancel();
@@ -250,7 +294,7 @@ class _JoinFlatScreenState extends ConsumerState<JoinFlatScreen> {
       action: l.joinAction,
       busy: _busy,
       busyText: _checking ? l.inviteChecking : null,
-      footer: const ServerLink(),
+      footer: ServerLink(enabled: !_busy, onChanged: _serverChanged),
       onSubmit: _submit,
       fields: [
         TextFormField(

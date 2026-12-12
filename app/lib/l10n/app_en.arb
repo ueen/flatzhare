@@ -37,6 +37,7 @@
   "inviteBody": "Anyone with this code can join the flat. Share it only with your flatmates.",
   "inviteShare": "Share invite",
   "inviteCopy": "Copy code",
+  "inviteCopyLink": "Copy link",
   "inviteShareText": "Join our flat on Flatzhare with the code {code} or this link {link}",
   "@inviteShareText": {
     "placeholders": {
@@ -159,6 +160,8 @@
     }
   },
   "retry": "Try again",
+  "splashSlow": "This is taking longer than usual.",
+  "splashReload": "Reload",
   "errorNetwork": "Can't reach the server. Check your connection.",
   "errorUnauthorized": "This device is no longer a member of the flat.",
   "errorNotFound": "Not found.",

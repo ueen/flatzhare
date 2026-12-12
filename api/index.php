@@ -5628,6 +5628,113 @@ function match_route(Request $req): array
     throw new ApiError(404, 'not_found', 'Unknown endpoint.');
 }
 
+/**
+ * What a person sees when they open the server's address in a browser: whether it runs, the
+ * address to enter in the app, and which websites may call it. JSON callers use /v1/health.
+ *
+ * @return array{0: int, 1: string}
+ */
+function status_page(Config $config): array
+{
+    $problem = null;
+    try {
+        $db = Db::connect($config);
+        $version = schema_version($db);
+        $latest = latest_migration(migrations($config));
+        if ($version < $latest && !$config->autoMigrate) {
+            $problem = "The database is at version $version of $latest. Run php index.php migrate over SSH.";
+        }
+    } catch (Throwable $e) {
+        // The message can name hosts and users; it goes to the log, not the page.
+        error_log('[flatzhare] ' . $e);
+        $problem = 'The database does not connect. Run php index.php check over SSH to see why.';
+    }
+
+    $httpsVar = strtolower(as_string($_SERVER['HTTPS'] ?? ''));
+    $https = ($httpsVar !== '' && $httpsVar !== 'off')
+        || ($config->trustProxy && strtolower(as_string($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
+    $host = as_string($_SERVER['HTTP_HOST'] ?? 'localhost');
+    $base = rtrim(str_replace('\\', '/', dirname(as_string($_SERVER['SCRIPT_NAME'] ?? '/'))), '/');
+    $address = ($https ? 'https://' : 'http://') . $host . $base . '/';
+    $origins = $config->corsOrigins === ['*'] ? 'any website' : implode(', ', $config->corsOrigins);
+
+    $e = static fn(string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $ok = $problem === null;
+    $rows = [
+        ['Address for the app', '<code>' . $e($address) . '</code>'],
+        ['Web apps allowed', $e($origins) . ' <span class="muted">(cors_origin; the phone apps don\'t need it)</span>'],
+        ['API version', $e(API_VERSION) . ' <span class="muted">(apps from ' . $e($config->minAppVersion) . ')</span>'],
+    ];
+    if (!$https) {
+        $rows[] = ['Warning', 'This page came over plain http. The app only accepts https:// servers.'];
+    }
+    $table = implode('', array_map(
+        static fn(array $r): string => "<tr><th>{$r[0]}</th><td>{$r[1]}</td></tr>",
+        $rows,
+    ));
+    $status = $ok
+        ? '<p class="status ok"><span class="dot"></span>The server is running.</p>'
+        : '<p class="status bad"><span class="dot"></span>The server is not ready. ' . $e((string) $problem) . '</p>';
+
+    $html = <<<HTML
+        <!doctype html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="robots" content="noindex">
+        <title>Flatzhare server</title>
+        <style>
+        :root { color-scheme: light dark; --bg: #F5FBF7; --card: #FFFFFF; --ink: #171D1B; --muted: #5B6662; --ok: #1F7A5A; --bad: #B3261E; --line: #DCE5E1; }
+        @media (prefers-color-scheme: dark) { :root { --bg: #0E1513; --card: #171D1B; --ink: #DEE4E1; --muted: #A3ADA9; --ok: #6FD3A8; --bad: #F2B8B5; --line: #2B3330; } }
+        body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+        main { max-width: 560px; margin: 0 auto; padding: 48px 16px; }
+        h1 { margin: 0 0 16px; font-size: 28px; }
+        .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px; }
+        .status { margin: 0 0 16px; font-weight: 600; display: flex; gap: 10px; align-items: baseline; }
+        .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: currentColor; }
+        .ok { color: var(--ok); } .bad { color: var(--bad); }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { text-align: left; vertical-align: top; padding: 8px 0; border-top: 1px solid var(--line); }
+        th { width: 40%; padding-right: 12px; font-weight: 600; }
+        code { overflow-wrap: anywhere; }
+        .muted, p.small { color: var(--muted); }
+        p.small { font-size: 14px; margin: 16px 0 0; }
+        </style>
+        </head>
+        <body>
+        <main>
+        <h1>Flatzhare server</h1>
+        <div class="card">
+        {$status}
+        <table>{$table}</table>
+        </div>
+        <p class="small">This is the server of a Flatzhare app. To use it, open Flatzhare, tap <em>Create a flat</em> and enter the address above as the server. People you invite get it with the invitation link.</p>
+        </main>
+        </body>
+        </html>
+        HTML;
+
+    return [$ok ? 200 : 503, $html];
+}
+
+/** @param array{0: int, 1: string} $page */
+function emit_html(array $page, bool $anyOrigin): void
+{
+    http_response_code($page[0]);
+    if (!$anyOrigin) {
+        header('Vary: Origin');
+    }
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store');
+    header('X-Content-Type-Options: nosniff');
+    // Static HTML with one inline style block: nothing else may load or run.
+    header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: no-referrer');
+    echo $page[1];
+}
+
 function check_app_version(Request $req, Config $config): void
 {
     $version = $req->header('x-flatzhare-app-version');
@@ -5651,6 +5758,11 @@ function main(): void
         $req = Request::fromGlobals($config->trustProxy, $config->maxBodyBytes);
         if ($req->method === 'OPTIONS') {
             emit(new Response(204), $config->corsOrigins, $origin);
+
+            return;
+        }
+        if ($req->method === 'GET' && ($req->path === '/' || $req->path === '/v1')) {
+            emit_html(status_page($config), $config->corsOrigins === ['*']);
 
             return;
         }

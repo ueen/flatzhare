@@ -126,7 +126,11 @@ browser, CORS is the usual reason.
 - **Invite links** from a flat on your server carry it along:
   `https://ueen.github.io/flatzhare/join?server=https%3A%2F%2Fexample.org%2Fflatzhare%2Fv1#tulip-otter-mango-crane`.
   Whoever opens it joins on your server; the join screen shows the server prominently so that
-  isn't a surprise. Someone typing the code by hand taps the server link first.
+  isn't a surprise. Someone typing the code by hand taps the same **Server: …** link on the join
+  screen first, or pastes the whole invite link into the code field.
+- **Your own web app:** build it with your server as `API_BASE_URL` (see the README, *Self-hosting*).
+  Its invite links point at the site they were made on, and a link without `?server=` uses
+  that build's default server.
 - The server is kept with the flat on that device. Leaving the flat goes back to the default.
 
 ## Backups

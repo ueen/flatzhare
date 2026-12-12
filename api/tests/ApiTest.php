@@ -272,6 +272,22 @@ final class ApiTest extends TestCase
         self::assertArrayNotHasKey('access-control-allow-origin', $none);
     }
 
+    public function testStatusPageForBrowsers(): void
+    {
+        foreach (['/', '/v1', '/v1/'] as $path) {
+            $res = self::call('GET', $path);
+            self::assertSame(200, $res['status'], $path);
+            self::assertStringContainsString('The server is running.', $res['raw']);
+            self::assertStringContainsString('Address for the app', $res['raw']);
+        }
+        [, $headers] = self::headersOf('GET', '/');
+        self::assertStringStartsWith('text/html', $headers['content-type'] ?? '');
+        self::assertSame("default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'", $headers['content-security-policy'] ?? null);
+        // A host header is shown on the page, escaped.
+        $res = self::call('GET', '/', null, null, ['Host' => 'evil.example"><script>']);
+        self::assertStringNotContainsString('<script>', $res['raw']);
+    }
+
     public function testSecurityHeaders(): void
     {
         [, $headers] = self::headersOf('GET', '/v1/nope');

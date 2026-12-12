@@ -9,16 +9,15 @@ import '../../../l10n/app_localizations.dart';
 /// "Server: …" under the create and join forms, for self-hosters. Faint, so
 /// it doesn't distract from the form; it stands out only when a server other
 /// than the default is set (e.g. from an invite link), so that is never a
-/// surprise.
-///
-/// Only creating a flat picks the server ([editable]). Joining shows it
-/// read-only: the flat already lives somewhere, and a self-hosted invite
-/// link brings its server along.
+/// surprise. Tapping it picks another server: a flat lives on one server, so
+/// whoever joins by typing the code picks the flat's server here first.
 class ServerLink extends ConsumerWidget {
-  const ServerLink({super.key, this.editable = false, this.enabled = true});
+  const ServerLink({super.key, this.enabled = true, this.onChanged});
 
-  final bool editable;
   final bool enabled;
+
+  /// After another server was picked and saved.
+  final VoidCallback? onChanged;
 
   Future<void> _edit(BuildContext context, WidgetRef ref, String? now) async {
     final picked = await showDialog<_Pick>(
@@ -28,6 +27,7 @@ class ServerLink extends ConsumerWidget {
     if (picked == null || picked.base == now) return;
     await ref.read(sessionStorageProvider).saveServer(picked.base);
     ref.invalidate(apiServerProvider);
+    onChanged?.call();
   }
 
   @override
@@ -39,42 +39,22 @@ class ServerLink extends ConsumerWidget {
     final label = Text(
       l.serverLabel(ApiServer.label(server ?? AppConfig.apiBaseUrl)),
     );
-    const icon = Icon(Icons.dns_outlined, size: 16);
     final color = custom
         ? theme.colorScheme.primary
         : theme.colorScheme.onSurfaceVariant;
     return Center(
       child: Opacity(
         opacity: custom ? 1 : 0.5,
-        child: editable
-            ? TextButton.icon(
-                key: const ValueKey('server-link'),
-                style: TextButton.styleFrom(
-                  foregroundColor: color,
-                  textStyle: theme.textTheme.bodySmall,
-                ),
-                icon: icon,
-                label: label,
-                onPressed: enabled ? () => _edit(context, ref, server) : null,
-              )
-            // Same size and place as the button, just not tappable.
-            : Padding(
-                key: const ValueKey('server-link'),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                child: IconTheme.merge(
-                  data: IconThemeData(color: color),
-                  child: DefaultTextStyle.merge(
-                    style: theme.textTheme.bodySmall?.copyWith(color: color),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [icon, const SizedBox(width: 8), label],
-                    ),
-                  ),
-                ),
-              ),
+        child: TextButton.icon(
+          key: const ValueKey('server-link'),
+          style: TextButton.styleFrom(
+            foregroundColor: color,
+            textStyle: theme.textTheme.bodySmall,
+          ),
+          icon: const Icon(Icons.dns_outlined, size: 16),
+          label: label,
+          onPressed: enabled ? () => _edit(context, ref, server) : null,
+        ),
       ),
     );
   }

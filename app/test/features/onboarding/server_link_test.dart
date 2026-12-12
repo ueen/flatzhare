@@ -43,6 +43,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  String codeField(WidgetTester tester) => tester
+      .widget<EditableText>(find.byType(EditableText).first)
+      .controller
+      .text;
+
   Future<void> tapServerLink(WidgetTester tester) async {
     final link = find.byKey(const ValueKey('server-link'));
     await tester.scrollUntilVisible(
@@ -100,15 +105,54 @@ void main() {
     expect(find.text('Server: flat.example.com/api'), findsNothing);
   });
 
-  testWidgets('joining shows the server but does not let you change it', (
+  testWidgets('joining can pick the server and looks the code up there', (
     tester,
   ) async {
     await pumpApp(tester);
     await tester.tap(find.text('Join with an invitation code'));
     await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'tulip otter mango crane',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    verify(() => repo.previewJoin('tulip-otter-mango-crane')).called(1);
+
     await tapServerLink(tester);
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(find.textContaining('Server: '), findsOneWidget);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'flat.example.com',
+    );
+    await tester.tap(find.text('Use'));
+    await tester.pumpAndSettle();
+    expect(await SessionStorage().readServer(), 'https://flat.example.com/v1');
+    expect(find.text('Server: flat.example.com'), findsOneWidget);
+    // Same code, asked again on the new server.
+    verify(() => repo.previewJoin('tulip-otter-mango-crane')).called(1);
+  });
+
+  testWidgets('a pasted invite link sets the server and keeps the code', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Join with an invitation code'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'Join us: https://ueen.github.io/flatzhare/join'
+      '?server=${Uri.encodeQueryComponent('https://flat.example.com/v1')}'
+      '#tulip-otter-mango-crane',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    expect(await SessionStorage().readServer(), 'https://flat.example.com/v1');
+    expect(codeField(tester), 'tulip-otter-mango-crane');
+    verify(() => repo.previewJoin('tulip-otter-mango-crane')).called(1);
   });
 
   testWidgets('an invite link brings its server along', (tester) async {
@@ -127,5 +171,27 @@ void main() {
     expect(await SessionStorage().readServer(), 'https://flat.example.com/v1');
     expect(find.text('Server: flat.example.com'), findsOneWidget);
     verify(() => repo.previewJoin('tulip-otter-mango-crane')).called(1);
+  });
+
+  testWidgets('a second invite link on the join screen replaces the first', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    final router = ProviderScope.containerOf(
+      tester.element(find.byType(FlatzhareApp)),
+    ).read(routerProvider);
+    router.go('${Routes.join}#tulip-otter-mango-crane');
+    await tester.pumpAndSettle();
+    // Only the part after the # changes: the same screen stays.
+    router.go(
+      '${Routes.join}?server=${Uri.encodeQueryComponent('https://flat.example.com/v1')}'
+      '#crane-mango-otter-tulip',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    expect(codeField(tester), 'crane-mango-otter-tulip');
+    expect(await SessionStorage().readServer(), 'https://flat.example.com/v1');
+    verify(() => repo.previewJoin('crane-mango-otter-tulip')).called(1);
   });
 }

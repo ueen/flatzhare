@@ -11,8 +11,10 @@ abstract final class AppConfig {
     defaultValue: 'http://127.0.0.1:8080/v1',
   );
 
-  /// Where the web app lives, for invite links, e.g. `https://ueen.github.io/flatzhare`.
-  /// Empty: in the browser the page's own address, elsewhere no link.
+  /// Where the web app lives, for invite links from the phone apps, e.g.
+  /// `https://ueen.github.io/flatzhare`. In the browser, links point to the
+  /// page's own address instead, so a self-hosted copy of the web app invites
+  /// to itself. Empty: no links outside the browser.
   static const webBaseUrl = String.fromEnvironment('WEB_BASE_URL');
 
   static bool get isDev => flavor == 'dev';
@@ -22,8 +24,8 @@ abstract final class AppConfig {
   /// A flat on a self-hosted [server] adds `?server=<its API>`, so whoever
   /// joins lands on the right one.
   static String? inviteLink(String code, {String? server}) {
-    final base = webBaseUrl.isNotEmpty ? webBaseUrl : pageBaseUrl();
-    if (base == null || base.isEmpty) return null;
+    final base = pageBaseUrl() ?? webBaseUrl;
+    if (base.isEmpty) return null;
     return joinLink(base, code, server: server);
   }
 
@@ -36,5 +38,21 @@ abstract final class AppConfig {
         ? ''
         : '?server=${Uri.encodeQueryComponent(server)}';
     return '$trimmed/join$query#$code';
+  }
+
+  /// The code and server of an invite link in [text] (also a whole shared
+  /// message), or null when it has none. No `server` means the default one.
+  static ({String code, String? server})? parseInviteLink(String text) {
+    final match = RegExp(r'\S*/join\S*').firstMatch(text);
+    final uri = match == null ? null : Uri.tryParse(match[0]!);
+    if (uri == null) return null;
+    final segments = uri.pathSegments;
+    final at = segments.lastIndexOf('join');
+    if (at < 0) return null;
+    final code = uri.fragment.isNotEmpty
+        ? Uri.decodeComponent(uri.fragment)
+        : (at + 1 < segments.length ? segments[at + 1] : '');
+    if (code.isEmpty) return null;
+    return (code: code, server: uri.queryParameters['server']);
   }
 }

@@ -278,6 +278,12 @@ abstract class AppLocalizations {
   /// **'Copy code'**
   String get inviteCopy;
 
+  /// No description provided for @inviteCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get inviteCopyLink;
+
   /// No description provided for @inviteShareText.
   ///
   /// In en, this message translates to:
@@ -595,6 +601,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try again'**
   String get retry;
+
+  /// No description provided for @splashSlow.
+  ///
+  /// In en, this message translates to:
+  /// **'This is taking longer than usual.'**
+  String get splashSlow;
+
+  /// No description provided for @splashReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload'**
+  String get splashReload;
 
   /// No description provided for @errorNetwork.
   ///

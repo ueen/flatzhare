@@ -71,6 +71,33 @@ void main() {
     expect(link.fragment, 'a-b-c-d');
   });
 
+  test('a pasted invite link gives its code and server back', () {
+    const web = 'https://ueen.github.io/flatzhare/';
+    final self = AppConfig.joinLink(
+      web,
+      'tulip-otter-mango-crane',
+      server: 'https://flat.example.com/api/v1',
+    );
+    expect(AppConfig.parseInviteLink(self), (
+      code: 'tulip-otter-mango-crane',
+      server: 'https://flat.example.com/api/v1',
+    ));
+    // The whole shared message, and the default server.
+    expect(
+      AppConfig.parseInviteLink(
+        'Join our flat with the code a-b-c-d or this link ${web}join#a-b-c-d',
+      ),
+      (code: 'a-b-c-d', server: null),
+    );
+    // Older links carry the code in the path.
+    expect(AppConfig.parseInviteLink('https://flat.example.com/join/a-b-c-d'), (
+      code: 'a-b-c-d',
+      server: null,
+    ));
+    expect(AppConfig.parseInviteLink('tulip otter mango crane'), isNull);
+    expect(AppConfig.parseInviteLink('${web}join'), isNull);
+  });
+
   group('SessionStorage server', () {
     setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 

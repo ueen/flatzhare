@@ -117,7 +117,12 @@ class _CodeAndQr extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: _gap),
-                CopyButton(text: code, tooltip: l.inviteCopy),
+                // The link, which brings the server along; the code alone
+                // only without a web app.
+                CopyButton(
+                  text: link ?? code,
+                  tooltip: link == null ? l.inviteCopy : l.inviteCopyLink,
+                ),
               ],
             ),
           ),

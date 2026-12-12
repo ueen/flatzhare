@@ -105,6 +105,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get inviteCopy => 'Code kopieren';
 
   @override
+  String get inviteCopyLink => 'Link kopieren';
+
+  @override
   String inviteShareText(String code, String link) {
     return 'Tritt unserer WG auf Flatzhare bei, mit dem Code $code oder diesem Link $link';
   }
@@ -294,6 +297,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get retry => 'Nochmal versuchen';
+
+  @override
+  String get splashSlow => 'Das dauert länger als sonst.';
+
+  @override
+  String get splashReload => 'Neu laden';
 
   @override
   String get errorNetwork => 'Server nicht erreichbar. Prüfe deine Verbindung.';
