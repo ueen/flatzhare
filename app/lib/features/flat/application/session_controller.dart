@@ -10,8 +10,9 @@ import '../data/flat_repository.dart';
 
 /// The flat this device belongs to: `null` = not in a flat yet.
 ///
-/// Starts from the cached state (fast start, works offline) and refreshes from the API.
-/// A revoked token (someone removed this member) drops the session.
+/// Starts from the cached state right away (fast start, works offline) and
+/// refreshes from the API in the background; without a cache it waits for
+/// the API. A revoked token (someone removed this member) drops the session.
 class SessionController extends AsyncNotifier<FlatState?> {
   FlatRepository get _repo => ref.read(flatRepositoryProvider);
 
@@ -20,6 +21,11 @@ class SessionController extends AsyncNotifier<FlatState?> {
     final repo = ref.watch(flatRepositoryProvider);
     if (!await repo.hasSession()) return null;
     final cached = await repo.cachedState();
+    if (cached != null) {
+      // A slow or unreachable server must not keep the app on a spinner.
+      unawaited(_refreshAfterStart(repo));
+      return cached;
+    }
     try {
       return await repo.fetch();
     } on ApiException catch (e) {
@@ -28,10 +34,29 @@ class SessionController extends AsyncNotifier<FlatState?> {
         ref.read(sessionEndProvider.notifier).set(SessionEnd.of(e));
         return null;
       }
-      if (cached != null && e.kind != ApiErrorKind.updateRequired) {
-        return cached;
-      }
       rethrow;
+    }
+  }
+
+  /// Replaces the cached state shown at the start with the API's. Offline
+  /// the cache stays (the sync tries again); a revoked token ends the
+  /// session, and an app that is too old says so instead of the cache.
+  Future<void> _refreshAfterStart(FlatRepository repo) async {
+    // Let build() hand out the cached state first.
+    await Future<void>.delayed(Duration.zero);
+    if (!ref.mounted) return;
+    try {
+      final fresh = await repo.fetch();
+      if (ref.mounted && state.value != null) state = AsyncData(fresh);
+    } on ApiException catch (e, stack) {
+      if (!ref.mounted) return;
+      if (e.kind == ApiErrorKind.unauthorized) {
+        await expire(e);
+      } else if (e.kind == ApiErrorKind.updateRequired) {
+        state = AsyncError(e, stack);
+      }
+    } on Object {
+      // Offline or the server is down: the cache stays.
     }
   }
 
