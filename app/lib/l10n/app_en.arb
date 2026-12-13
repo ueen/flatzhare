@@ -548,6 +548,10 @@
       }
     }
   },
+  "cleaningTakeOverMineHint": "Done instead of you, you pick by whom",
+  "@cleaningTakeOverMineHint": {
+    "description": "Under Take over in the menu of my own task: someone else did it, asks who."
+  },
   "cleaningUndoDone": "Undo “done”",
   "cleaningNeverDone": "Not done yet",
   "cleaningNobodyHome": "Nobody at home",

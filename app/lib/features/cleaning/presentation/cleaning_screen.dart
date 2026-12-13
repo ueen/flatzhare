@@ -810,24 +810,30 @@ class _TaskActionsSheet extends StatelessWidget {
                 onTap: () => pick(_TaskAction.doneBy, m.id),
               ),
           ],
-          // Someone else's task is taken over; either way the who-did-it
-          // dialog follows, nobody is picked without asking.
-          if (!doneToday && rotation)
-            if (task.assigneeId != null && task.assigneeId != meId)
+          // My own task: Done counts it for me straight away, like its
+          // button. Take over (also on someone else's) asks who did it, so
+          // whoever stepped in can be put in afterwards.
+          if (!doneToday && rotation) ...[
+            if (task.assigneeId == null || task.assigneeId == meId)
+              ListTile(
+                leading: const Icon(Icons.check_circle_outline),
+                title: Text(l.cleaningDone),
+                onTap: () => task.assigneeId == null
+                    ? pick(_TaskAction.done)
+                    : pick(_TaskAction.doneBy, meId),
+              ),
+            if (task.assigneeId != null)
               ListTile(
                 leading: const Icon(Icons.swap_horiz),
                 title: Text(l.cleaningTakeOver),
                 subtitle: Text(
-                  l.cleaningTakeOverHint(names.of(task.assigneeId)),
+                  task.assigneeId == meId
+                      ? l.cleaningTakeOverMineHint
+                      : l.cleaningTakeOverHint(names.of(task.assigneeId)),
                 ),
                 onTap: () => pick(_TaskAction.done),
-              )
-            else
-              ListTile(
-                leading: const Icon(Icons.check_circle_outline),
-                title: Text(l.cleaningDone),
-                onTap: () => pick(_TaskAction.done),
               ),
+          ],
           // Only for a slip of the finger: today's tick can be taken back.
           if (task.lastCompletionId != null && on == today)
             ListTile(

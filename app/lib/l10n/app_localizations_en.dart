@@ -696,6 +696,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get cleaningTakeOverMineHint =>
+      'Done instead of you, you pick by whom';
+
+  @override
   String get cleaningUndoDone => 'Undo “done”';
 
   @override

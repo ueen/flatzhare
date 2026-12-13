@@ -542,8 +542,13 @@ void main() {
       verify(() => cleaningRepo.complete(task, memberId: null)).called(1);
     });
 
-    testWidgets('my own task has no Take over', (tester) async {
+    testWidgets('my own task: Done is mine, Take over asks who did it', (
+      tester,
+    ) async {
       final task = cleaningTask('bath', 'Clean the bathroom');
+      when(
+        () => cleaningRepo.complete(task, memberId: any(named: 'memberId')),
+      ).thenAnswer((_) async => cleaningPlan('p', 'Weekly', [task]));
       await openCleaning(
         tester,
         overview: cleaningOverview(
@@ -554,7 +559,30 @@ void main() {
       );
       await tester.longPress(find.text('Clean the bathroom'));
       await tester.pumpAndSettle();
-      expect(find.text('Take over'), findsNothing);
+      final sheet = find.byType(BottomSheet);
+      expect(
+        find.descendant(of: sheet, matching: find.byIcon(Icons.swap_horiz)),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Done instead of you, you pick by whom'),
+        findsOneWidget,
+      );
+      // Someone else did it: Take over, then pick them.
+      await tester.tap(find.text('Take over'));
+      await tester.pumpAndSettle();
+      expect(find.text('Did you do it?'), findsOneWidget);
+      await tester.tap(find.text('Jonas').last);
+      await tester.pumpAndSettle();
+      verify(() => cleaningRepo.complete(task, memberId: 'jonas')).called(1);
+
+      // Done counts it for me, nobody asked.
+      await tester.longPress(find.text('Clean the bathroom'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: sheet, matching: find.text('Done')));
+      await tester.pumpAndSettle();
+      expect(find.text('Did you do it?'), findsNothing);
+      verify(() => cleaningRepo.complete(task, memberId: null)).called(1);
     });
 
     testWidgets('a tap on the task does what its Done button does', (
