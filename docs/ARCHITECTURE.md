@@ -71,7 +71,7 @@ lib/
 ## Security notes
 
 - Member tokens live in `flutter_secure_storage`. **On web** that storage is browser storage with weaker protection than the iOS Keychain or Android Keystore; the Flat info tab will say so.
-- **Flat info** (the fourth tab, internally the *vault*: Wi-Fi, door codes, landlord contact …, Phase 5) never stores readable contents on the server. The protocol is specified in `PROTOCOL-vault.md` (to be written and approved before Phase 5).
+- **Flat info** (the fourth tab, internally the *vault*: Wi-Fi, door codes, landlord contact …, Phase 5) never stores readable contents on the server. The protocol is specified in `PROTOCOL-vault.md` (approved 2026-12-07).
 
 ## CI
 

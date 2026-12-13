@@ -3,8 +3,10 @@
 The whole API is one PHP file, `api/index.php`. It has no Composer packages at runtime (Composer
 is only for the dev tools), no framework and no build step. A normal shared PHP host is enough.
 
-**In short:** upload `index.php` and `.htaccess` into a folder on an HTTPS host, write a
-`config.php`, open `https://<host>/<folder>/v1/health`, and the app can use it.
+**In short:** upload [`index.php`](https://raw.githubusercontent.com/ueen/flatzhare/main/api/index.php) and [`.htaccess`](https://raw.githubusercontent.com/ueen/flatzhare/main/api/.htaccess) into a
+folder on an HTTPS host, open `https://<host>/<folder>/` in a browser, and the app can use it.
+Without a `config.php` it keeps its data in a SQLite file in `data/` and lets every web app call
+it; a `config.php` is only needed for MySQL/MariaDB or to change those defaults.
 
 ## What the host needs
 
@@ -24,16 +26,19 @@ handful, or if you want the host's database backups.
 1. **Make a folder** under the web root, e.g. `public_html/flatzhare/`. The API will answer at
    `https://example.org/flatzhare/v1/...`. A subdomain (`https://flat.example.org/v1/...`) works
    the same way.
-2. **Upload** from `api/`:
-   - `index.php`
-   - `.htaccess` (sends every request to `index.php`, passes the `Authorization` header through,
-     and blocks `config.php`, `data/` and the like)
-   - `data/.htaccess` (`Require all denied`; the API also creates it if it's missing)
+2. **Upload** two files from [`api/`](../api) (the latest on `main`):
+   - [`index.php`](https://raw.githubusercontent.com/ueen/flatzhare/main/api/index.php)
+   - [`.htaccess`](https://raw.githubusercontent.com/ueen/flatzhare/main/api/.htaccess) (sends every request to `index.php`, passes the
+     `Authorization` header through, and blocks `config.php`, `data/` and the like). Keep the
+     name exactly `.htaccess`; some browsers save it as `htaccess.txt`.
 
-   Don't upload `vendor/`, `tests/` or `composer.*`.
+   With SSH, `curl -fLO https://raw.githubusercontent.com/ueen/flatzhare/main/api/index.php` and the same for `.htaccess` fetch them straight onto
+   the server. The API creates `data/` with its own `.htaccess` (`Require all denied`) on the
+   first request. Nothing else from `api/` is needed: not `vendor/`, `tests/` or `composer.*`.
+
+   With SQLite (no `config.php`) you can skip to step 5.
 3. **Create a database** (MySQL/MariaDB) in the host's control panel: database, user, password.
-   Skip this for SQLite.
-4. **Write `config.php`** next to `index.php`, from `config.example.php`:
+4. **Write `config.php`** next to `index.php`, from [`config.example.php`](../api/config.example.php):
 
    ```php
    <?php
@@ -48,8 +53,9 @@ handful, or if you want the host's database backups.
 
    Every key can also come from an environment variable `FLATZHARE_<KEY>` (e.g.
    `FLATZHARE_DB_DSN`), which wins over the file.
-5. **Make `data/` writable** for PHP (`chmod 770 data` or via the file manager). It holds
-   `code.key` (see "Backups") and, with SQLite, the database.
+5. **`data/`** is created by the API next to `index.php`. It holds `code.key` (see "Backups")
+   and, with SQLite, the database. If PHP may not create it, create it yourself and make it
+   writable for PHP (`chmod 770 data` or via the file manager).
 6. **Check it.** With SSH:
 
    ```sh
@@ -58,9 +64,9 @@ handful, or if you want the host's database backups.
    ```
 
    It prints OK / WARN / FAIL for the PHP version, extensions, config, data folder, database,
-   schema and CORS, and ends with `Ready.` Without SSH, open
-   `https://example.org/flatzhare/v1/health` in a browser; it should say
-   `{"status":"ok", "api_version": …}`.
+   schema and CORS, and ends with `Ready.` Without SSH, open `https://example.org/flatzhare/` in
+   a browser: a status page says *The server is running* and shows the address to enter in the
+   app, or what's wrong. (`/v1/health` answers `{"status":"ok", …}` for scripts.)
 
    Note: the PHP on the command line is sometimes older than the one serving the website. If
    `check` complains about the PHP version, look for `php8.3` or ask the host.
@@ -68,8 +74,8 @@ handful, or if you want the host's database backups.
    default; a lock keeps two requests from doing it at once). If you prefer to do it by hand, set
    `'auto_migrate' => false` and run `php index.php migrate` after each upload.
 
-That's it: drop it on the server and it works, as long as the host has PHP 8.3 and honours
-`.htaccess`.
+That's it: drop the two files on the server and it works, as long as the host has PHP 8.3, lets
+PHP write in the folder and honours `.htaccess`.
 
 ## nginx
 
@@ -109,7 +115,9 @@ sure the `deny` rule above is in place". Test it: `https://…/flatzhare/data/co
 The phone apps don't care about CORS. The **web app** does: a browser only lets the page at
 `https://ueen.github.io/flatzhare` call your API if the API allows that origin.
 
-- `'cors_origin' => 'https://ueen.github.io'` allows the official web app.
+- Without `cors_origin` (and without a `config.php`) every website may call it, including the
+  official web app.
+- `'cors_origin' => 'https://ueen.github.io'` allows only the official web app.
 - Several: `'https://ueen.github.io, https://flat.example.org'` (e.g. if you also host the web
   app yourself).
 - `'*'` allows every website. That is not dangerous here (members authenticate with a bearer
@@ -149,24 +157,29 @@ ciphertext for at most a day.
 
 ## Moving a flat to another server
 
-Every member can export the whole flat in **Settings → Backup** (to-dos, cleaning plans,
-expenses, fixed costs, members and the flat info, not the histories). To move:
+Every member can export the whole flat in **Settings → Backup** (to-dos, cleaning plans and
+tallies, expenses, fixed costs and their split, members and the flat info, not the histories).
+To move:
 
-1. Export on a phone that's in the flat.
+1. Export on a device that's in the flat.
 2. Create a new flat on the new server (Server link on the create screen).
 3. Import the file there in Settings → Backup, then send the new invitation link to the others.
 
 ## Updating
 
-Upload the new `index.php` (and `.htaccess` if it changed). The schema migrates on the next
-request (or run `php index.php migrate`). Old app versions keep working on `/v1`; if a change
-ever needs a newer app, `min_app_version` makes the API answer "please update".
+Upload the new [`index.php`](https://raw.githubusercontent.com/ueen/flatzhare/main/api/index.php) (and `.htaccess` if it changed). The schema
+migrates on the next request (or run `php index.php migrate`). Older app versions keep working on
+`/v1`; if a change ever needs a newer app, `min_app_version` makes the API answer "please update".
+The web app at ueen.github.io always runs the latest version, so keep the API up to date when you
+use it with your server.
 
 ## Is self-hosting this easy?
 
 Yes, mostly. The parts that can trip you up:
 
 - **The host's PHP is older than 8.3.** Many panels let you pick the version per folder.
+- **PHP can't write in the folder**, so `data/` isn't created. Create `data/` yourself and make it
+  writable for PHP (`chmod 770 data`, or in the file manager).
 - **`.htaccess` is ignored** (nginx, or `AllowOverride None`). Then every URL except
   `index.php` gives 404, and `data/` might be readable. Use the nginx rules above.
 - **The `Authorization` header gets dropped** by some CGI setups. The `.htaccess` passes it

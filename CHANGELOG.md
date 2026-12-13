@@ -2,6 +2,22 @@
 
 App and API are versioned separately; the API is at `/v1` (API version 1.0.0).
 
+## 0.9.0 (unreleased, on the web app)
+
+- **Fixed costs:** who pays the landlord or provider is optional. Without anyone (a flat
+  account) everyone pays their part in and nobody pays anybody. When different flatmates pay
+  different costs, the payments are netted into as few as possible. The total heads the
+  per-person section ("Per month" once). In the diagram, what's split equally is solid and what
+  the flat's split divides (room size, percent, income) is striped.
+- **Expenses** can be split by percent; the shares add up to the amount exactly. Away
+  flatmates show the suitcase.
+- **Putzplan:** Take over on your own tasks too, for when someone else did one.
+- The app opens on the data it has and refreshes in the background, instead of waiting for a
+  slow server.
+- API: `paid_by` of fixed costs is nullable (apps before 0.9.0 get `""`); `pay_to` is netted
+  into the fewest payments.
+- Self-hosting: the server is two files (`index.php`, `.htaccess`); the README links them.
+
 ## 0.8.0 beta 3 (2026-12)
 
 - The phone app asks once for permission to send notifications.
