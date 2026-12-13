@@ -231,6 +231,8 @@ class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
             const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
+              // The same icon as an equally split cost in the list.
+              secondary: const Icon(Icons.view_week_outlined),
               title: Text(l.fixedCostSplitEqually),
               subtitle: Text(l.fixedCostSplitEquallyHint),
               value: _splitEqually,
