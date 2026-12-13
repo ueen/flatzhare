@@ -2867,11 +2867,29 @@ abstract class AppLocalizations {
   /// **'Buffer'**
   String get fixedChartBuffer;
 
-  /// No description provided for @fixedChartAreaParts.
+  /// No description provided for @fixedChartCommonPart.
   ///
   /// In en, this message translates to:
-  /// **'Of that, {room} for the room ({size} m²) and {common} for the common space.'**
-  String fixedChartAreaParts(String room, String size, String common);
+  /// **'{amount} shared equally'**
+  String fixedChartCommonPart(String amount);
+
+  /// No description provided for @fixedChartRoomPart.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} for the room ({size} m²)'**
+  String fixedChartRoomPart(String amount, String size);
+
+  /// No description provided for @fixedChartPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'{pct} % share'**
+  String fixedChartPercent(String pct);
+
+  /// No description provided for @fixedChartIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'{pct} % by income'**
+  String fixedChartIncome(String pct);
 
   /// No description provided for @fixedChartSegment.
   ///

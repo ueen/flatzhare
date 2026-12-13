@@ -16,8 +16,8 @@ Future<void> openPlanEditor(
   CleaningPlan? plan,
   bool firstPlan = false,
 }) => Navigator.of(context).push(
+  // A normal page, so it moves like the other screens (history, charts).
   MaterialPageRoute<void>(
-    fullscreenDialog: true,
     builder: (_) =>
         PlanEditorScreen(plan: plan, today: today, firstPlan: firstPlan),
   ),

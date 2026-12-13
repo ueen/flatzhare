@@ -1786,8 +1786,23 @@ class AppLocalizationsDe extends AppLocalizations {
   String get fixedChartBuffer => 'Puffer';
 
   @override
-  String fixedChartAreaParts(String room, String size, String common) {
-    return 'Davon $room fürs Zimmer ($size m²) und $common für die Gemeinschaftsfläche.';
+  String fixedChartCommonPart(String amount) {
+    return '$amount gleich geteilt';
+  }
+
+  @override
+  String fixedChartRoomPart(String amount, String size) {
+    return '$amount fürs Zimmer ($size m²)';
+  }
+
+  @override
+  String fixedChartPercent(String pct) {
+    return '$pct % Anteil';
+  }
+
+  @override
+  String fixedChartIncome(String pct) {
+    return '$pct % nach Einkommen';
   }
 
   @override
