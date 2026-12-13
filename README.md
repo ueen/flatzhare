@@ -36,6 +36,14 @@ and everyone who has it is in.
   kept only on flatmates' devices.
 - English and German.
 
+An example flat, on a phone:
+
+| To-dos | Putzplan | Money |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/todos.png" alt="To-dos: two priority items on top, then the others, a done one greyed out below a line" width="240"> | <img src="docs/screenshots/cleaning.png" alt="Putzplan: a weekly rotation with whose turn it is and what's due today, and a pool plan" width="240"> | <img src="docs/screenshots/money.png" alt="Money: fixed costs, everyone's balance, settle up, and the expenses" width="240"> |
+| **Fixed costs** | **How it adds up** | **Flat info** |
+| <img src="docs/screenshots/fixed-costs.png" alt="Fixed costs: rent split by room size, utilities split equally, and what everyone pays to whom per month" width="240"> | <img src="docs/screenshots/fixed-costs-chart.png" alt="Each flatmate's month as a bar: the part shared equally solid, the part for their room striped" width="240"> | <img src="docs/screenshots/info.png" alt="Flat info: notes with the Wi-Fi, the door code, the landlord and the recycling days" width="240"> |
+
 ## Code
 
 | Folder | What |
