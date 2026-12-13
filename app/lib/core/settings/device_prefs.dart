@@ -41,6 +41,7 @@ class DevicePrefs {
     this.language,
     this.palette = AppPalette.teal,
     this.notifications = false,
+    this.notificationsAsked = false,
   });
 
   factory DevicePrefs.fromJson(Map<String, Object?> json) => DevicePrefs(
@@ -56,6 +57,7 @@ class DevicePrefs {
       final p => AppPalette.values.asNameMap()[p] ?? AppPalette.teal,
     },
     notifications: json['notifications'] == true,
+    notificationsAsked: json['notificationsAsked'] == true,
   );
 
   /// `en` or `de` as picked by the member; null follows the device.
@@ -68,19 +70,28 @@ class DevicePrefs {
   /// Putzplan reminders and thank-yous on this device.
   final bool notifications;
 
+  /// The phone app asked once whether to turn [notifications] on, so it
+  /// doesn't ask again (the switch in Settings stays).
+  final bool notificationsAsked;
+
   Map<String, Object?> toJson() => {
     'v': 2,
     'language': language,
     'palette': palette.name,
     'notifications': notifications,
+    'notificationsAsked': notificationsAsked,
   };
 
-  DevicePrefs copyWith({AppPalette? palette, bool? notifications}) =>
-      DevicePrefs(
-        language: language,
-        palette: palette ?? this.palette,
-        notifications: notifications ?? this.notifications,
-      );
+  DevicePrefs copyWith({
+    AppPalette? palette,
+    bool? notifications,
+    bool? notificationsAsked,
+  }) => DevicePrefs(
+    language: language,
+    palette: palette ?? this.palette,
+    notifications: notifications ?? this.notifications,
+    notificationsAsked: notificationsAsked ?? this.notificationsAsked,
+  );
 }
 
 /// Where the device keeps its preferences.
@@ -123,6 +134,7 @@ class DevicePrefsController extends Notifier<DevicePrefs> {
       language: language,
       palette: state.palette,
       notifications: state.notifications,
+      notificationsAsked: state.notificationsAsked,
     ),
   );
 
@@ -131,6 +143,9 @@ class DevicePrefsController extends Notifier<DevicePrefs> {
 
   Future<void> setNotifications({required bool on}) =>
       _set(state.copyWith(notifications: on));
+
+  Future<void> markNotificationsAsked() =>
+      _set(state.copyWith(notificationsAsked: true));
 
   Future<void> _set(DevicePrefs prefs) {
     state = prefs;

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -158,6 +159,17 @@ class FlatNotifications {
     final overview = _ref.read(cleaningOverviewProvider).value;
     if (overview != null) unawaited(checkCleaning(overview));
     return true;
+  }
+
+  /// The phone app asks once, the first time a flat is open: without it
+  /// notifications stay off until someone finds the switch in Settings.
+  /// The web waits for the switch (browsers want a tap before they ask).
+  Future<void> askOnce() async {
+    if (kIsWeb) return;
+    final prefs = _ref.read(devicePrefsProvider);
+    if (prefs.notifications || prefs.notificationsAsked) return;
+    await _ref.read(devicePrefsProvider.notifier).markNotificationsAsked();
+    await enable();
   }
 
   Future<void> disable() async {
