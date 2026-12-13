@@ -127,9 +127,7 @@ class FixedCostsScreen extends ConsumerWidget {
                   opacity: c.active ? 1 : 0.55,
                   child: ListTile(
                     leading: Icon(
-                      c.active
-                          ? Icons.event_repeat_outlined
-                          : Icons.pause_circle_outline,
+                      _costIcon(c, overview?.fixedSplit.split.mode),
                     ),
                     title: Text(c.title),
                     subtitle: Text(
@@ -204,6 +202,18 @@ class FixedCostsScreen extends ConsumerWidget {
         },
       ),
     );
+  }
+
+  /// The icon of a cost in the list says how it's split: scales when it's
+  /// split equally (its own switch, or the flat-wide split is equal), the
+  /// split header's pie when it follows the flat-wide split, and a pause sign
+  /// while it's paused.
+  IconData _costIcon(FixedCost cost, CostSplitMode? mode) {
+    if (!cost.active) return Icons.pause_circle_outline;
+    if (cost.splitEqually || mode == null || mode == CostSplitMode.equal) {
+      return Icons.balance;
+    }
+    return Icons.pie_chart_outline;
   }
 
   String _splitSummary(BuildContext context, FixedSplit fixed) {
