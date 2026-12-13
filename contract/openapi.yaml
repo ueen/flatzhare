@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Flatzhare API
-  version: 1.0.0
+  version: 1.0.1
   summary: To-dos, cleaning plan, money and shared flat info for a flat share.
   description: |
     Single source of truth for the Flatzhare API. The Dart client in `app/lib/core/api/generated`

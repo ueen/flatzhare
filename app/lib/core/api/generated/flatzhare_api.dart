@@ -13,7 +13,7 @@ import 'clients/money_client.dart';
 import 'clients/cleaning_client.dart';
 import 'clients/vault_client.dart';
 
-/// Flatzhare API `v1.0.0`.
+/// Flatzhare API `v1.0.1`.
 ///
 /// To-dos, cleaning plan, money and shared flat info for a flat share.
 ///
@@ -41,7 +41,7 @@ class FlatzhareApi {
   final Dio _dio;
   final String? _baseUrl;
 
-  static String get version => '1.0.0';
+  static String get version => '1.0.1';
 
   SystemClient? _system;
   FlatClient? _flat;
