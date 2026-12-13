@@ -2,6 +2,15 @@
 
 App and API are versioned separately; the API is at `/v1` (API version 1.0.0).
 
+## 0.8.0 beta 3 (2026-12)
+
+- The phone app asks once for permission to send notifications.
+- Fixed costs: the diagram shows how each share came about (shared equally, by room size,
+  percent, income or set by hand), and each cost's icon says whether it follows the split
+  or is split equally.
+- Putzplan: a thin line between tasks, brighter check circles on the light theme, and the
+  plan editor opens like the other pages. The tally chart is hidden for now.
+
 ## 0.8.0 beta 2 (2026-12)
 
 - **Notifications:** a Putzplan reminder at 9:00 (with what's due tomorrow), late tasks
