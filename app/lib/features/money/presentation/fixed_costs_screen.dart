@@ -204,14 +204,14 @@ class FixedCostsScreen extends ConsumerWidget {
     );
   }
 
-  /// The icon of a cost in the list says how it's split: scales when it's
+  /// The icon of a cost in the list says how it's split: equal columns when it's
   /// split equally (its own switch, or the flat-wide split is equal), the
   /// split header's pie when it follows the flat-wide split, and a pause sign
   /// while it's paused.
   IconData _costIcon(FixedCost cost, CostSplitMode? mode) {
     if (!cost.active) return Icons.pause_circle_outline;
     if (cost.splitEqually || mode == null || mode == CostSplitMode.equal) {
-      return Icons.balance;
+      return Icons.view_week_outlined;
     }
     return Icons.pie_chart_outline;
   }
