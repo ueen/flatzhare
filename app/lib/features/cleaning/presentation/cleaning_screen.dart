@@ -480,6 +480,21 @@ Color? _urgentColor(BuildContext context, TaskState state) {
   };
 }
 
+/// The colour of a task's round toggle. On the light theme the toggle uses
+/// brighter tones than the text, since a thin icon in the dark amber and red
+/// looks dull; on the dark theme it matches the text.
+Color? _toggleColor(BuildContext context, TaskState state) {
+  final scheme = Theme.of(context).colorScheme;
+  if (scheme.brightness == Brightness.dark) {
+    return _urgentColor(context, state);
+  }
+  return switch (state) {
+    TaskState.overdue => const Color(0xFFE53935),
+    TaskState.due => const Color(0xFFF08A00),
+    _ => null,
+  };
+}
+
 /// The round toggle of a task row: empty and grey before the task is due,
 /// amber when it's due and red when it's overdue, and filled once it's done
 /// (tap again to undo). Pool rows have a plain circle at the start; Rotation
@@ -519,7 +534,7 @@ class _DoneCircle extends StatelessWidget {
         onPressed: task.lastCompletionId == null ? null : onToggle,
       );
     }
-    final color = _urgentColor(context, task.state) ?? scheme.outline;
+    final color = _toggleColor(context, task.state) ?? scheme.outline;
     return IconButton(
       tooltip: l.cleaningMarkDone,
       icon: Icon(
