@@ -108,11 +108,14 @@ void main() {
     expect(find.text('5.00 each'), findsOneWidget);
   });
 
-  Future<void> openNewExpense(WidgetTester tester) async {
+  Future<void> openNewExpense(
+    WidgetTester tester, {
+    String amount = '30',
+  }) async {
     await tester.tap(find.byTooltip('Add expense'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'Pizza');
-    await tester.enterText(find.byType(TextField).at(1), '30');
+    await tester.enterText(find.byType(TextField).at(1), amount);
     await tester.pumpAndSettle();
   }
 
@@ -160,14 +163,14 @@ void main() {
     await openNewExpense(tester);
     final jonas = find.byKey(const ValueKey('split-chip-jonas'));
     expect(
-      find.descendant(of: jonas, matching: find.byIcon(Icons.flight_takeoff)),
+      find.descendant(of: jonas, matching: find.byIcon(Icons.luggage_outlined)),
       findsOneWidget,
     );
     expect(selected(tester, 'jonas'), isFalse);
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('split-chip-me')),
-        matching: find.byIcon(Icons.flight_takeoff),
+        matching: find.byIcon(Icons.luggage_outlined),
       ),
       findsNothing,
     );
@@ -228,6 +231,73 @@ void main() {
     expect(captured.single, const [
       ExpenseShare(memberId: 'me', shareCents: 2000),
       ExpenseShare(memberId: 'jonas', shareCents: 1000),
+    ]);
+  });
+
+  testWidgets('split by percent: adds up to 100 %, shares add up exactly', (
+    tester,
+  ) async {
+    when(
+      () => money.addExpense(
+        title: any(named: 'title'),
+        amountCents: any(named: 'amountCents'),
+        paidBy: any(named: 'paidBy'),
+        splitBetween: any(named: 'splitBetween'),
+        shares: any(named: 'shares'),
+        spentOn: any(named: 'spentOn'),
+      ),
+    ).thenAnswer((_) async => expense('n', 'Pizza', 1000));
+    await pump(tester, moneyOverview());
+    await openNewExpense(tester, amount: '10');
+
+    await tester.tap(find.byKey(const ValueKey('split-custom')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('%'));
+    await tester.pumpAndSettle();
+    // The equal split carries over: 5.00 each is 50 % each.
+    expect(find.widgetWithText(TextField, '50'), findsNWidgets(2));
+    expect(find.text('Together 100 % of 100 %'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('share-me')), '66,67');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Together 116.67 % of 100 %, 16.67 % too much'),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    verifyNever(
+      () => money.addExpense(
+        title: any(named: 'title'),
+        amountCents: any(named: 'amountCents'),
+        paidBy: any(named: 'paidBy'),
+        splitBetween: any(named: 'splitBetween'),
+        shares: any(named: 'shares'),
+        spentOn: any(named: 'spentOn'),
+      ),
+    );
+
+    await tester.enterText(find.byKey(const ValueKey('share-jonas')), '33.33');
+    await tester.pumpAndSettle();
+    expect(find.text('Together 100 % of 100 %'), findsOneWidget);
+    // What each percentage comes to.
+    expect(find.text('6.67'), findsOneWidget);
+    expect(find.text('3.33'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    final captured = verify(
+      () => money.addExpense(
+        title: 'Pizza',
+        amountCents: 1000,
+        paidBy: 'me',
+        splitBetween: any(named: 'splitBetween'),
+        shares: captureAny(named: 'shares'),
+        spentOn: any(named: 'spentOn'),
+      ),
+    ).captured;
+    expect(captured.single, const [
+      ExpenseShare(memberId: 'me', shareCents: 667),
+      ExpenseShare(memberId: 'jonas', shareCents: 333),
     ]);
   });
 

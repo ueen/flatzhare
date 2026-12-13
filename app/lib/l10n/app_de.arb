@@ -127,6 +127,7 @@
   "expenseSplitAbout": "Etwa {amount} pro Person (ganze Rappen/Cents)",
   "expenseSplitCustom": "Ungleich aufteilen",
   "expenseSplitEqual": "Gleich aufteilen",
+  "expenseSplitByAmount": "Beträge",
   "expenseSplitTogether": "Zusammen {sum} von {total}",
   "expenseSplitMissing": "{amount} fehlen",
   "expenseSplitOver": "{amount} zu viel",

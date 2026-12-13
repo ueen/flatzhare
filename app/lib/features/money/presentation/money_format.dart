@@ -12,6 +12,17 @@ String _locale(BuildContext context) =>
 String amountText(BuildContext context, int cents) =>
     formatCents(cents, _locale(context));
 
+/// `33.33` / `33,33` for basis points (10000 = 100 %): up to two decimals,
+/// none when they're zero. No % sign.
+String percentText(BuildContext context, int basisPoints) =>
+    NumberFormat.decimalPatternDigits(
+          locale: _locale(context),
+          decimalDigits: 2,
+        )
+        .format(basisPoints / 100)
+        .replaceAll(RegExp(r'[^\d.,]'), '')
+        .replaceFirst(RegExp(r'[.,]?0+$'), '');
+
 /// `28 Nov 2026` for a `YYYY-MM-DD` date.
 String dayText(BuildContext context, String ymd) {
   final date = DateTime.tryParse(ymd);
