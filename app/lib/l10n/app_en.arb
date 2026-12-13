@@ -363,7 +363,7 @@
     }
   },
   "fixedCostsTitle": "Fixed costs",
-  "fixedCostsIntro": "Rent, internet and the like. They're kept apart from the balances: each month everyone pays their part to whoever pays the bill.",
+  "fixedCostsIntro": "Rent, internet and the like. They're kept apart from the balances: each month everyone pays their part to whoever pays the bill, or into the flat account.",
   "fixedCostsNone": "No fixed costs yet",
   "fixedCostsNoneHint": "Tap + to add rent or internet.",
   "fixedCostNew": "Add fixed cost",
@@ -372,6 +372,11 @@
   "fixedCostAmountLabel": "Amount per period",
   "fixedCostPaidBy": "Who pays the landlord or provider",
   "fixedCostPaidByHint": "This person gets the others' shares back.",
+  "fixedCostNoPayer": "Nobody, a flat account",
+  "@fixedCostNoPayer": {
+    "description": "Who pays a fixed cost: nobody in particular, it is paid from a shared account."
+  },
+  "fixedCostNoPayerHint": "Everyone pays their part into the flat account.",
   "fixedCostPaused": "paused",
   "fixedCostDeleteTitle": "Delete “{title}”?",
   "@fixedCostDeleteTitle": {
@@ -883,7 +888,6 @@
   "fixedCostSplitEquallyTag": "split equally",
   "fixedCostsMonthTotal": "Per month",
   "fixedCostsCosts": "Costs",
-  "fixedCostsEachMonth": "Each month",
   "fixedCostsPerMonth": "{amount} a month",
   "@fixedCostsPerMonth": {
     "placeholders": {

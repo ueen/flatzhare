@@ -544,7 +544,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fixedCostsIntro =>
-      'Rent, internet and the like. They\'re kept apart from the balances: each month everyone pays their part to whoever pays the bill.';
+      'Rent, internet and the like. They\'re kept apart from the balances: each month everyone pays their part to whoever pays the bill, or into the flat account.';
 
   @override
   String get fixedCostsNone => 'No fixed costs yet';
@@ -570,6 +570,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get fixedCostPaidByHint =>
       'This person gets the others\' shares back.';
+
+  @override
+  String get fixedCostNoPayer => 'Nobody, a flat account';
+
+  @override
+  String get fixedCostNoPayerHint =>
+      'Everyone pays their part into the flat account.';
 
   @override
   String get fixedCostPaused => 'paused';
@@ -1164,9 +1171,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fixedCostsCosts => 'Costs';
-
-  @override
-  String get fixedCostsEachMonth => 'Each month';
 
   @override
   String fixedCostsPerMonth(String amount) {

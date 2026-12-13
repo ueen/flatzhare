@@ -1504,15 +1504,32 @@ final class ApiTest extends TestCase
         self::assertSame(0, $m['fixed_split']['version']);
         self::assertSame('equal', $m['fixed_split']['split']['mode']);
         self::assertSame('fixed_cost_created', $m['activity'][0]['action']);
-        // Everyone's month, and whom they pay.
+        // Everyone's month, and whom they pay: netted, in as few payments as possible. A doesn't
+        // pay B 10.00 for the internet while B pays A 500.00 rent; B pays A 480.00.
         $totals = array_column($m['fixed_totals'], null, 'member_id');
         self::assertSame(51000, $totals[$a]['total_cents']);
-        self::assertSame([['member_id' => $b, 'amount_cents' => 1000]], $totals[$a]['pay_to']);
-        self::assertSame([['member_id' => $a, 'amount_cents' => 50000]], $totals[$b]['pay_to']);
-        self::assertEqualsCanonicalizing(
-            [['member_id' => $a, 'amount_cents' => 50000], ['member_id' => $b, 'amount_cents' => 1000]],
-            $totals[$c]['pay_to'],
-        );
+        self::assertSame([], $totals[$a]['pay_to']);
+        self::assertSame([['member_id' => $a, 'amount_cents' => 48000]], $totals[$b]['pay_to']);
+        self::assertSame([['member_id' => $a, 'amount_cents' => 51000]], $totals[$c]['pay_to']);
+
+        // Paid from a flat account: no payer, nobody pays anybody for it.
+        $res = self::call('POST', '/v1/fixed-costs', ['title' => 'Electricity', 'amount_cents' => 6000, 'split_equally' => true], $token);
+        self::assertMatches('FixedCost', $res, 201);
+        self::assertIsArray($res['body']);
+        self::assertNull($res['body']['paid_by']);
+        $power = $res['body'];
+        $totals = array_column(self::money($token)['fixed_totals'], null, 'member_id');
+        self::assertSame(53000, $totals[$a]['total_cents']);
+        self::assertSame([['member_id' => $a, 'amount_cents' => 51000]], $totals[$c]['pay_to']);
+        // Older apps send '' for no payer.
+        $res = self::call('PUT', '/v1/fixed-costs/' . $power['id'], [
+            'title' => 'Power', 'amount_cents' => 6000, 'paid_by' => '', 'split_equally' => true,
+        ], $token, ['If-Match' => (string) $power['version']]);
+        self::assertMatches('FixedCost', $res, 200);
+        self::assertIsArray($res['body']);
+        self::assertNull($res['body']['paid_by']);
+        $res = self::call('DELETE', '/v1/fixed-costs/' . $power['id'], null, $token);
+        self::assertSame(204, $res['status']);
 
         // Paused costs count for nobody.
         $put = ['title' => 'Rent', 'amount_cents' => 160000, 'paid_by' => $a, 'active' => false];

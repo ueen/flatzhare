@@ -196,27 +196,25 @@ void main() {
     expect(plan.shares['r2'], {'a': 2000, 'b': 2000, 'c': 2000});
     expect(plan.shares['r1'], {'a': 58333, 'b': 50001, 'c': 41666});
     expect(plan.shares['r3'], {'a': 3889, 'b': 3333, 'c': 2778});
+    // Whom to pay comes from the server.
     expect(plan.totals, const [
       FixedTotal(
         memberId: 'a',
         totalCents: 65222,
         bufferCents: 1000,
-        payTo: [PayTo(memberId: 'b', amountCents: 2031)],
+        payTo: [],
       ),
       FixedTotal(
         memberId: 'b',
         totalCents: 56334,
         bufferCents: 1000,
-        payTo: [PayTo(memberId: 'a', amountCents: 54298)],
+        payTo: [],
       ),
       FixedTotal(
         memberId: 'c',
         totalCents: 47444,
         bufferCents: 1000,
-        payTo: [
-          PayTo(memberId: 'a', amountCents: 45401),
-          PayTo(memberId: 'b', amountCents: 2043),
-        ],
+        payTo: [],
       ),
     ]);
   });

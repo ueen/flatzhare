@@ -14,10 +14,12 @@ abstract class BackupFixedCost with _$BackupFixedCost {
   const factory BackupFixedCost({
     required String title,
     @JsonKey(name: 'amount_cents') required int amountCents,
-    @JsonKey(name: 'paid_by') required String paidBy,
     @JsonKey(name: 'split_equally') @Default(false) bool splitEqually,
     @Default(true) bool active,
     FixedCostInterval? interval,
+
+    /// Null for nobody in particular (a flat account).
+    @JsonKey(name: 'paid_by') String? paidBy,
     @JsonKey(name: 'start_month') String? startMonth,
   }) = _BackupFixedCost;
 

@@ -21,8 +21,8 @@ import 'fixed_split_sheet.dart';
 import 'money_format.dart';
 
 /// Rent, internet, electricity …: kept apart from the balances. A header says
-/// how the flat splits them, then the costs, then what everyone pays each
-/// month and to whom.
+/// how the flat splits them, then the costs, then their total per month,
+/// split up again into what everyone pays and to whom.
 class FixedCostsScreen extends ConsumerWidget {
   const FixedCostsScreen({super.key});
 
@@ -133,7 +133,9 @@ class FixedCostsScreen extends ConsumerWidget {
                     subtitle: Text(
                       [
                         intervalText(l, c.interval),
-                        l.expensePaidByName(names.of(c.paidBy)),
+                        // Apps before 0.9.0 got '' for nobody.
+                        if (c.paidBy case final by? when by.isNotEmpty)
+                          l.expensePaidByName(names.of(by)),
                         if (c.splitEqually) l.fixedCostSplitEquallyTag,
                         if (!c.active) l.fixedCostPaused,
                       ].join(', '),
@@ -160,36 +162,37 @@ class FixedCostsScreen extends ConsumerWidget {
                     onTap: () => showFixedCostSheet(context, cost: c),
                   ),
                 ),
-              // The total sits under the amounts, as on a bill.
-              if (costs.isNotEmpty)
+              // All costs add up to the month, which then splits up into
+              // what everyone pays. Its amount lines up with theirs.
+              if (costs.isNotEmpty) ...[
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Divider(height: 1),
+                ),
                 Padding(
                   key: const ValueKey('fixed-costs-total'),
-                  padding: const EdgeInsets.fromLTRB(16, 4, 24, 0),
-                  child: Column(
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 4),
+                  child: Row(
                     children: [
-                      const Divider(height: 1),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              l.fixedCostsMonthTotal,
-                              style: theme.textTheme.titleSmall,
-                            ),
+                      Expanded(
+                        child: Text(
+                          l.fixedCostsMonthTotal,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: theme.colorScheme.primary,
                           ),
-                          Text(
-                            amountText(context, together),
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
+                        ),
+                      ),
+                      Text(
+                        amountText(context, together),
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
                 ),
+              ],
               if (sortedTotals.any((t) => t.totalCents > 0)) ...[
-                header(l.fixedCostsEachMonth),
                 for (final t in sortedTotals)
                   _TotalTile(total: t, totals: totals, names: names),
                 // A new flatmate shares the fixed costs right away.

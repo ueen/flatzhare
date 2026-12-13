@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 mixin _$FixedTotal {
 
 @JsonKey(name: 'member_id') String get memberId;/// Their shares of all active fixed costs plus the buffer.
-@JsonKey(name: 'total_cents') int get totalCents;@JsonKey(name: 'buffer_cents') int get bufferCents;/// The members who pay the providers, and how much to give them. Without themselves.
+@JsonKey(name: 'total_cents') int get totalCents;@JsonKey(name: 'buffer_cents') int get bufferCents;/// Whom to pay how much each month so that those who pay the providers get the others' shares back, in as few payments as possible across the flat (a member never pays someone who also pays them). Costs without a payer need no payments. Without themselves.
 @JsonKey(name: 'pay_to') List<PayTo> get payTo;
 /// Create a copy of FixedTotal
 /// with the given fields replaced by the non-null parameter values.
@@ -221,9 +221,9 @@ class _FixedTotal implements FixedTotal {
 /// Their shares of all active fixed costs plus the buffer.
 @override@JsonKey(name: 'total_cents') final  int totalCents;
 @override@JsonKey(name: 'buffer_cents') final  int bufferCents;
-/// The members who pay the providers, and how much to give them. Without themselves.
+/// Whom to pay how much each month so that those who pay the providers get the others' shares back, in as few payments as possible across the flat (a member never pays someone who also pays them). Costs without a payer need no payments. Without themselves.
  final  List<PayTo> _payTo;
-/// The members who pay the providers, and how much to give them. Without themselves.
+/// Whom to pay how much each month so that those who pay the providers get the others' shares back, in as few payments as possible across the flat (a member never pays someone who also pays them). Costs without a payer need no payments. Without themselves.
 @override@JsonKey(name: 'pay_to') List<PayTo> get payTo {
   if (_payTo is EqualUnmodifiableListView) return _payTo;
   // ignore: implicit_dynamic_type

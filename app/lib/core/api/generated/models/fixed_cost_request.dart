@@ -14,9 +14,11 @@ abstract class FixedCostRequest with _$FixedCostRequest {
   const factory FixedCostRequest({
     required String title,
     @JsonKey(name: 'amount_cents') required int amountCents,
-    @JsonKey(name: 'paid_by') required String paidBy,
     @JsonKey(name: 'split_equally') @Default(false) bool splitEqually,
     @Default(true) bool active,
+
+    /// Who pays the landlord / provider; null or missing for nobody in particular (a flat account).
+    @JsonKey(name: 'paid_by') String? paidBy,
     FixedCostInterval? interval,
   }) = _FixedCostRequest;
 

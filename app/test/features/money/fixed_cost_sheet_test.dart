@@ -115,7 +115,31 @@ void main() {
     expect(r.amountCents, 6000);
     expect(r.interval, FixedCostInterval.quarterly);
     expect(r.splitEqually, isTrue);
-    expect(r.paidBy, 'me');
+    // Nobody in particular pays it unless picked (a flat account).
+    expect(r.paidBy, isNull);
+  });
+
+  testWidgets('who pays the provider can be picked, and picked away', (
+    tester,
+  ) async {
+    await openFixedCosts(tester);
+    await tester.tap(find.byTooltip('Add fixed cost'));
+    await tester.pumpAndSettle();
+    await type(tester, 'What for?', 'Rent');
+    await type(tester, 'Amount per period', '1500');
+    expect(find.text('Nobody, a flat account'), findsOneWidget);
+    expect(
+      find.text('Everyone pays their part into the flat account.'),
+      findsOneWidget,
+    );
+    await tapIn(tester, find.byKey(const ValueKey('fixed-cost-payer')));
+    await tapIn(tester, find.text('Jonas').last);
+    expect(
+      find.text("This person gets the others' shares back."),
+      findsOneWidget,
+    );
+    await tapIn(tester, find.widgetWithText(FilledButton, 'Save'));
+    expect(saved().paidBy, 'jonas');
   });
 
   testWidgets('by room size: live shares and the split that is sent', (
@@ -322,15 +346,19 @@ void main() {
         ),
       ],
     );
-    // The month's total sits right under the costs.
+    // The month's total heads what everyone pays, once, lined up with
+    // their amounts.
     final total = find.byKey(const ValueKey('fixed-costs-total'));
+    expect(find.text('Per month'), findsOneWidget);
     expect(
       find.descendant(of: total, matching: find.text('Per month')),
       findsOneWidget,
     );
+    final sum = find.descendant(of: total, matching: find.text('1,560.00'));
+    expect(sum, findsOneWidget);
     expect(
-      find.descendant(of: total, matching: find.text('1,560.00')),
-      findsOneWidget,
+      tester.getTopRight(sum).dx,
+      tester.getTopRight(find.text('780.00').first).dx,
     );
     expect(find.textContaining('split equally'), findsOneWidget);
     expect(

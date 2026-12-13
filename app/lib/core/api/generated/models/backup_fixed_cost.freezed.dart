@@ -15,7 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$BackupFixedCost {
 
- String get title;@JsonKey(name: 'amount_cents') int get amountCents;@JsonKey(name: 'paid_by') String get paidBy;@JsonKey(name: 'split_equally') bool get splitEqually; bool get active; FixedCostInterval? get interval;@JsonKey(name: 'start_month') String? get startMonth;
+ String get title;@JsonKey(name: 'amount_cents') int get amountCents;@JsonKey(name: 'split_equally') bool get splitEqually; bool get active; FixedCostInterval? get interval;/// Null for nobody in particular (a flat account).
+@JsonKey(name: 'paid_by') String? get paidBy;@JsonKey(name: 'start_month') String? get startMonth;
 /// Create a copy of BackupFixedCost
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +29,16 @@ $BackupFixedCostCopyWith<BackupFixedCost> get copyWith => _$BackupFixedCostCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BackupFixedCost&&(identical(other.title, title) || other.title == title)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.paidBy, paidBy) || other.paidBy == paidBy)&&(identical(other.splitEqually, splitEqually) || other.splitEqually == splitEqually)&&(identical(other.active, active) || other.active == active)&&(identical(other.interval, interval) || other.interval == interval)&&(identical(other.startMonth, startMonth) || other.startMonth == startMonth));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BackupFixedCost&&(identical(other.title, title) || other.title == title)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.splitEqually, splitEqually) || other.splitEqually == splitEqually)&&(identical(other.active, active) || other.active == active)&&(identical(other.interval, interval) || other.interval == interval)&&(identical(other.paidBy, paidBy) || other.paidBy == paidBy)&&(identical(other.startMonth, startMonth) || other.startMonth == startMonth));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,title,amountCents,paidBy,splitEqually,active,interval,startMonth);
+int get hashCode => Object.hash(runtimeType,title,amountCents,splitEqually,active,interval,paidBy,startMonth);
 
 @override
 String toString() {
-  return 'BackupFixedCost(title: $title, amountCents: $amountCents, paidBy: $paidBy, splitEqually: $splitEqually, active: $active, interval: $interval, startMonth: $startMonth)';
+  return 'BackupFixedCost(title: $title, amountCents: $amountCents, splitEqually: $splitEqually, active: $active, interval: $interval, paidBy: $paidBy, startMonth: $startMonth)';
 }
 
 
@@ -48,7 +49,7 @@ abstract mixin class $BackupFixedCostCopyWith<$Res>  {
   factory $BackupFixedCostCopyWith(BackupFixedCost value, $Res Function(BackupFixedCost) _then) = _$BackupFixedCostCopyWithImpl;
 @useResult
 $Res call({
- String title,@JsonKey(name: 'amount_cents') int amountCents,@JsonKey(name: 'paid_by') String paidBy,@JsonKey(name: 'split_equally') bool splitEqually, bool active, FixedCostInterval? interval,@JsonKey(name: 'start_month') String? startMonth
+ String title,@JsonKey(name: 'amount_cents') int amountCents,@JsonKey(name: 'split_equally') bool splitEqually, bool active, FixedCostInterval? interval,@JsonKey(name: 'paid_by') String? paidBy,@JsonKey(name: 'start_month') String? startMonth
 });
 
 
@@ -65,15 +66,15 @@ class _$BackupFixedCostCopyWithImpl<$Res>
 
 /// Create a copy of BackupFixedCost
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? title = null,Object? amountCents = null,Object? paidBy = null,Object? splitEqually = null,Object? active = null,Object? interval = freezed,Object? startMonth = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? title = null,Object? amountCents = null,Object? splitEqually = null,Object? active = null,Object? interval = freezed,Object? paidBy = freezed,Object? startMonth = freezed,}) {
   return _then(_self.copyWith(
 title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,amountCents: null == amountCents ? _self.amountCents : amountCents // ignore: cast_nullable_to_non_nullable
-as int,paidBy: null == paidBy ? _self.paidBy : paidBy // ignore: cast_nullable_to_non_nullable
-as String,splitEqually: null == splitEqually ? _self.splitEqually : splitEqually // ignore: cast_nullable_to_non_nullable
+as int,splitEqually: null == splitEqually ? _self.splitEqually : splitEqually // ignore: cast_nullable_to_non_nullable
 as bool,active: null == active ? _self.active : active // ignore: cast_nullable_to_non_nullable
 as bool,interval: freezed == interval ? _self.interval : interval // ignore: cast_nullable_to_non_nullable
-as FixedCostInterval?,startMonth: freezed == startMonth ? _self.startMonth : startMonth // ignore: cast_nullable_to_non_nullable
+as FixedCostInterval?,paidBy: freezed == paidBy ? _self.paidBy : paidBy // ignore: cast_nullable_to_non_nullable
+as String?,startMonth: freezed == startMonth ? _self.startMonth : startMonth // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -159,10 +160,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String title, @JsonKey(name: 'amount_cents')  int amountCents, @JsonKey(name: 'paid_by')  String paidBy, @JsonKey(name: 'split_equally')  bool splitEqually,  bool active,  FixedCostInterval? interval, @JsonKey(name: 'start_month')  String? startMonth)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String title, @JsonKey(name: 'amount_cents')  int amountCents, @JsonKey(name: 'split_equally')  bool splitEqually,  bool active,  FixedCostInterval? interval, @JsonKey(name: 'paid_by')  String? paidBy, @JsonKey(name: 'start_month')  String? startMonth)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _BackupFixedCost() when $default != null:
-return $default(_that.title,_that.amountCents,_that.paidBy,_that.splitEqually,_that.active,_that.interval,_that.startMonth);case _:
+return $default(_that.title,_that.amountCents,_that.splitEqually,_that.active,_that.interval,_that.paidBy,_that.startMonth);case _:
   return orElse();
 
 }
@@ -180,10 +181,10 @@ return $default(_that.title,_that.amountCents,_that.paidBy,_that.splitEqually,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String title, @JsonKey(name: 'amount_cents')  int amountCents, @JsonKey(name: 'paid_by')  String paidBy, @JsonKey(name: 'split_equally')  bool splitEqually,  bool active,  FixedCostInterval? interval, @JsonKey(name: 'start_month')  String? startMonth)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String title, @JsonKey(name: 'amount_cents')  int amountCents, @JsonKey(name: 'split_equally')  bool splitEqually,  bool active,  FixedCostInterval? interval, @JsonKey(name: 'paid_by')  String? paidBy, @JsonKey(name: 'start_month')  String? startMonth)  $default,) {final _that = this;
 switch (_that) {
 case _BackupFixedCost():
-return $default(_that.title,_that.amountCents,_that.paidBy,_that.splitEqually,_that.active,_that.interval,_that.startMonth);case _:
+return $default(_that.title,_that.amountCents,_that.splitEqually,_that.active,_that.interval,_that.paidBy,_that.startMonth);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -200,10 +201,10 @@ return $default(_that.title,_that.amountCents,_that.paidBy,_that.splitEqually,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String title, @JsonKey(name: 'amount_cents')  int amountCents, @JsonKey(name: 'paid_by')  String paidBy, @JsonKey(name: 'split_equally')  bool splitEqually,  bool active,  FixedCostInterval? interval, @JsonKey(name: 'start_month')  String? startMonth)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String title, @JsonKey(name: 'amount_cents')  int amountCents, @JsonKey(name: 'split_equally')  bool splitEqually,  bool active,  FixedCostInterval? interval, @JsonKey(name: 'paid_by')  String? paidBy, @JsonKey(name: 'start_month')  String? startMonth)?  $default,) {final _that = this;
 switch (_that) {
 case _BackupFixedCost() when $default != null:
-return $default(_that.title,_that.amountCents,_that.paidBy,_that.splitEqually,_that.active,_that.interval,_that.startMonth);case _:
+return $default(_that.title,_that.amountCents,_that.splitEqually,_that.active,_that.interval,_that.paidBy,_that.startMonth);case _:
   return null;
 
 }
@@ -215,15 +216,16 @@ return $default(_that.title,_that.amountCents,_that.paidBy,_that.splitEqually,_t
 @JsonSerializable()
 
 class _BackupFixedCost implements BackupFixedCost {
-  const _BackupFixedCost({required this.title, @JsonKey(name: 'amount_cents') required this.amountCents, @JsonKey(name: 'paid_by') required this.paidBy, @JsonKey(name: 'split_equally') this.splitEqually = false, this.active = true, this.interval, @JsonKey(name: 'start_month') this.startMonth});
+  const _BackupFixedCost({required this.title, @JsonKey(name: 'amount_cents') required this.amountCents, @JsonKey(name: 'split_equally') this.splitEqually = false, this.active = true, this.interval, @JsonKey(name: 'paid_by') this.paidBy, @JsonKey(name: 'start_month') this.startMonth});
   factory _BackupFixedCost.fromJson(Map<String, dynamic> json) => _$BackupFixedCostFromJson(json);
 
 @override final  String title;
 @override@JsonKey(name: 'amount_cents') final  int amountCents;
-@override@JsonKey(name: 'paid_by') final  String paidBy;
 @override@JsonKey(name: 'split_equally') final  bool splitEqually;
 @override@JsonKey() final  bool active;
 @override final  FixedCostInterval? interval;
+/// Null for nobody in particular (a flat account).
+@override@JsonKey(name: 'paid_by') final  String? paidBy;
 @override@JsonKey(name: 'start_month') final  String? startMonth;
 
 /// Create a copy of BackupFixedCost
@@ -239,16 +241,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _BackupFixedCost&&(identical(other.title, title) || other.title == title)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.paidBy, paidBy) || other.paidBy == paidBy)&&(identical(other.splitEqually, splitEqually) || other.splitEqually == splitEqually)&&(identical(other.active, active) || other.active == active)&&(identical(other.interval, interval) || other.interval == interval)&&(identical(other.startMonth, startMonth) || other.startMonth == startMonth));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _BackupFixedCost&&(identical(other.title, title) || other.title == title)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.splitEqually, splitEqually) || other.splitEqually == splitEqually)&&(identical(other.active, active) || other.active == active)&&(identical(other.interval, interval) || other.interval == interval)&&(identical(other.paidBy, paidBy) || other.paidBy == paidBy)&&(identical(other.startMonth, startMonth) || other.startMonth == startMonth));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,title,amountCents,paidBy,splitEqually,active,interval,startMonth);
+int get hashCode => Object.hash(runtimeType,title,amountCents,splitEqually,active,interval,paidBy,startMonth);
 
 @override
 String toString() {
-  return 'BackupFixedCost(title: $title, amountCents: $amountCents, paidBy: $paidBy, splitEqually: $splitEqually, active: $active, interval: $interval, startMonth: $startMonth)';
+  return 'BackupFixedCost(title: $title, amountCents: $amountCents, splitEqually: $splitEqually, active: $active, interval: $interval, paidBy: $paidBy, startMonth: $startMonth)';
 }
 
 
@@ -259,7 +261,7 @@ abstract mixin class _$BackupFixedCostCopyWith<$Res> implements $BackupFixedCost
   factory _$BackupFixedCostCopyWith(_BackupFixedCost value, $Res Function(_BackupFixedCost) _then) = __$BackupFixedCostCopyWithImpl;
 @override @useResult
 $Res call({
- String title,@JsonKey(name: 'amount_cents') int amountCents,@JsonKey(name: 'paid_by') String paidBy,@JsonKey(name: 'split_equally') bool splitEqually, bool active, FixedCostInterval? interval,@JsonKey(name: 'start_month') String? startMonth
+ String title,@JsonKey(name: 'amount_cents') int amountCents,@JsonKey(name: 'split_equally') bool splitEqually, bool active, FixedCostInterval? interval,@JsonKey(name: 'paid_by') String? paidBy,@JsonKey(name: 'start_month') String? startMonth
 });
 
 
@@ -276,15 +278,15 @@ class __$BackupFixedCostCopyWithImpl<$Res>
 
 /// Create a copy of BackupFixedCost
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? title = null,Object? amountCents = null,Object? paidBy = null,Object? splitEqually = null,Object? active = null,Object? interval = freezed,Object? startMonth = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? title = null,Object? amountCents = null,Object? splitEqually = null,Object? active = null,Object? interval = freezed,Object? paidBy = freezed,Object? startMonth = freezed,}) {
   return _then(_BackupFixedCost(
 title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,amountCents: null == amountCents ? _self.amountCents : amountCents // ignore: cast_nullable_to_non_nullable
-as int,paidBy: null == paidBy ? _self.paidBy : paidBy // ignore: cast_nullable_to_non_nullable
-as String,splitEqually: null == splitEqually ? _self.splitEqually : splitEqually // ignore: cast_nullable_to_non_nullable
+as int,splitEqually: null == splitEqually ? _self.splitEqually : splitEqually // ignore: cast_nullable_to_non_nullable
 as bool,active: null == active ? _self.active : active // ignore: cast_nullable_to_non_nullable
 as bool,interval: freezed == interval ? _self.interval : interval // ignore: cast_nullable_to_non_nullable
-as FixedCostInterval?,startMonth: freezed == startMonth ? _self.startMonth : startMonth // ignore: cast_nullable_to_non_nullable
+as FixedCostInterval?,paidBy: freezed == paidBy ? _self.paidBy : paidBy // ignore: cast_nullable_to_non_nullable
+as String?,startMonth: freezed == startMonth ? _self.startMonth : startMonth // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

@@ -19,7 +19,7 @@ abstract class FixedTotal with _$FixedTotal {
     @JsonKey(name: 'total_cents') required int totalCents,
     @JsonKey(name: 'buffer_cents') required int bufferCents,
 
-    /// The members who pay the providers, and how much to give them. Without themselves.
+    /// Whom to pay how much each month so that those who pay the providers get the others' shares back, in as few payments as possible across the flat (a member never pays someone who also pays them). Costs without a payer need no payments. Without themselves.
     @JsonKey(name: 'pay_to') required List<PayTo> payTo,
   }) = _FixedTotal;
 

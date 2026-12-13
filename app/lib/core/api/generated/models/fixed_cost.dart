@@ -22,8 +22,8 @@ abstract class FixedCost with _$FixedCost {
     /// amount_cents per month (quarterly ÷ 3, yearly ÷ 12, rounded to cents).
     @JsonKey(name: 'monthly_cents') required int monthlyCents,
 
-    /// The member who pays the landlord / provider.
-    @JsonKey(name: 'paid_by') required String paidBy,
+    /// The member who pays the landlord / provider. Null: nobody in particular, e.g. it's paid from a shared flat account, so nobody pays anybody for it. (Apps before 0.9.0 get an empty string instead.)
+    @JsonKey(name: 'paid_by') required String? paidBy,
 
     /// Shared equally by everyone in the flat instead of by the flat's split (e.g. utilities).
     @JsonKey(name: 'split_equally') required bool splitEqually,
