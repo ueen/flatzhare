@@ -6,6 +6,11 @@ name: Pages
 on:
   push:
     branches: [main]
+    # Docs and screenshots don't change the app.
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - 'LICENSE'
   workflow_dispatch:
 
 permissions:
