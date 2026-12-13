@@ -9,10 +9,12 @@ import '../../../l10n/app_localizations.dart';
 import '../../flat/application/session_controller.dart';
 import '../data/money_repository.dart';
 import '../domain/cents.dart';
+import '../domain/cost_split.dart';
 import 'money_format.dart';
 
 /// Adds an expense, or edits [expense]: what, how much, who paid, who shares
-/// it (default: everyone who is home, or amounts set by hand) and when. An
+/// it (default: everyone who is home, or amounts or percentages set by hand)
+/// and when. An
 /// expense is deleted from here, not by swiping the list.
 Future<void> showExpenseSheet(BuildContext context, {Expense? expense}) =>
     showModalBottomSheet<void>(
@@ -42,9 +44,12 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
   late String _paidBy;
   late Set<String> _split;
 
-  /// Amounts set by hand per member (an unequal split); null while the
-  /// amount is split equally.
+  /// Amounts (or with [_percent] percentages) set by hand per member, an
+  /// unequal split; null while the amount is split equally.
   Map<String, TextEditingController>? _custom;
+
+  /// The hand-set fields hold percentages of the amount, not amounts.
+  bool _percent = false;
   late DateTime _day;
   bool _busy = false;
   bool _tried = false;
@@ -103,25 +108,43 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
 
   int? get _cents => parseCents(_amount.text);
 
-  /// The hand-set amount of [id]; an empty field counts as zero.
-  int? _shareOf(String id) {
+  /// What [id]'s field holds: cents, or with [_percent] basis points
+  /// (10000 = 100 %). An empty field counts as zero; null if it isn't a
+  /// number.
+  int? _fieldOf(String id) {
     final text = _custom?[id]?.text.trim() ?? '';
-    return text.isEmpty ? 0 : parseCents(text);
+    if (text.isEmpty) return 0;
+    if (!_percent) return parseCents(text);
+    final pct = parseDecimal(text, decimals: 2);
+    return pct == null || pct > 100 ? null : decimalUnits(pct, 100);
   }
 
-  /// The hand-set amounts together, or null if one of them isn't a number.
+  /// The fields together, or null if one of them isn't a number.
   int? get _customSum {
     var sum = 0;
     for (final id in _split) {
-      final c = _shareOf(id);
+      final c = _fieldOf(id);
       if (c == null) return null;
       sum += c;
     }
     return sum;
   }
 
-  bool get _sharesValid =>
-      _custom == null || (_cents != null && _customSum == _cents);
+  /// What the fields must add up to: the amount, or 100 %.
+  int? get _customTarget => _percent ? 10000 : _cents;
+
+  /// The hand-set shares in cents, or null while they don't add up.
+  /// Percentages are turned into cents that add up to the amount exactly.
+  Map<String, int>? get _customCents {
+    final cents = _cents;
+    if (_custom == null || cents == null || _customSum != _customTarget) {
+      return null;
+    }
+    final fields = {for (final id in _split) id: _fieldOf(id)!};
+    return _percent ? weightedShares(cents, fields) : fields;
+  }
+
+  bool get _sharesValid => _custom == null || _customCents != null;
 
   bool get _valid =>
       _title.text.trim().isNotEmpty &&
@@ -143,14 +166,50 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
         _custom = null;
         return;
       }
-      final ids = _split.toList();
-      final equal = equalSplit(_cents ?? 0, ids.length);
-      _custom = {
-        for (final (i, id) in ids.indexed)
-          id: TextEditingController(
-            text: _cents == null ? '' : amountText(context, equal[i]),
-          ),
-      };
+      _custom = {for (final id in _split) id: TextEditingController()};
+      _fill(_equalFields());
+    });
+  }
+
+  /// The equal split in the current unit (in the order of [_split]).
+  Map<String, int>? _equalFields() {
+    final total = _customTarget;
+    if (total == null) return null;
+    final ids = _split.toList();
+    final equal = equalSplit(total, ids.length);
+    return {for (final (i, id) in ids.indexed) id: equal[i]};
+  }
+
+  /// Writes [values] (cents, or basis points with [_percent]) into the
+  /// fields; null empties them.
+  void _fill(Map<String, int>? values) {
+    for (final id in _split) {
+      final v = values?[id];
+      _custom![id]!.text = v == null
+          ? ''
+          : _percent
+          ? percentText(context, v)
+          : amountText(context, v);
+    }
+  }
+
+  /// Switches the fields between amounts and percentages, carrying over
+  /// what's typed when it adds up, else starting from the equal split.
+  void _setPercent(bool percent) {
+    if (percent == _percent) return;
+    setState(() {
+      final cents = _cents;
+      final fields = _customSum == _customTarget && cents != null
+          ? {for (final id in _split) id: _fieldOf(id)!}
+          : null;
+      _percent = percent;
+      if (fields == null) {
+        _fill(_equalFields());
+      } else if (percent) {
+        _fill(weightedShares(10000, fields));
+      } else {
+        _fill(weightedShares(cents!, fields));
+      }
     });
   }
 
@@ -229,12 +288,13 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
     });
     final repo = ref.read(moneyRepositoryProvider);
     final title = _title.text.trim();
-    final shares = _custom == null
+    final byHand = _customCents;
+    final shares = byHand == null
         ? null
         : [
             for (final id in _split)
-              if (_shareOf(id)! > 0)
-                ExpenseShare(memberId: id, shareCents: _shareOf(id)!),
+              if (byHand[id]! > 0)
+                ExpenseShare(memberId: id, shareCents: byHand[id]!),
           ];
     final split = shares == null
         ? (_split.toList()..sort())
@@ -297,6 +357,11 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
         : equalSplit(cents, _split.length);
     final custom = _custom;
     final customSum = _customSum;
+    final customTarget = _customTarget;
+    final customCents = _customCents;
+    // Sums and differences in the unit of the fields.
+    String unitText(int v) =>
+        _percent ? '${percentText(context, v)} %' : amountText(context, v);
     final away = {
       for (final m in flat.members)
         if (m.status == MemberStatus.away) m.id,
@@ -406,7 +471,7 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
                             if (away.contains(key)) ...[
                               const SizedBox(width: 6),
                               Icon(
-                                Icons.flight_takeoff,
+                                Icons.luggage_outlined,
                                 size: 16,
                                 semanticLabel: l.memberAway,
                               ),
@@ -421,6 +486,23 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
             ),
             const SizedBox(height: 8),
             if (custom != null && _split.isNotEmpty) ...[
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: SegmentedButton<bool>(
+                  key: const ValueKey('split-unit'),
+                  segments: [
+                    ButtonSegment(
+                      value: false,
+                      label: Text(l.expenseSplitByAmount),
+                    ),
+                    const ButtonSegment(value: true, label: Text('%')),
+                  ],
+                  selected: {_percent},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (v) => _setPercent(v.first),
+                ),
+              ),
+              const SizedBox(height: 8),
               for (final MapEntry(:key, :value) in people.entries)
                 if (_split.contains(key))
                   Padding(
@@ -428,6 +510,17 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
                     child: Row(
                       children: [
                         Expanded(child: Text(value)),
+                        // What a percentage comes to, once they add up.
+                        if (_percent && customCents != null)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 12),
+                            child: Text(
+                              amountText(context, customCents[key] ?? 0),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.outline,
+                              ),
+                            ),
+                          ),
                         SizedBox(
                           width: 128,
                           child: TextField(
@@ -441,10 +534,14 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
                             onChanged: (_) => setState(() {}),
                             decoration: InputDecoration(
                               isDense: true,
-                              hintText: amountText(context, 0),
-                              errorText: _shareOf(key) == null
-                                  ? l.amountInvalid
+                              hintText: _percent ? '0' : amountText(context, 0),
+                              suffixText: _percent ? '%' : null,
+                              errorText: _fieldOf(key) == null
+                                  ? (_percent
+                                        ? l.splitPercentInvalid
+                                        : l.amountInvalid)
                                   : null,
+                              errorMaxLines: 2,
                             ),
                           ),
                         ),
@@ -455,15 +552,17 @@ class _ExpenseSheetState extends ConsumerState<ExpenseSheet> {
                 key: const ValueKey('split-custom-sum'),
                 [
                   l.expenseSplitTogether(
-                    amountText(context, customSum ?? 0),
-                    amountText(context, cents ?? 0),
+                    unitText(customSum ?? 0),
+                    unitText(customTarget ?? 0),
                   ),
-                  if (cents != null && customSum != null && customSum < cents)
-                    l.expenseSplitMissing(
-                      amountText(context, cents - customSum),
-                    ),
-                  if (cents != null && customSum != null && customSum > cents)
-                    l.expenseSplitOver(amountText(context, customSum - cents)),
+                  if (customTarget != null &&
+                      customSum != null &&
+                      customSum < customTarget)
+                    l.expenseSplitMissing(unitText(customTarget - customSum)),
+                  if (customTarget != null &&
+                      customSum != null &&
+                      customSum > customTarget)
+                    l.expenseSplitOver(unitText(customSum - customTarget)),
                 ].join(', '),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: !_sharesValid && (_tried || (customSum ?? 0) > 0)

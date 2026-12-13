@@ -452,6 +452,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get expenseSplitEqual => 'Split equally';
 
   @override
+  String get expenseSplitByAmount => 'Amounts';
+
+  @override
   String expenseSplitTogether(String sum, String total) {
     return 'Together $sum of $total';
   }

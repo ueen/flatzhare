@@ -860,6 +860,12 @@ abstract class AppLocalizations {
   /// **'Split equally'**
   String get expenseSplitEqual;
 
+  /// Split unequally: the fields hold amounts (the other choice is %).
+  ///
+  /// In en, this message translates to:
+  /// **'Amounts'**
+  String get expenseSplitByAmount;
+
   /// No description provided for @expenseSplitTogether.
   ///
   /// In en, this message translates to:

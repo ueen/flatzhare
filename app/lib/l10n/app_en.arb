@@ -252,6 +252,10 @@
   },
   "expenseSplitCustom": "Split unequally",
   "expenseSplitEqual": "Split equally",
+  "expenseSplitByAmount": "Amounts",
+  "@expenseSplitByAmount": {
+    "description": "Split unequally: the fields hold amounts (the other choice is %)."
+  },
   "expenseSplitTogether": "Together {sum} of {total}",
   "@expenseSplitTogether": {
     "placeholders": {
