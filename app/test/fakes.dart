@@ -73,7 +73,10 @@ List<Override> appOverrides(
   CleaningRepository? cleaningRepo,
   FakeVaultController Function()? vault,
   FairGuessStore? fairGuesses,
-  DevicePrefs prefs = const DevicePrefs(language: 'en'),
+  DevicePrefs prefs = const DevicePrefs(
+    language: 'en',
+    notificationsAsked: true,
+  ),
   DevicePrefsStore? prefsStore,
   LocalNotifications? notifications,
   MockSyncController? syncController,

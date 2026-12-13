@@ -98,6 +98,18 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     }, fireImmediately: true);
     _refresh();
     _startTimer();
+    // Once per phone: the OS asks whether Flatzhare may notify.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_askForNotifications());
+    });
+  }
+
+  Future<void> _askForNotifications() async {
+    try {
+      await ref.read(flatNotificationsProvider).askOnce();
+    } on Object {
+      // No prompt possible now; the switch in Settings still works.
+    }
   }
 
   @override

@@ -10,6 +10,11 @@ void main() {
       final back = DevicePrefs.fromJson(prefs.toJson());
       expect(back.language, 'de');
       expect(back.palette, AppPalette.violet);
+      expect(back.notificationsAsked, isFalse);
+      const asked = DevicePrefs(notifications: true, notificationsAsked: true);
+      final again = DevicePrefs.fromJson(asked.toJson());
+      expect(again.notifications, isTrue);
+      expect(again.notificationsAsked, isTrue);
     });
 
     test('unknown values fall back to the defaults', () {

@@ -31,7 +31,10 @@ void main() {
     FlatState? state,
     DevicePrefsStore? prefsStore,
     FakeNotifications? notifications,
-    DevicePrefs prefs = const DevicePrefs(language: 'en'),
+    DevicePrefs prefs = const DevicePrefs(
+      language: 'en',
+      notificationsAsked: true,
+    ),
   }) async {
     if (state != null) {
       when(() => repo.cachedState()).thenAnswer((_) async => state);
@@ -147,7 +150,11 @@ void main() {
       tester,
     ) async {
       final store = MemoryDevicePrefsStore();
-      await openSettings(tester, prefsStore: store, prefs: const DevicePrefs());
+      await openSettings(
+        tester,
+        prefsStore: store,
+        prefs: const DevicePrefs(notificationsAsked: true),
+      );
       await tester.scrollUntilVisible(find.text('Language'), 200);
       // The test device speaks English.
       expect(find.text('Device language (English)'), findsOne);
@@ -188,6 +195,41 @@ void main() {
 
   group('notifications', () {
     final toggle = find.byKey(const ValueKey('notifications-switch'));
+
+    testWidgets('the phone app asks once and turns them on', (tester) async {
+      final store = MemoryDevicePrefsStore();
+      await openSettings(
+        tester,
+        prefsStore: store,
+        prefs: const DevicePrefs(language: 'en'),
+      );
+      expect(store.saved?.notificationsAsked, isTrue);
+      expect(store.saved?.notifications, isTrue);
+      await tester.scrollUntilVisible(toggle, 200);
+      expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    });
+
+    testWidgets('a no to the first ask stays off and is not asked again', (
+      tester,
+    ) async {
+      final store = MemoryDevicePrefsStore();
+      await openSettings(
+        tester,
+        prefsStore: store,
+        notifications: FakeNotifications(allowed: false),
+        prefs: const DevicePrefs(language: 'en'),
+      );
+      expect(store.saved?.notificationsAsked, isTrue);
+      expect(store.saved?.notifications, isFalse);
+      await tester.scrollUntilVisible(toggle, 200);
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    });
+
+    testWidgets('asked before: no new ask', (tester) async {
+      final store = MemoryDevicePrefsStore();
+      await openSettings(tester, prefsStore: store);
+      expect(store.saved, isNull);
+    });
 
     testWidgets('turning them on asks, stores and plans reminders', (
       tester,
