@@ -117,6 +117,9 @@ void main() {
       tester.widget<Icon>(iconOf('Rent').first).icon,
       Icons.pie_chart_outline,
     );
-    expect(tester.widget<Icon>(iconOf('Internet').first).icon, Icons.balance);
+    expect(
+      tester.widget<Icon>(iconOf('Internet').first).icon,
+      Icons.view_week_outlined,
+    );
   });
 }
