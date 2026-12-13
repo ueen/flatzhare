@@ -442,7 +442,9 @@ class _PlanCard extends StatelessWidget {
                 ),
               ),
             ),
-          for (final t in tasks)
+          for (final (i, t) in tasks.indexed) ...[
+            // A thin line between tasks, so each row reads as its own.
+            if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
             if (pool)
               _PoolTaskTile(
                 key: ValueKey(t.id),
@@ -465,6 +467,7 @@ class _PlanCard extends StatelessWidget {
                     t.state == TaskState.done ? onUndo(t) : onDone(t),
                 onMore: () => onMore(t),
               ),
+          ],
           const SizedBox(height: 4),
         ],
       ),
