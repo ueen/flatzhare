@@ -727,7 +727,7 @@ void main() {
       expect(find.text('75% fair 50%'), findsOneWidget);
       expect(find.text('25% fair 50%'), findsOneWidget);
       expect(find.text('Last week Jonas 4, Anna 2'), findsOneWidget);
-    });
+    }, skip: true); // The shares chart is hidden for now (2026-12-13).
 
     testWidgets('a new tally needs a name', (tester) async {
       when(
@@ -771,12 +771,8 @@ void main() {
 
       await openCleaning(tester, overview: cleaningOverview(tallies: [dishes]));
       expect(find.text('Last 7 days'), findsOneWidget);
-      await tester.tap(find.byTooltip('Who did how much'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Last 7 days, since'), findsOneWidget);
-      expect(find.text('Before that Jonas 1'), findsOneWidget);
-      Navigator.of(tester.element(find.text('Before that Jonas 1'))).pop();
-      await tester.pumpAndSettle();
+      // The shares chart is hidden for now.
+      expect(find.byTooltip('Who did how much'), findsNothing);
 
       await tester.tap(find.byTooltip('Edit'));
       await tester.pumpAndSettle();

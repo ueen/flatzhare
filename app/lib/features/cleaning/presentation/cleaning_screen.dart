@@ -257,18 +257,8 @@ class _CleaningScreenState extends ConsumerState<CleaningScreen> {
                 action: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (o.tallies.isNotEmpty)
-                      IconButton(
-                        tooltip: l.tallyShares,
-                        icon: const Icon(Icons.pie_chart_outline),
-                        onPressed: () => showTallyShares(
-                          context,
-                          tallies: o.tallies,
-                          names: names,
-                          memberIds: memberIds,
-                          today: o.today,
-                        ),
-                      ),
+                    // The tally shares chart (showTallyShares) is hidden
+                    // for now; it may come back.
                     IconButton(
                       tooltip: l.tallyNew,
                       icon: const Icon(Icons.add),

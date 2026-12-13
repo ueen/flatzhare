@@ -74,17 +74,20 @@ void main() {
     // Common space 500.00 equally, the other 500.00 by 20 : 10 m².
     expect(find.text('Anna'), findsOneWidget);
     expect(find.text('608.33'), findsOneWidget);
-    expect(find.text('Rent 583.33'), findsOneWidget);
-    expect(find.text('Internet 20.00'), findsNWidgets(2));
-    expect(find.text('Buffer 5.00'), findsNWidgets(2));
-    expect(
-      find.text(
-        'Of that, 333.33 for the room (20 m²) and 250.00 for the common space.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Rent'), findsNWidgets(2));
+    expect(find.text('583.33'), findsOneWidget);
+    expect(find.text('Internet'), findsNWidgets(2));
+    expect(find.text('20.00'), findsNWidgets(2));
+    expect(find.text('Buffer'), findsNWidgets(2));
+    expect(find.text('5.00'), findsNWidgets(2));
+    // How the rent came about: half of it equally, the rest by room size.
+    expect(find.text('250.00 shared equally'), findsNWidgets(2));
+    expect(find.text('333.33 for the room (20 m²)'), findsOneWidget);
+    // Internet is split equally, whatever the flat-wide split says.
+    expect(find.text('split equally'), findsNWidgets(2));
     expect(find.text('Jonas'), findsOneWidget);
     expect(find.text('441.67'), findsOneWidget);
-    expect(find.text('Rent 416.67'), findsOneWidget);
+    expect(find.text('416.67'), findsOneWidget);
+    expect(find.text('166.67 for the room (10 m²)'), findsOneWidget);
   });
 }

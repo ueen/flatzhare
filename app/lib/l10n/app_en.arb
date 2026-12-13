@@ -68,7 +68,13 @@
   "settingsDeviceHint": "Only on this device. Your flatmates keep their own.",
   "languageLabel": "Language",
   "languageDevice": "Device language ({language})",
-  "@languageDevice": {"placeholders": {"language": {"type": "String"}}},
+  "@languageDevice": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
   "colorLabel": "Colour",
   "paletteTeal": "Teal",
   "paletteBlue": "Blue",
@@ -1377,16 +1383,37 @@
   "fixedChartTitle": "How it adds up",
   "fixedChartIntro": "Each bar is one person's month. The costs are in the same order in every bar.",
   "fixedChartBuffer": "Buffer",
-  "fixedChartAreaParts": "Of that, {room} for the room ({size} m²) and {common} for the common space.",
-  "@fixedChartAreaParts": {
+  "fixedChartCommonPart": "{amount} shared equally",
+  "@fixedChartCommonPart": {
     "placeholders": {
-      "room": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "fixedChartRoomPart": "{amount} for the room ({size} m²)",
+  "@fixedChartRoomPart": {
+    "placeholders": {
+      "amount": {
         "type": "String"
       },
       "size": {
         "type": "String"
-      },
-      "common": {
+      }
+    }
+  },
+  "fixedChartPercent": "{pct} % share",
+  "@fixedChartPercent": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "fixedChartIncome": "{pct} % by income",
+  "@fixedChartIncome": {
+    "placeholders": {
+      "pct": {
         "type": "String"
       }
     }
