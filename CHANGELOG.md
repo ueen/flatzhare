@@ -1,6 +1,6 @@
 # Changelog
 
-App and API are versioned separately; the API is at `/v1` (API version 1.0.0).
+App and API are versioned separately; the API is at `/v1` (API version 1.0.1).
 
 ## 0.9.0 (unreleased, on the web app)
 
@@ -14,8 +14,9 @@ App and API are versioned separately; the API is at `/v1` (API version 1.0.0).
 - **Putzplan:** Take over on your own tasks too, for when someone else did one.
 - The app opens on the data it has and refreshes in the background, instead of waiting for a
   slow server.
-- API: `paid_by` of fixed costs is nullable (apps before 0.9.0 get `""`); `pay_to` is netted
-  into the fewest payments.
+- API 1.0.1 (compatible, older apps keep working): `paid_by` of fixed costs is nullable (apps
+  before 0.9.0 get `""`); `pay_to` is netted into the fewest payments. The web app 0.9.0 needs
+  it to save a fixed cost without a payer.
 - Self-hosting: the server is two files (`index.php`, `.htaccess`); the README links them.
 
 ## 0.8.0 beta 3 (2026-12)
