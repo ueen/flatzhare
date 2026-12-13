@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flatzhare/core/api/api_exception.dart';
 import 'package:flatzhare/core/api/generated/export.dart';
+import 'package:flatzhare/core/router/app_router.dart';
 import 'package:flatzhare/features/flat/application/session_controller.dart';
 import 'package:flatzhare/features/flat/data/flat_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,7 +51,7 @@ void main() {
       expect(state?.flat.name, 'Sunny Side');
     });
 
-    test('offline: falls back to the cached state', () async {
+    test('offline: stays on the cached state', () async {
       when(() => repo.hasSession()).thenAnswer((_) async => true);
       when(
         () => repo.cachedState(),
@@ -57,18 +60,55 @@ void main() {
         () => repo.fetch(),
       ).thenThrow(const ApiException(ApiErrorKind.network));
       final c = container();
+      final sub = c.listen(sessionControllerProvider, (_, _) {});
+      addTearDown(sub.close);
       final state = await c.read(sessionControllerProvider.future);
       expect(state?.flat.name, 'Cached');
+      await pumpEventQueue();
+      expect(c.read(sessionControllerProvider).value?.flat.name, 'Cached');
+    });
+
+    test('with a cache: shows it at once, then the API state', () async {
+      when(() => repo.hasSession()).thenAnswer((_) async => true);
+      when(
+        () => repo.cachedState(),
+      ).thenAnswer((_) async => flatState(name: 'Cached'));
+      final answer = Completer<FlatState>();
+      when(() => repo.fetch()).thenAnswer((_) => answer.future);
+      final c = container();
+      final sub = c.listen(sessionControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+      // The API hasn't answered yet, the cached flat is there anyway.
+      final state = await c.read(sessionControllerProvider.future);
+      expect(state?.flat.name, 'Cached');
+      answer.complete(flatState(name: 'Fresh'));
+      await pumpEventQueue();
+      expect(c.read(sessionControllerProvider).value?.flat.name, 'Fresh');
     });
 
     test('revoked token: forgets the flat', () async {
+      when(() => repo.hasSession()).thenAnswer((_) async => true);
+      when(() => repo.cachedState()).thenAnswer((_) async => null);
+      when(
+        () => repo.fetch(),
+      ).thenThrow(const ApiException(ApiErrorKind.unauthorized));
+      final c = container();
+      expect(await c.read(sessionControllerProvider.future), isNull);
+      verify(() => repo.forget()).called(1);
+    });
+
+    test('revoked token behind the cache: forgets the flat', () async {
       when(() => repo.hasSession()).thenAnswer((_) async => true);
       when(() => repo.cachedState()).thenAnswer((_) async => flatState());
       when(
         () => repo.fetch(),
       ).thenThrow(const ApiException(ApiErrorKind.unauthorized));
       final c = container();
-      expect(await c.read(sessionControllerProvider.future), isNull);
+      final sub = c.listen(sessionControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+      await c.read(sessionControllerProvider.future);
+      await pumpEventQueue();
+      expect(c.read(sessionControllerProvider).value, isNull);
       verify(() => repo.forget()).called(1);
     });
 
@@ -81,10 +121,12 @@ void main() {
       final c = container();
       final sub = c.listen(sessionControllerProvider, (_, _) {});
       addTearDown(sub.close);
-      await expectLater(
-        c.read(sessionControllerProvider.future),
-        throwsA(isA<ApiException>()),
-      );
+      await c.read(sessionControllerProvider.future);
+      await pumpEventQueue();
+      final state = c.read(sessionControllerProvider);
+      expect(state.error, isA<ApiException>());
+      // The router stops at the splash, which shows the update hint.
+      expect(redirectFor(state, Uri.parse('/todos')), startsWith('/splash'));
     });
   });
 

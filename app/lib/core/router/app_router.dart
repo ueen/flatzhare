@@ -18,6 +18,7 @@ import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/onboarding/presentation/welcome_screen.dart';
 import '../../features/shell/presentation/home_shell.dart';
 import '../../features/todos/presentation/todos_screen.dart';
+import '../api/api_exception.dart';
 
 abstract final class Routes {
   static const splash = '/splash';
@@ -50,7 +51,11 @@ String? redirectFor(AsyncValue<Object?> session, Uri uri) {
       path == Routes.join ||
       path.startsWith('${Routes.join}/');
 
-  if (!session.hasValue) {
+  // An app that is too old stops at the splash, even with a cached flat.
+  final tooOld =
+      session.error is ApiException &&
+      (session.error! as ApiException).kind == ApiErrorKind.updateRequired;
+  if (!session.hasValue || tooOld) {
     // Still loading, or failed with nothing cached: the splash shows progress or the error.
     if (path == Routes.splash) return null;
     final from = path == '/'
