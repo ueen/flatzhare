@@ -1229,6 +1229,12 @@ abstract class AppLocalizations {
   /// **'Done instead of {assignee}, you pick by whom'**
   String cleaningTakeOverHint(String assignee);
 
+  /// Under Take over in the menu of my own task: someone else did it, asks who.
+  ///
+  /// In en, this message translates to:
+  /// **'Done instead of you, you pick by whom'**
+  String get cleaningTakeOverMineHint;
+
   /// No description provided for @cleaningUndoDone.
   ///
   /// In en, this message translates to:

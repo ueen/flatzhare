@@ -700,6 +700,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get cleaningTakeOverMineHint =>
+      'Statt dir erledigt, du wählst von wem';
+
+  @override
   String get cleaningUndoDone => '„Erledigt“ zurücknehmen';
 
   @override
