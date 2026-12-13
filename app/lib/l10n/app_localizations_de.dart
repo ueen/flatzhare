@@ -550,7 +550,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get fixedCostsIntro =>
-      'Miete, Internet und Ähnliches. Sie laufen getrennt von den Salden: Jeden Monat zahlen alle ihren Teil an die Person, die die Rechnung bezahlt.';
+      'Miete, Internet und Ähnliches. Sie laufen getrennt von den Salden: Jeden Monat zahlen alle ihren Teil an die Person, die die Rechnung bezahlt, oder aufs WG-Konto.';
 
   @override
   String get fixedCostsNone => 'Noch keine Fixkosten';
@@ -577,6 +577,12 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get fixedCostPaidByHint =>
       'Diese Person bekommt die Anteile der anderen zurück.';
+
+  @override
+  String get fixedCostNoPayer => 'Niemand, ein WG-Konto';
+
+  @override
+  String get fixedCostNoPayerHint => 'Alle zahlen ihren Teil aufs WG-Konto.';
 
   @override
   String get fixedCostPaused => 'pausiert';
@@ -1179,9 +1185,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get fixedCostsCosts => 'Kosten';
-
-  @override
-  String get fixedCostsEachMonth => 'Pro Monat';
 
   @override
   String fixedCostsPerMonth(String amount) {

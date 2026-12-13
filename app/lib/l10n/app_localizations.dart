@@ -1007,7 +1007,7 @@ abstract class AppLocalizations {
   /// No description provided for @fixedCostsIntro.
   ///
   /// In en, this message translates to:
-  /// **'Rent, internet and the like. They\'re kept apart from the balances: each month everyone pays their part to whoever pays the bill.'**
+  /// **'Rent, internet and the like. They\'re kept apart from the balances: each month everyone pays their part to whoever pays the bill, or into the flat account.'**
   String get fixedCostsIntro;
 
   /// No description provided for @fixedCostsNone.
@@ -1057,6 +1057,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This person gets the others\' shares back.'**
   String get fixedCostPaidByHint;
+
+  /// Who pays a fixed cost: nobody in particular, it is paid from a shared account.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody, a flat account'**
+  String get fixedCostNoPayer;
+
+  /// No description provided for @fixedCostNoPayerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone pays their part into the flat account.'**
+  String get fixedCostNoPayerHint;
 
   /// No description provided for @fixedCostPaused.
   ///
@@ -1990,12 +2002,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Costs'**
   String get fixedCostsCosts;
-
-  /// No description provided for @fixedCostsEachMonth.
-  ///
-  /// In en, this message translates to:
-  /// **'Each month'**
-  String get fixedCostsEachMonth;
 
   /// No description provided for @fixedCostsPerMonth.
   ///

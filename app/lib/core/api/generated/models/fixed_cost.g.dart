@@ -12,7 +12,7 @@ _FixedCost _$FixedCostFromJson(Map<String, dynamic> json) => _FixedCost(
   amountCents: (json['amount_cents'] as num).toInt(),
   interval: FixedCostInterval.fromJson(json['interval'] as String),
   monthlyCents: (json['monthly_cents'] as num).toInt(),
-  paidBy: json['paid_by'] as String,
+  paidBy: json['paid_by'] as String?,
   splitEqually: json['split_equally'] as bool,
   active: json['active'] as bool,
   shares: (json['shares'] as List<dynamic>)

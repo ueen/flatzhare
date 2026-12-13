@@ -16,8 +16,8 @@ T _$identity<T>(T value) => value;
 mixin _$FixedCost {
 
  String get id; String get title;@JsonKey(name: 'amount_cents') Cents get amountCents; FixedCostInterval get interval;/// amount_cents per month (quarterly ÷ 3, yearly ÷ 12, rounded to cents).
-@JsonKey(name: 'monthly_cents') int get monthlyCents;/// The member who pays the landlord / provider.
-@JsonKey(name: 'paid_by') String get paidBy;/// Shared equally by everyone in the flat instead of by the flat's split (e.g. utilities).
+@JsonKey(name: 'monthly_cents') int get monthlyCents;/// The member who pays the landlord / provider. Null: nobody in particular, e.g. it's paid from a shared flat account, so nobody pays anybody for it. (Apps before 0.9.0 get an empty string instead.)
+@JsonKey(name: 'paid_by') String? get paidBy;/// Shared equally by everyone in the flat instead of by the flat's split (e.g. utilities).
 @JsonKey(name: 'split_equally') bool get splitEqually;/// Paused fixed costs count for nobody.
  bool get active;/// What each current member pays of it per month. Empty when paused.
  List<ExpenseShare> get shares;@JsonKey(name: 'created_at') DateTime get createdAt;@JsonKey(name: 'updated_at') DateTime get updatedAt; int get version;
@@ -53,7 +53,7 @@ abstract mixin class $FixedCostCopyWith<$Res>  {
   factory $FixedCostCopyWith(FixedCost value, $Res Function(FixedCost) _then) = _$FixedCostCopyWithImpl;
 @useResult
 $Res call({
- String id, String title,@JsonKey(name: 'amount_cents') Cents amountCents, FixedCostInterval interval,@JsonKey(name: 'monthly_cents') int monthlyCents,@JsonKey(name: 'paid_by') String paidBy,@JsonKey(name: 'split_equally') bool splitEqually, bool active, List<ExpenseShare> shares,@JsonKey(name: 'created_at') DateTime createdAt,@JsonKey(name: 'updated_at') DateTime updatedAt, int version
+ String id, String title,@JsonKey(name: 'amount_cents') Cents amountCents, FixedCostInterval interval,@JsonKey(name: 'monthly_cents') int monthlyCents,@JsonKey(name: 'paid_by') String? paidBy,@JsonKey(name: 'split_equally') bool splitEqually, bool active, List<ExpenseShare> shares,@JsonKey(name: 'created_at') DateTime createdAt,@JsonKey(name: 'updated_at') DateTime updatedAt, int version
 });
 
 
@@ -70,15 +70,15 @@ class _$FixedCostCopyWithImpl<$Res>
 
 /// Create a copy of FixedCost
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? amountCents = null,Object? interval = null,Object? monthlyCents = null,Object? paidBy = null,Object? splitEqually = null,Object? active = null,Object? shares = null,Object? createdAt = null,Object? updatedAt = null,Object? version = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? amountCents = null,Object? interval = null,Object? monthlyCents = null,Object? paidBy = freezed,Object? splitEqually = null,Object? active = null,Object? shares = null,Object? createdAt = null,Object? updatedAt = null,Object? version = null,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,amountCents: null == amountCents ? _self.amountCents : amountCents // ignore: cast_nullable_to_non_nullable
 as Cents,interval: null == interval ? _self.interval : interval // ignore: cast_nullable_to_non_nullable
 as FixedCostInterval,monthlyCents: null == monthlyCents ? _self.monthlyCents : monthlyCents // ignore: cast_nullable_to_non_nullable
-as int,paidBy: null == paidBy ? _self.paidBy : paidBy // ignore: cast_nullable_to_non_nullable
-as String,splitEqually: null == splitEqually ? _self.splitEqually : splitEqually // ignore: cast_nullable_to_non_nullable
+as int,paidBy: freezed == paidBy ? _self.paidBy : paidBy // ignore: cast_nullable_to_non_nullable
+as String?,splitEqually: null == splitEqually ? _self.splitEqually : splitEqually // ignore: cast_nullable_to_non_nullable
 as bool,active: null == active ? _self.active : active // ignore: cast_nullable_to_non_nullable
 as bool,shares: null == shares ? _self.shares : shares // ignore: cast_nullable_to_non_nullable
 as List<ExpenseShare>,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
@@ -169,7 +169,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String title, @JsonKey(name: 'amount_cents')  Cents amountCents,  FixedCostInterval interval, @JsonKey(name: 'monthly_cents')  int monthlyCents, @JsonKey(name: 'paid_by')  String paidBy, @JsonKey(name: 'split_equally')  bool splitEqually,  bool active,  List<ExpenseShare> shares, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String title, @JsonKey(name: 'amount_cents')  Cents amountCents,  FixedCostInterval interval, @JsonKey(name: 'monthly_cents')  int monthlyCents, @JsonKey(name: 'paid_by')  String? paidBy, @JsonKey(name: 'split_equally')  bool splitEqually,  bool active,  List<ExpenseShare> shares, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _FixedCost() when $default != null:
 return $default(_that.id,_that.title,_that.amountCents,_that.interval,_that.monthlyCents,_that.paidBy,_that.splitEqually,_that.active,_that.shares,_that.createdAt,_that.updatedAt,_that.version);case _:
@@ -190,7 +190,7 @@ return $default(_that.id,_that.title,_that.amountCents,_that.interval,_that.mont
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String title, @JsonKey(name: 'amount_cents')  Cents amountCents,  FixedCostInterval interval, @JsonKey(name: 'monthly_cents')  int monthlyCents, @JsonKey(name: 'paid_by')  String paidBy, @JsonKey(name: 'split_equally')  bool splitEqually,  bool active,  List<ExpenseShare> shares, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String title, @JsonKey(name: 'amount_cents')  Cents amountCents,  FixedCostInterval interval, @JsonKey(name: 'monthly_cents')  int monthlyCents, @JsonKey(name: 'paid_by')  String? paidBy, @JsonKey(name: 'split_equally')  bool splitEqually,  bool active,  List<ExpenseShare> shares, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)  $default,) {final _that = this;
 switch (_that) {
 case _FixedCost():
 return $default(_that.id,_that.title,_that.amountCents,_that.interval,_that.monthlyCents,_that.paidBy,_that.splitEqually,_that.active,_that.shares,_that.createdAt,_that.updatedAt,_that.version);case _:
@@ -210,7 +210,7 @@ return $default(_that.id,_that.title,_that.amountCents,_that.interval,_that.mont
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String title, @JsonKey(name: 'amount_cents')  Cents amountCents,  FixedCostInterval interval, @JsonKey(name: 'monthly_cents')  int monthlyCents, @JsonKey(name: 'paid_by')  String paidBy, @JsonKey(name: 'split_equally')  bool splitEqually,  bool active,  List<ExpenseShare> shares, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String title, @JsonKey(name: 'amount_cents')  Cents amountCents,  FixedCostInterval interval, @JsonKey(name: 'monthly_cents')  int monthlyCents, @JsonKey(name: 'paid_by')  String? paidBy, @JsonKey(name: 'split_equally')  bool splitEqually,  bool active,  List<ExpenseShare> shares, @JsonKey(name: 'created_at')  DateTime createdAt, @JsonKey(name: 'updated_at')  DateTime updatedAt,  int version)?  $default,) {final _that = this;
 switch (_that) {
 case _FixedCost() when $default != null:
 return $default(_that.id,_that.title,_that.amountCents,_that.interval,_that.monthlyCents,_that.paidBy,_that.splitEqually,_that.active,_that.shares,_that.createdAt,_that.updatedAt,_that.version);case _:
@@ -234,8 +234,8 @@ class _FixedCost implements FixedCost {
 @override final  FixedCostInterval interval;
 /// amount_cents per month (quarterly ÷ 3, yearly ÷ 12, rounded to cents).
 @override@JsonKey(name: 'monthly_cents') final  int monthlyCents;
-/// The member who pays the landlord / provider.
-@override@JsonKey(name: 'paid_by') final  String paidBy;
+/// The member who pays the landlord / provider. Null: nobody in particular, e.g. it's paid from a shared flat account, so nobody pays anybody for it. (Apps before 0.9.0 get an empty string instead.)
+@override@JsonKey(name: 'paid_by') final  String? paidBy;
 /// Shared equally by everyone in the flat instead of by the flat's split (e.g. utilities).
 @override@JsonKey(name: 'split_equally') final  bool splitEqually;
 /// Paused fixed costs count for nobody.
@@ -286,7 +286,7 @@ abstract mixin class _$FixedCostCopyWith<$Res> implements $FixedCostCopyWith<$Re
   factory _$FixedCostCopyWith(_FixedCost value, $Res Function(_FixedCost) _then) = __$FixedCostCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String title,@JsonKey(name: 'amount_cents') Cents amountCents, FixedCostInterval interval,@JsonKey(name: 'monthly_cents') int monthlyCents,@JsonKey(name: 'paid_by') String paidBy,@JsonKey(name: 'split_equally') bool splitEqually, bool active, List<ExpenseShare> shares,@JsonKey(name: 'created_at') DateTime createdAt,@JsonKey(name: 'updated_at') DateTime updatedAt, int version
+ String id, String title,@JsonKey(name: 'amount_cents') Cents amountCents, FixedCostInterval interval,@JsonKey(name: 'monthly_cents') int monthlyCents,@JsonKey(name: 'paid_by') String? paidBy,@JsonKey(name: 'split_equally') bool splitEqually, bool active, List<ExpenseShare> shares,@JsonKey(name: 'created_at') DateTime createdAt,@JsonKey(name: 'updated_at') DateTime updatedAt, int version
 });
 
 
@@ -303,15 +303,15 @@ class __$FixedCostCopyWithImpl<$Res>
 
 /// Create a copy of FixedCost
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? amountCents = null,Object? interval = null,Object? monthlyCents = null,Object? paidBy = null,Object? splitEqually = null,Object? active = null,Object? shares = null,Object? createdAt = null,Object? updatedAt = null,Object? version = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? amountCents = null,Object? interval = null,Object? monthlyCents = null,Object? paidBy = freezed,Object? splitEqually = null,Object? active = null,Object? shares = null,Object? createdAt = null,Object? updatedAt = null,Object? version = null,}) {
   return _then(_FixedCost(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,amountCents: null == amountCents ? _self.amountCents : amountCents // ignore: cast_nullable_to_non_nullable
 as Cents,interval: null == interval ? _self.interval : interval // ignore: cast_nullable_to_non_nullable
 as FixedCostInterval,monthlyCents: null == monthlyCents ? _self.monthlyCents : monthlyCents // ignore: cast_nullable_to_non_nullable
-as int,paidBy: null == paidBy ? _self.paidBy : paidBy // ignore: cast_nullable_to_non_nullable
-as String,splitEqually: null == splitEqually ? _self.splitEqually : splitEqually // ignore: cast_nullable_to_non_nullable
+as int,paidBy: freezed == paidBy ? _self.paidBy : paidBy // ignore: cast_nullable_to_non_nullable
+as String?,splitEqually: null == splitEqually ? _self.splitEqually : splitEqually // ignore: cast_nullable_to_non_nullable
 as bool,active: null == active ? _self.active : active // ignore: cast_nullable_to_non_nullable
 as bool,shares: null == shares ? _self._shares : shares // ignore: cast_nullable_to_non_nullable
 as List<ExpenseShare>,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable

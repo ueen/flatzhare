@@ -2504,6 +2504,7 @@ function fixed_cost_plan(array $costs, ?array $split, int $bufferCents, array $c
         $shares[(string) $id] = $part;
     }
 
+    // What each member owes each payer ('' = no payer, e.g. a flat account: nobody to pay).
     $owed = [];
     foreach ($costs as $cost) {
         $payer = as_string($cost['paid_by']);
@@ -2512,6 +2513,7 @@ function fixed_cost_plan(array $costs, ?array $split, int $bufferCents, array $c
         }
     }
     $totals = [];
+    $balances = [];
     foreach ($current as $member) {
         $toPayers = $owed[$member] ?? [];
         $buffer = array_sum($toPayers) > 0 ? $bufferCents : 0;
@@ -2520,17 +2522,99 @@ function fixed_cost_plan(array $costs, ?array $split, int $bufferCents, array $c
                 $toPayers[$payer] += $cents;
             }
         }
-        ksort($toPayers, SORT_STRING);
-        $payTo = [];
         foreach ($toPayers as $payer => $cents) {
-            if ((string) $payer !== $member && $cents > 0) {
-                $payTo[] = ['member_id' => (string) $payer, 'amount_cents' => $cents];
+            $payer = (string) $payer;
+            if ($payer !== '' && $payer !== $member && $cents > 0) {
+                $balances[$member] = ($balances[$member] ?? 0) - $cents;
+                $balances[$payer] = ($balances[$payer] ?? 0) + $cents;
             }
         }
-        $totals[] = ['member_id' => $member, 'total_cents' => array_sum($toPayers), 'buffer_cents' => $buffer, 'pay_to' => $payTo];
+        $totals[$member] = ['member_id' => $member, 'total_cents' => array_sum($toPayers), 'buffer_cents' => $buffer, 'pay_to' => []];
+    }
+    // Who pays whom: netted, so nobody pays someone who also pays them, in as few payments as possible.
+    $transfers = fewest_transfers($balances);
+    usort($transfers, static fn(array $a, array $b): int => strcmp($a['to_id'], $b['to_id']));
+    foreach ($transfers as $t) {
+        if (isset($totals[$t['from_id']])) {
+            $totals[$t['from_id']]['pay_to'][] = ['member_id' => $t['to_id'], 'amount_cents' => $t['amount_cents']];
+        }
     }
 
-    return ['shares' => $shares, 'totals' => $totals];
+    return ['shares' => $shares, 'totals' => array_values($totals)];
+}
+
+/**
+ * The fewest payments that bring every balance to zero. The members split into as many groups as
+ * possible whose balances add up to zero, and each group settles on its own (a group of n needs
+ * n − 1 payments), which is the minimum. Beyond 10 members with a balance that search gets slow,
+ * so it falls back to settle_up().
+ *
+ * @param array<string, int> $balances positive = gets money, negative = pays
+ * @return list<array{from_id: string, to_id: string, amount_cents: int}>
+ */
+function fewest_transfers(array $balances): array
+{
+    ksort($balances, SORT_STRING);
+    $ids = [];
+    $values = [];
+    foreach ($balances as $id => $cents) {
+        if ($cents !== 0) {
+            $ids[] = (string) $id;
+            $values[] = $cents;
+        }
+    }
+    $n = count($ids);
+    if ($n > 10 || array_sum($values) !== 0) {
+        return settle_up($balances);
+    }
+    $full = (1 << $n) - 1;
+    $bit = [];
+    for ($i = 0; $i < $n; $i++) {
+        $bit[1 << $i] = $i;
+    }
+    $sum = [0];
+    for ($mask = 1; $mask <= $full; $mask++) {
+        $low = $mask & -$mask;
+        $sum[$mask] = $sum[$mask ^ $low] + $values[$bit[$low]];
+    }
+    // groups[mask]: the most zero-sum groups mask splits into; pick[mask]: the group with its lowest member.
+    $groups = [0 => 0];
+    $pick = [];
+    for ($mask = 1; $mask <= $full; $mask++) {
+        if ($sum[$mask] !== 0) {
+            continue;
+        }
+        $low = $mask & -$mask;
+        $rest = $mask ^ $low;
+        $best = -1;
+        // Every subset of the rest, with the lowest member added, from the smallest group up.
+        for ($sub = 0; ; $sub = ($sub - $rest) & $rest) {
+            $group = $sub | $low;
+            if ($sum[$group] === 0 && isset($groups[$mask ^ $group]) && $groups[$mask ^ $group] + 1 > $best) {
+                $best = $groups[$mask ^ $group] + 1;
+                $pick[$mask] = $group;
+            }
+            if ($sub === $rest) {
+                break;
+            }
+        }
+        $groups[$mask] = $best;
+    }
+    $transfers = [];
+    $mask = $full;
+    while ($mask !== 0) {
+        $chosen = $pick[$mask] ?? $mask;
+        $group = [];
+        foreach ($ids as $i => $id) {
+            if ((($chosen >> $i) & 1) === 1) {
+                $group[$id] = $values[$i];
+            }
+        }
+        array_push($transfers, ...settle_up($group));
+        $mask ^= $chosen;
+    }
+
+    return $transfers;
 }
 /**
  * The fewest-transfers suggestion: the largest debtor pays the largest creditor, repeat.
@@ -2894,9 +2978,10 @@ function decode_json_object(mixed $json): ?array
  * @param array<string, int> $shares this cost's monthly shares (none while paused)
  * @return array<string, mixed>
  */
-function fixed_cost_json(array $row, array $shares): array
+function fixed_cost_json(array $row, array $shares, bool $emptyPayer = false): array
 {
     $interval = as_int($row['interval_months']);
+    $payer = as_string($row['paid_by']);
 
     return [
         'id' => as_string($row['id']),
@@ -2904,7 +2989,8 @@ function fixed_cost_json(array $row, array $shares): array
         'amount_cents' => as_int($row['amount_cents']),
         'interval' => (string) array_search($interval, INTERVAL_MONTHS, true),
         'monthly_cents' => monthly_cents(as_int($row['amount_cents']), $interval),
-        'paid_by' => as_string($row['paid_by']),
+        // No payer is '' in the database; apps before 0.9.0 can't read null.
+        'paid_by' => $payer === '' && !$emptyPayer ? null : $payer,
         'split_equally' => as_bool($row['split_equally']),
         'active' => as_bool($row['active']),
         'shares' => array_map(
@@ -3105,7 +3191,7 @@ function get_money(Ctx $ctx): Response
             $expenses,
         ),
         'fixed_costs' => array_map(
-            static fn(array $f): array => fixed_cost_json($f, $fixed['plan']['shares'][as_string($f['id'])] ?? []),
+            static fn(array $f): array => fixed_cost_json($f, $fixed['plan']['shares'][as_string($f['id'])] ?? [], app_before($ctx->req, '0.9.0')),
             $fixed['costs'],
         ),
         'fixed_split' => fixed_split_json($fixed['split']),
@@ -3213,11 +3299,13 @@ function delete_expense(Ctx $ctx, array $params): Response
 function fixed_cost_input(Ctx $ctx, ?array $existing): array
 {
     $body = $ctx->req->json();
+    // No payer (a flat account) is stored as ''. Older apps send '' for it too.
+    $noPayer = ($body['paid_by'] ?? null) === null || $body['paid_by'] === '';
 
     return [
         'title' => (string) body_name($body, 'title', 120, true),
         'amount' => body_cents($body, 'amount_cents'),
-        'paid_by' => body_payer($ctx, $body, 'paid_by', $existing === null ? [] : [as_string($existing['paid_by'])]),
+        'paid_by' => $noPayer ? '' : body_payer($ctx, $body, 'paid_by', $existing === null ? [] : [as_string($existing['paid_by'])]),
         'equally' => body_bool($body, 'split_equally', false),
         'interval' => INTERVAL_MONTHS[body_interval($body, 'interval')],
         'active' => body_bool($body, 'active', true),
@@ -3283,7 +3371,7 @@ function load_fixed_cost(Ctx $ctx, string $id): array
 {
     $row = find_money_row($ctx, 'fixed_costs', $id, 'Fixed cost');
 
-    return fixed_cost_json($row, fixed_cost_state($ctx)['plan']['shares'][$id] ?? []);
+    return fixed_cost_json($row, fixed_cost_state($ctx)['plan']['shares'][$id] ?? [], app_before($ctx->req, '0.9.0'));
 }
 
 function create_fixed_cost(Ctx $ctx): Response
@@ -5186,7 +5274,7 @@ function get_backup(Ctx $ctx): Response
             'title' => as_string($c['title']),
             'amount_cents' => as_int($c['amount_cents']),
             'interval' => (string) array_search(as_int($c['interval_months']), INTERVAL_MONTHS, true),
-            'paid_by' => $ref($c['paid_by']),
+            'paid_by' => as_string($c['paid_by']) === '' ? null : $ref($c['paid_by']),
             'split_equally' => as_bool($c['split_equally']),
             'active' => as_bool($c['active']),
             'start_month' => $str($c['start_month']),
@@ -5430,7 +5518,7 @@ function backup_input(Ctx $ctx, array $body): array
                 'title' => (string) body_name($c, 'title', 120, true),
                 'amount' => body_cents($c, 'amount_cents'),
                 'interval' => INTERVAL_MONTHS[body_interval($c, 'interval')],
-                'paid_by' => backup_member($c, 'paid_by', $byId),
+                'paid_by' => in_array($c['paid_by'] ?? null, [null, ''], true) ? '' : backup_member($c, 'paid_by', $byId),
                 'equally' => body_bool($c, 'split_equally', false),
                 'active' => body_bool($c, 'active', true),
                 'start_month' => is_string($start) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $start) === 1 ? $start : $month,
@@ -5578,7 +5666,7 @@ function restore_backup(Ctx $ctx): Response
             $db->run(
                 'INSERT INTO fixed_costs (id, flat_id, title, amount_cents, paid_by, split_equally, interval_months, start_month, active, created_by, created_at, updated_at)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [ulid(), $flatId, $c['title'], $c['amount'], $map[$c['paid_by']], $c['equally'] ? 1 : 0, $c['interval'], $c['start_month'], $c['active'] ? 1 : 0, $me, $now, $now],
+                [ulid(), $flatId, $c['title'], $c['amount'], $c['paid_by'] === '' ? '' : $map[$c['paid_by']], $c['equally'] ? 1 : 0, $c['interval'], $c['start_month'], $c['active'] ? 1 : 0, $me, $now, $now],
             );
         }
 
@@ -5827,6 +5915,14 @@ function emit_html(array $page, bool $anyOrigin): void
     header('X-Frame-Options: DENY');
     header('Referrer-Policy: no-referrer');
     echo $page[1];
+}
+
+/** True when the request comes from an app older than $version (false when it doesn't say). */
+function app_before(Request $req, string $version): bool
+{
+    $sent = $req->header('x-flatzhare-app-version');
+
+    return $sent !== null && preg_match('/^\d+\.\d+\.\d+/', $sent, $m) === 1 && version_compare($m[0], $version, '<');
 }
 
 function check_app_version(Request $req, Config $config): void

@@ -14,6 +14,8 @@ use function Flatzhare\body_join;
 use function Flatzhare\cleaning_balances;
 use function Flatzhare\equal_split;
 use function Flatzhare\first_due_on;
+use function Flatzhare\fewest_transfers;
+use function Flatzhare\fixed_cost_json;
 use function Flatzhare\fixed_cost_plan;
 use function Flatzhare\join_lookup;
 use function Flatzhare\new_token;
@@ -199,6 +201,39 @@ final class UnitTest extends TestCase
         self::assertSame(1, monthly_cents(2, 3));
     }
 
+    public function testFewestTransfers(): void
+    {
+        // Greedy needs 4 payments here; A and E cancel out, so 3 do.
+        $balances = ['a' => -400, 'b' => -300, 'c' => -300, 'd' => 600, 'e' => 400];
+        self::assertCount(4, settle_up($balances));
+        self::assertEqualsCanonicalizing([
+            ['from_id' => 'a', 'to_id' => 'e', 'amount_cents' => 400],
+            ['from_id' => 'b', 'to_id' => 'd', 'amount_cents' => 300],
+            ['from_id' => 'c', 'to_id' => 'd', 'amount_cents' => 300],
+        ], fewest_transfers($balances));
+        self::assertSame([], fewest_transfers(['a' => 0, 'b' => 0]));
+
+        // Random balances: everything settles, never in more payments than greedy needs.
+        mt_srand(11);
+        for ($run = 0; $run < 300; ++$run) {
+            $balances = [];
+            $n = mt_rand(2, 8);
+            for ($i = 1; $i < $n; ++$i) {
+                $balances["m$i"] = mt_rand(-5, 5) * 100;
+            }
+            $balances["m$n"] = -array_sum($balances);
+            $transfers = fewest_transfers($balances);
+            $left = $balances;
+            foreach ($transfers as $t) {
+                self::assertGreaterThan(0, $t['amount_cents']);
+                $left[$t['from_id']] += $t['amount_cents'];
+                $left[$t['to_id']] -= $t['amount_cents'];
+            }
+            self::assertSame(array_fill_keys(array_keys($balances), 0), $left);
+            self::assertLessThanOrEqual(count(settle_up($balances)), count($transfers));
+        }
+    }
+
     public function testFixedCostPlan(): void
     {
         $costs = [
@@ -215,14 +250,26 @@ final class UnitTest extends TestCase
         self::assertSame(['a' => 2000, 'b' => 2000, 'c' => 2000], $plan['shares']['r2']);
         self::assertSame(['a' => 58333, 'b' => 50001, 'c' => 41666], $plan['shares']['r1']);
         self::assertSame(['a' => 3889, 'b' => 3333, 'c' => 2778], $plan['shares']['r3']);
-        // Everyone pays their share plus the 10.00 buffer, to whoever pays the costs.
+        // Everyone pays their share plus the 10.00 buffer to whoever pays the costs, netted into as
+        // few payments as possible: B owes A 542.98 and A owes B 20.31, so B pays A the difference,
+        // and C pays A everything (A passes 20.43 of it on to B as part of the 522.67 net).
         self::assertSame([
-            ['member_id' => 'a', 'total_cents' => 65222, 'buffer_cents' => 1000, 'pay_to' => [['member_id' => 'b', 'amount_cents' => 2031]]],
-            ['member_id' => 'b', 'total_cents' => 56334, 'buffer_cents' => 1000, 'pay_to' => [['member_id' => 'a', 'amount_cents' => 54298]]],
-            ['member_id' => 'c', 'total_cents' => 47444, 'buffer_cents' => 1000, 'pay_to' => [
-                ['member_id' => 'a', 'amount_cents' => 45401], ['member_id' => 'b', 'amount_cents' => 2043],
-            ]],
+            ['member_id' => 'a', 'total_cents' => 65222, 'buffer_cents' => 1000, 'pay_to' => []],
+            ['member_id' => 'b', 'total_cents' => 56334, 'buffer_cents' => 1000, 'pay_to' => [['member_id' => 'a', 'amount_cents' => 50224]]],
+            ['member_id' => 'c', 'total_cents' => 47444, 'buffer_cents' => 1000, 'pay_to' => [['member_id' => 'a', 'amount_cents' => 47444]]],
         ], $plan['totals']);
+
+        // From a flat account (no payer): the shares and the buffer count, nobody pays anybody.
+        $account = array_values(array_map(static fn(array $c): array => ['paid_by' => ''] + $c, $costs));
+        $plan = fixed_cost_plan($account, $split, 1000, ['a', 'b', 'c']);
+        self::assertSame([65222, 56334, 47444], array_column($plan['totals'], 'total_cents'));
+        self::assertSame([[], [], []], array_column($plan['totals'], 'pay_to'));
+        // Apps before 0.9.0 can't read a null payer, they get ''.
+        $row = ['id' => 'r1', 'title' => 'Rent', 'amount_cents' => 1000, 'interval_months' => 1, 'paid_by' => '',
+            'split_equally' => 0, 'active' => 1, 'created_at' => '2026-12-01T00:00:00Z', 'updated_at' => '2026-12-01T00:00:00Z', 'version' => 1];
+        self::assertNull(fixed_cost_json($row, [])['paid_by']);
+        self::assertSame('', fixed_cost_json($row, [], true)['paid_by']);
+        self::assertSame('a', fixed_cost_json(['paid_by' => 'a'] + $row, [], true)['paid_by']);
 
         // Random plans: every cost adds up to its monthly amount, everyone to their quota.
         mt_srand(7);
@@ -247,6 +294,25 @@ final class UnitTest extends TestCase
                 self::assertSame([], array_filter($plan['shares'][$c['id']], static fn(int $v): bool => $v < 0));
                 $pool += $c['split_equally'] === 1 ? 0 : $monthly;
             }
+            // The payments give every payer exactly what the others owe them, in at most n − 1.
+            $net = array_fill_keys($people, 0);
+            foreach ($costs as $c) {
+                foreach ($plan['shares'][$c['id']] as $m => $cents) {
+                    $net[$m] -= $cents;
+                    $net[$c['paid_by']] += $cents;
+                }
+            }
+            $payments = 0;
+            foreach ($plan['totals'] as $t) {
+                foreach ($t['pay_to'] as $p) {
+                    $net[$t['member_id']] += $p['amount_cents'];
+                    $net[$p['member_id']] -= $p['amount_cents'];
+                    self::assertGreaterThan(0, $p['amount_cents']);
+                    ++$payments;
+                }
+            }
+            self::assertSame(array_fill_keys($people, 0), $net);
+            self::assertLessThanOrEqual(max(0, count($people) - 1), $payments);
             $quota = split_shares($pool, $split, $people);
             foreach ($people as $m) {
                 $mine = 0;

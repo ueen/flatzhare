@@ -311,7 +311,18 @@ class _PersonCard extends StatelessWidget {
   }
 }
 
-/// One cost in the bar: the common-space part striped, the rest solid.
+/// Whether [part] is divided by the flat's own split (room size, percent,
+/// income or set by hand) rather than equally: that part is striped.
+bool _byOwnSplit(ChartPart part) => switch (part.basis) {
+  PartBasis.rooms ||
+  PartBasis.percent ||
+  PartBasis.income ||
+  PartBasis.byHand => true,
+  PartBasis.equally || null => false,
+};
+
+/// One cost in the bar: what's split equally solid (also the common space
+/// of a room-size split), what the flat's own split divides striped.
 class _Segment extends StatelessWidget {
   const _Segment({required this.part, required this.color, required this.gap});
 
@@ -321,19 +332,19 @@ class _Segment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final room = part.cents - part.common;
     // A ColoredBox without a child takes no height, so it gets one.
     final solid = ColoredBox(color: color, child: const SizedBox.expand());
-    if (part.common <= 0) return solid;
-    final hatched = CustomPaint(painter: _HatchPainter(color, gap));
-    if (room <= 0) return SizedBox.expand(child: hatched);
+    if (!_byOwnSplit(part)) return solid;
+    final own = part.cents - part.common;
+    final hatched = SizedBox.expand(
+      child: CustomPaint(painter: _HatchPainter(color, gap)),
+    );
+    if (part.common <= 0) return hatched;
+    if (own <= 0) return solid;
     return Row(
       children: [
-        Expanded(
-          flex: part.common,
-          child: SizedBox.expand(child: hatched),
-        ),
-        Expanded(flex: room, child: solid),
+        Expanded(flex: part.common, child: solid),
+        Expanded(flex: own, child: hatched),
       ],
     );
   }
@@ -378,13 +389,13 @@ class _LegendEntry extends StatelessWidget {
         children: [
           if (part.common > 0)
             _Keyed(
-              swatch: _Swatch(color: color, gap: gap, hatched: true),
+              swatch: _Swatch(color: color, gap: gap),
               text: l.fixedChartCommonPart(amountText(context, part.common)),
               style: muted,
             ),
           if (room > 0)
             _Keyed(
-              swatch: _Swatch(color: color, gap: gap),
+              swatch: _Swatch(color: color, gap: gap, hatched: true),
               text: l.fixedChartRoomPart(
                 amountText(context, room),
                 _m2(context, roomM2),
@@ -402,7 +413,12 @@ class _LegendEntry extends StatelessWidget {
         children: [
           Row(
             children: [
-              _Swatch(color: color, gap: gap),
+              // Striped when all of it comes from the flat's own split.
+              _Swatch(
+                color: color,
+                gap: gap,
+                hatched: _byOwnSplit(part) && part.common <= 0,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(part.label, style: theme.textTheme.bodyMedium),
@@ -463,7 +479,8 @@ class _Swatch extends StatelessWidget {
   );
 }
 
-/// [color] with thin diagonal stripes of [gap]: the part shared equally.
+/// [color] with thin diagonal stripes of [gap]: the part the flat's own
+/// split divides (room size, percent, income, set by hand).
 class _HatchPainter extends CustomPainter {
   _HatchPainter(this.color, this.gap);
 

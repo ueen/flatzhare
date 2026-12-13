@@ -2230,8 +2230,11 @@ components:
           type: integer
           description: amount_cents per month (quarterly ÷ 3, yearly ÷ 12, rounded to cents).
         paid_by:
-          type: string
-          description: The member who pays the landlord / provider.
+          type: [string, 'null']
+          description: >-
+            The member who pays the landlord / provider. Null: nobody in particular, e.g. it's paid
+            from a shared flat account, so nobody pays anybody for it. (Apps before 0.9.0 get an
+            empty string instead.)
         split_equally:
           type: boolean
           description: Shared equally by everyone in the flat instead of by the flat's split (e.g. utilities).
@@ -2254,7 +2257,7 @@ components:
 
     FixedCostRequest:
       type: object
-      required: [title, amount_cents, paid_by]
+      required: [title, amount_cents]
       properties:
         title:
           type: string
@@ -2265,7 +2268,8 @@ components:
           minimum: 1
           maximum: 100000000
         paid_by:
-          type: string
+          type: [string, 'null']
+          description: Who pays the landlord / provider; null or missing for nobody in particular (a flat account).
         interval:
           $ref: '#/components/schemas/FixedCostInterval'
         split_equally:
@@ -2507,7 +2511,7 @@ components:
 
     BackupFixedCost:
       type: object
-      required: [title, amount_cents, paid_by]
+      required: [title, amount_cents]
       properties:
         title:
           type: string
@@ -2519,7 +2523,8 @@ components:
         interval:
           $ref: '#/components/schemas/FixedCostInterval'
         paid_by:
-          type: string
+          type: [string, 'null']
+          description: Null for nobody in particular (a flat account).
         split_equally:
           type: boolean
           default: false
@@ -2564,7 +2569,11 @@ components:
           type: integer
         pay_to:
           type: array
-          description: The members who pay the providers, and how much to give them. Without themselves.
+          description: >-
+            Whom to pay how much each month so that those who pay the providers get the others'
+            shares back, in as few payments as possible across the flat (a member never pays
+            someone who also pays them). Costs without a payer need no payments. Without
+            themselves.
           items:
             $ref: '#/components/schemas/PayTo'
 

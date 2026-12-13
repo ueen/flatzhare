@@ -156,13 +156,16 @@ int monthlyCents(int amount, FixedCostInterval interval) {
   return (2 * amount + m) ~/ (2 * m);
 }
 
-/// What everyone pays per month for the fixed costs, and to whom, mirrored
-/// from `fixed_cost_plan` in `api/index.php`. [costs] are the active ones.
+/// What everyone pays per month for the fixed costs, mirrored from
+/// `fixed_cost_plan` in `api/index.php`. [costs] are the active ones.
 ///
 /// Costs marked `splitEqually` are shared equally. The others add up to one
 /// pool that [split] divides; each person's part of the pool is then spread
 /// over the pool costs one at a time (in id order). The buffer is per person
-/// on top, for those who pay something, and goes to the people they pay.
+/// on top, for those who pay something.
+///
+/// Whom to pay (`payTo`) is left empty: the server nets it into the fewest
+/// payments, and the app shows the server's.
 ({Map<String, Map<String, int>> shares, List<FixedTotal> totals}) fixedCostPlan(
   List<FixedCost> costs,
   CostSplit? split,
@@ -186,38 +189,23 @@ int monthlyCents(int amount, FixedCostInterval interval) {
     shares[id] = part;
   }
 
-  final owed = <String, Map<String, int>>{};
+  final mine = <String, int>{};
   for (final c in costs) {
-    shares[c.id]?.forEach((m, cents) {
-      final toPayers = owed.putIfAbsent(m, () => {});
-      toPayers[c.paidBy] = (toPayers[c.paidBy] ?? 0) + cents;
-    });
+    shares[c.id]?.forEach((m, cents) => mine[m] = (mine[m] ?? 0) + cents);
   }
-  final totals = <FixedTotal>[];
-  for (final m in current) {
-    final toPayers = {...?owed[m]};
-    final buffer = _sum(toPayers.values) > 0 ? bufferCents : 0;
-    if (buffer > 0) {
-      weightedShares(
-        buffer,
-        toPayers,
-      ).forEach((payer, cents) => toPayers[payer] = toPayers[payer]! + cents);
-    }
-    final payers = toPayers.keys.toList()..sort();
-    totals.add(
-      FixedTotal(
-        memberId: m,
-        totalCents: _sum(toPayers.values),
-        bufferCents: buffer,
-        payTo: [
-          for (final p in payers)
-            if (p != m && toPayers[p]! > 0)
-              PayTo(memberId: p, amountCents: toPayers[p]!),
-        ],
-      ),
-    );
-  }
-  return (shares: shares, totals: totals);
+  return (
+    shares: shares,
+    totals: [
+      for (final m in current)
+        if ((mine[m] ?? 0) > 0 ? bufferCents : 0 case final buffer)
+          FixedTotal(
+            memberId: m,
+            totalCents: (mine[m] ?? 0) + buffer,
+            bufferCents: buffer,
+            payTo: const [],
+          ),
+    ],
+  );
 }
 
 /// The monthly total of the costs the flat's split divides (those not split

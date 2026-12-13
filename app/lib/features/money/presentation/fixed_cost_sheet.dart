@@ -14,7 +14,8 @@ import 'money_format.dart';
 
 /// Adds a fixed cost (rent, internet, …), or edits [cost]. How it's shared
 /// comes from the flat's split (the header on the fixed costs screen), unless
-/// it is split equally.
+/// it is split equally. Who pays the provider is optional: without anyone
+/// (a flat account) nobody pays anybody for it.
 Future<void> showFixedCostSheet(BuildContext context, {FixedCost? cost}) =>
     showModalBottomSheet<void>(
       context: context,
@@ -37,7 +38,9 @@ class FixedCostSheet extends ConsumerStatefulWidget {
 class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
   late final _title = TextEditingController(text: widget.cost?.title);
   final _amount = TextEditingController();
-  late String _paidBy;
+
+  /// Who pays the landlord or provider; null for nobody in particular.
+  String? _paidBy;
   late FixedCostInterval _interval;
   late bool _splitEqually;
   bool _busy = false;
@@ -47,9 +50,9 @@ class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
   @override
   void initState() {
     super.initState();
-    final flat = ref.read(sessionControllerProvider).value!;
     final c = widget.cost;
-    _paidBy = c?.paidBy ?? flat.meId;
+    // Apps before 0.9.0 got '' for nobody.
+    _paidBy = c?.paidBy == '' ? null : c?.paidBy;
     _interval = c?.interval ?? FixedCostInterval.monthly;
     if (_interval == FixedCostInterval.$unknown) {
       _interval = FixedCostInterval.monthly;
@@ -138,10 +141,11 @@ class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
     final overview = ref.watch(moneyOverviewProvider).value;
     if (flat == null) return const SizedBox.shrink();
     final names = MoneyNames(l, flat.meId, overview?.people ?? const []);
+    final paidBy = _paidBy;
     final people = <String, String>{
       for (final m in flat.members) m.id: m.name,
-      if (!flat.members.any((m) => m.id == _paidBy))
-        _paidBy: names.labelled(_paidBy),
+      if (paidBy != null && !flat.members.any((m) => m.id == paidBy))
+        paidBy: names.labelled(paidBy),
     };
     final error = _error;
     final cents = _cents;
@@ -215,18 +219,22 @@ class _FixedCostSheetState extends ConsumerState<FixedCostSheet> {
               onSelectionChanged: (s) => setState(() => _interval = s.first),
             ),
             const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _paidBy,
+            DropdownButtonFormField<String?>(
+              key: const ValueKey('fixed-cost-payer'),
+              initialValue: paidBy,
               decoration: InputDecoration(
                 labelText: l.fixedCostPaidBy,
-                helperText: l.fixedCostPaidByHint,
+                helperText: paidBy == null
+                    ? l.fixedCostNoPayerHint
+                    : l.fixedCostPaidByHint,
                 helperMaxLines: 2,
               ),
               items: [
+                DropdownMenuItem(child: Text(l.fixedCostNoPayer)),
                 for (final MapEntry(:key, :value) in people.entries)
                   DropdownMenuItem(value: key, child: Text(value)),
               ],
-              onChanged: (v) => setState(() => _paidBy = v ?? _paidBy),
+              onChanged: (v) => setState(() => _paidBy = v),
             ),
             const SizedBox(height: 8),
             SwitchListTile(
